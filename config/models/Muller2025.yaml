@@ -5,6 +5,7 @@
 # criteria that need latitudes relative to the spin axis.
 model:
   name: Muller2025
+  colour: "#D55E00"             # line colour of this model in comparisons
   source: pmm
   pmm_name: Muller2025
   pmm_data_dir: ../GPlately-pyGMT-tutorials/gplately_data

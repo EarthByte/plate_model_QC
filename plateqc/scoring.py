@@ -193,13 +193,16 @@ def who(row):
     ida, idb = row.get("plate_a_id"), row.get("plate_b_id")
 
     def lab(name, pid):
-        """Plate name with its ID, or the ID alone."""
+        """Plate name with its ID, or 'plate <ID>' for a plate without a name."""
         if pid is None or not np.isfinite(pid) or pid < 0:
             return name
-        return f"{name} ({int(pid)})" if name and name != str(int(pid)) else str(int(pid))
+        return f"{name} ({int(pid)})" if name and name != str(int(pid)) else f"plate {int(pid)}"
 
     la, lb = lab(a, ida), lab(b, idb)
-    plates = " / ".join(x for x in (la, lb) if x)
+    if la and la == lb:
+        plates = f"two polygons of {la}"                    # two polygons that carry the same plate ID
+    else:
+        plates = " / ".join(x for x in (la, lb) if x)
     region = str(row.get("region") or "")
     if plates and region:
         return f"{plates}; {region}"

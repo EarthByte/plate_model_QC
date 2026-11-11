@@ -31,8 +31,8 @@ ACTION = {
                    "interval.",
     "boundary_rates": "Check the rate across '{feature}' at {span} Ma ({where}): {detail}.",
     "seafloor_spreading": "Revise the rotation between {where} around {peak:g} Ma: {detail}.",
-    "paleolatitude": "Move {where} at {span} Ma{direction}: {detail}.",
-    "climate_lithology": "Check the latitude of {where} at {span} Ma{direction}: {detail}.",
+    "paleolatitude": "Move {where} at {span} Ma{direction}. Worst case: {detail}.",
+    "climate_lithology": "Check the latitude of {where} at {span} Ma{direction}. Worst case: {detail}.",
     "arc_magmatism": "Check the subduction zones near {where} at {span} Ma: {detail}. A trench is missing, "
                      "misplaced, or has the wrong polarity.",
     "arc_zircon": "Check the subduction zones near {where} at {span} Ma: {detail}.",

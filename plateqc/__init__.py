@@ -8,4 +8,4 @@ and, for a mantle reference frame, hot-spot tracks), combines them into a
 moving-window quality factor and writes a
 report that lists the largest shortcomings by time, plate and region.
 """
-__version__ = "0.7.2"
+__version__ = "0.7.3"

@@ -50,6 +50,25 @@ def _labels(runs):
     return [m if models.count(m) == 1 else f"{m} ({r['tag']})" for m, r in zip(models, runs)]
 
 
+def _colours(runs):
+    """One line colour per run.
+
+    A run keeps the colour that its model file sets (`model: colour:`), so a
+    model looks the same in every comparison; runs without one, and a second
+    run of the same colour, take the next free colour of the default series."""
+    out, used = [], set()
+    for r in runs:
+        c = (r["cfg"].get("model") or {}).get("colour")
+        c = str(c).lower() if c else None
+        out.append(c if c and c not in used else None)
+        used.add(c)
+    free = [c for c in _LINE_COLOURS if c.lower() not in used]
+    for k, c in enumerate(out):
+        if c is None:
+            out[k] = free.pop(0) if free else _LINE_COLOURS[k % len(_LINE_COLOURS)]
+    return out
+
+
 def common_basis(runs):
     """Criteria scored in every run, with ranks and weights for this set, and the times shared by all.
 
@@ -120,7 +139,7 @@ def compare(folders, out=None, log=print):
     if "png" not in cfg["figures"]["format"]:
         cfg["figures"]["format"] = ["png"] + list(cfg["figures"]["format"])
     figures.style(cfg)
-    fig, problems = comparison_figure(qt, table, labels, cfg, stage / "figures", log)
+    fig, problems = comparison_figure(qt, table, labels, cfg, stage / "figures", log, colours=_colours(runs))
 
     B = [("h1", "Comparison of plate model assessments: " + ", ".join(labels)),
          ("p", f"plateqc {__version__}. The runs are compared on the {len(crit)} criteria scored in all of "
@@ -175,9 +194,10 @@ def compare(folders, out=None, log=print):
     return out
 
 
-def comparison_figure(qt, table, labels, cfg, outdir, log=print):
+def comparison_figure(qt, table, labels, cfg, outdir, log=print, colours=None):
     """Figure of a comparison: (a) quality factor of every run through time on the common basis,
-    (b) mean score of every common criterion per run."""
+    (b) mean score of every common criterion per run. `colours` gives one colour per run."""
+    colours = colours or [_LINE_COLOURS[k % len(_LINE_COLOURS)] for k in range(len(labels))]
     import matplotlib.pyplot as plt
     w = cfg["figures"]["width_mm"] * figures.MM
     n = len(table)
@@ -187,7 +207,7 @@ def comparison_figure(qt, table, labels, cfg, outdir, log=print):
                                               bottom=0.075 / (0.34 + 0.045 * n + 0.1)))
     ax = axes[0]
     for k, lab in enumerate(labels):
-        ax.plot(qt["time"], qt[lab], color=_LINE_COLOURS[k % len(_LINE_COLOURS)], lw=1.1, label=lab)
+        ax.plot(qt["time"], qt[lab], color=colours[k], lw=1.1, label=lab)
     ax.set_xlim(qt["time"].max(), qt["time"].min())
     lo = float(np.nanmin(qt[labels].values))
     ax.set_ylim(max(0.0, lo - 0.25 * (1 - lo) - 0.02), 1.0 + 0.3 * (1 - lo) + 0.02)
@@ -201,7 +221,7 @@ def comparison_figure(qt, table, labels, cfg, outdir, log=print):
     h = 0.8 / len(labels)
     for k, lab in enumerate(labels):
         ax.barh(y + (k - (len(labels) - 1) / 2) * h, table[lab].values, height=h,
-                color=_LINE_COLOURS[k % len(_LINE_COLOURS)], lw=0)
+                color=colours[k], lw=0)
     ax.set_yticks(y)
     ax.set_yticklabels([f"{figures.LABELS.get(c, c)} ({r:g})" for c, r in zip(table["criterion"], table["rank"])])
     ax.set_ylim(n - 0.4, -1.3)

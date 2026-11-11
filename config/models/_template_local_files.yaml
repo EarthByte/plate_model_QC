@@ -3,6 +3,7 @@
 # absolute or relative to the plate_model_QC folder.
 model:
   name: MyModel
+  # colour: "#0072B2"           # line colour of this model in comparisons (optional)
   source: files
   anchor_plate_id: 0
   frame: mantle                 # mantle | paleomag ; decides whether net rotation, trench

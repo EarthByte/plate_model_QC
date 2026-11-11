@@ -4,6 +4,7 @@
 # need latitudes relative to the spin axis.
 model:
   name: Muller2022
+  colour: "#E69F00"             # line colour of this model in comparisons
   source: pmm
   pmm_name: Muller2022
   pmm_data_dir: ../GPlately-pyGMT-tutorials/gplately_data

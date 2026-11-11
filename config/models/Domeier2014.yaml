@@ -4,6 +4,7 @@
 # the model anchored at plate 1.
 model:
   name: Domeier2014
+  colour: "#009E73"             # line colour of this model in comparisons
   source: pmm
   pmm_name: domeier2014
   pmm_data_dir: ../GPlately-pyGMT-tutorials/gplately_data

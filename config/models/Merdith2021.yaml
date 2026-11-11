@@ -2,6 +2,7 @@
 # manager. Its reference frame is paleomagnetic.
 model:
   name: Merdith2021
+  colour: "#0072B2"             # line colour of this model in comparisons
   source: pmm
   pmm_name: Merdith2021
   pmm_data_dir: ../GPlately-pyGMT-tutorials/gplately_data

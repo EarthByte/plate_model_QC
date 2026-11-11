@@ -4,6 +4,7 @@
 # with them.
 model:
   name: ScoteseWright2018
+  colour: "#CC79A7"             # line colour of this model in comparisons
   source: pmm
   pmm_name: scotese_and_wright2018
   pmm_data_dir: ../GPlately-pyGMT-tutorials/gplately_data

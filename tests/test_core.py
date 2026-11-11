@@ -371,6 +371,25 @@ def test_trenches_find_the_slab_beneath_them():
     assert a["n_times"] == 4 and len(curves) == 2 * 36
 
 
+def test_readable_plate_labels():
+    from plateqc import scoring
+    assert scoring.who({"plate_a": "Gondwana", "plate_a_id": 701.0, "plate_b": "", "plate_b_id": np.nan}) == "Gondwana (701)"
+    assert scoring.who({"plate_a": "101", "plate_a_id": 101.0, "plate_b": "", "plate_b_id": np.nan,
+                        "region": "Europe"}) == "plate 101; Europe"
+    assert scoring.who({"plate_a": "Farallon", "plate_a_id": 902.0, "plate_b": "Farallon",
+                        "plate_b_id": 902.0}) == "two polygons of Farallon (902)"
+    assert scoring.who({"plate_a": "A", "plate_a_id": 1.0, "plate_b": "B", "plate_b_id": 2.0}) == "A (1) / B (2)"
+
+
+def test_comparison_colours_follow_the_model_files():
+    from plateqc import compare
+    runs = [{"cfg": {"model": {"colour": "#D55E00"}}}, {"cfg": {"model": {}}}, {"cfg": {"model": {"colour": "#D55E00"}}},
+            {"cfg": {"model": {"colour": "#123456"}}}]
+    c = compare._colours(runs)
+    assert c[0] == "#d55e00" and c[3] == "#123456" and len(set(x.lower() for x in c)) == 4
+    assert c[1] == "#000000" and c[2] == "#0072B2"
+
+
 def test_videos_have_one_frame_size():
     """Images of different sizes end on the same canvas, unscaled."""
     import io

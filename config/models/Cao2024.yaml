@@ -3,6 +3,7 @@
 # downloaded twice).
 model:
   name: Cao2024
+  colour: "#000000"             # line colour of this model in comparisons
   source: pmm
   pmm_name: Cao2024
   pmm_data_dir: ../GPlately-pyGMT-tutorials/gplately_data

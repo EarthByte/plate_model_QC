@@ -2,6 +2,7 @@
 # rotations and craton polygons, no plate boundaries.
 model:
   name: Li2008
+  colour: "#999999"             # line colour of this model in comparisons
   source: pmm
   pmm_name: li2008
   pmm_data_dir: ../GPlately-pyGMT-tutorials/gplately_data

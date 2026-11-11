@@ -136,7 +136,8 @@ def score_paleolatitude(model, data, p, times):
             plate_a_id=r.pid, plate_b_id=np.nan, plate_a=model.plate_name(r.pid), plate_b="",
             feature=r.label, region=r.region, value=r.misfit, unit="deg paleolatitude misfit",
             extent=r.n, extent_unit="poles",
-            detail=f"observed {abs(r.lat_obs):.0f} deg, model {abs(r.lat_pred):.0f} deg (A95 {r.a95:.0f} deg; {r.ds})"))
+            detail=f"paleolatitude {abs(r.lat_obs):.0f} deg from the pole, {abs(r.lat_pred):.0f} deg "
+                   f"{'N' if r.lat_pred >= 0 else 'S'} in the model (A95 {r.a95:.0f} deg; {r.ds})"))
     return series, issues, tab
 
 
@@ -220,10 +221,10 @@ def score_lithologies(model, data, p, times):
             plon[k], plat[k] = lo_[0], la_[0]
     tab["plon"], tab["plat"] = plon, plat
     ex = pd.concat(expanded, ignore_index=True).join(
-        tab[["pid", "cell", "cls", "p", "abs_lat", "plon", "plat", "region", "label", "ds"]], on="i")
+        tab[["pid", "cell", "cls", "p", "abs_lat", "lat_pm", "plon", "plat", "region", "label", "ds"]], on="i")
     cl = ex.groupby(["time", "pid", "cell", "cls"]).agg(
         p=("p", "mean"), w=("w", "mean"), n=("p", "size"), abs_lat=("abs_lat", "median"),
-        plon=("plon", "first"), plat=("plat", "first"), region=("region", "first"),
+        lat_pm=("lat_pm", "median"), plon=("plon", "first"), plat=("plat", "first"), region=("region", "first"),
         label=("label", "first"), ds=("ds", "first")).reset_index()
     cl["wp"] = cl["w"] * cl["p"]
     series = cl.groupby("time").agg(wp=("wp", "sum"), n=("w", "sum"),
@@ -252,7 +253,8 @@ def score_lithologies(model, data, p, times):
             lon=r.plon, lat=r.plat, plate_a_id=r.pid, plate_b_id=np.nan,
             plate_a=model.plate_name(r.pid), plate_b="", feature=r.label, region=r.region,
             value=r.abs_lat, unit="deg absolute paleolatitude", extent=r.n, extent_unit="occurrences",
-            detail=f"{names.get(r.cls, r.cls)} at {r.abs_lat:.0f} deg paleolatitude, {limit}"))
+            detail=f"{names.get(r.cls, r.cls)} at {r.abs_lat:.0f} deg {'N' if r.lat_pm >= 0 else 'S'} "
+                   f"paleolatitude, {limit}"))
     return series, issues, tab
 
 

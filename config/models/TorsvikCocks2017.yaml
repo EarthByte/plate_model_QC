@@ -2,6 +2,7 @@
 # plate model manager: rotations and terrane polygons, no plate boundaries.
 model:
   name: TorsvikCocks2017
+  colour: "#56B4E9"             # line colour of this model in comparisons
   source: pmm
   pmm_name: torsvikcocks2017
   pmm_data_dir: ../GPlately-pyGMT-tutorials/gplately_data

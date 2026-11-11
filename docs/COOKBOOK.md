@@ -194,6 +194,9 @@ earlier results to `results/to_delete/`; nothing is deleted.
   the full-plate model a second time with `--continents-only`. It is then
   scored on the criteria that need no plate boundaries, its results go to
   `results/<model>_continents/`, and `compare` puts the two on one basis.
+- **To recognise a model across several comparisons**, give it a line colour
+  in its model file (`model: colour: "#0072B2"`); a run without one takes the
+  next free colour of the default series.
 - **Seafloor spreading is tested with the plate IDs of the isochron file.**
   Leave the criterion on only if the oceanic plates of your model carry the
   IDs of the EarthByte global models; otherwise set
