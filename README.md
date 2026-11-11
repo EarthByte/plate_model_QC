@@ -117,7 +117,9 @@ place and reports what is missing; for a model from the plate model manager it
 also states whether the model server can be used and, if not, why (a cached
 model loads without it). `run` evaluates the model and writes
 `results/<model>/<tag>/`; `--out` sends the results to another folder. Without
-`--tmin/--tmax/--step` the time range of the model file is used. `compare`
+`--tmin/--tmax/--step` the time range of the model file is used.
+`--continents-only` evaluates a full-plate model without its plate boundaries,
+for comparison with models of continental motion. `compare`
 sets two or more finished runs side by side on the criteria and times they
 have in common and writes `results/compare/<runs>/`. `video` writes one video
 per criterion for a finished run (global maps through time; needs PyGMT and

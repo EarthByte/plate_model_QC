@@ -188,6 +188,10 @@ earlier results to `results/to_delete/`; nothing is deleted.
 - **The frame criteria reach only as far back as their record.** Hot-spot
   tracks end at 135 Ma and the tomography test at 250 Ma. Before that a
   mantle frame is judged by net rotation and trench migration.
+- **To compare a full-plate model with a model of continental motion**, run
+  the full-plate model a second time with `--continents-only`. It is then
+  scored on the criteria that need no plate boundaries, its results go to
+  `results/<model>_continents/`, and `compare` puts the two on one basis.
 - **Seafloor spreading is tested with the plate IDs of the isochron file.**
   Leave the criterion on only if the oceanic plates of your model carry the
   IDs of the EarthByte global models; otherwise set

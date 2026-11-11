@@ -74,6 +74,11 @@ def run(a):
     """Evaluate the model and write its results folder."""
     from . import engine, report
     cfg = load_config(a.config, _overrides(a))
+    if a.continents_only:
+        # the model as a model of continental motion: comparable with rotation-only models
+        cfg["model"]["topologies"] = False
+        cfg["model"]["name"] = cfg["model"]["name"] + "_continents"
+        cfg["criteria"].setdefault("seafloor_spreading", {})["enabled"] = False
     t = cfg["time"]
     tag = a.tag or f"{t['min']:g}-{t['max']:g}Ma_step{t['step']:g}"
     lines = []
@@ -127,6 +132,9 @@ def main(argv=None):
             p.add_argument("--nproc", type=int, default=1, help="worker processes")
             p.add_argument("--tag", help="name of the results folder (default: time range and step)")
             p.add_argument("--out", help="folder that receives <model>/<tag>/ (default: results/)")
+            p.add_argument("--continents-only", action="store_true",
+                           help="evaluate without plate boundaries, on the criteria that need none; the "
+                                "results go to <model>_continents/")
         p.set_defaults(func=func)
     p = sub.add_parser("report", help=report.__doc__)
     p.add_argument("folder", help="results folder of a finished run, e.g. results/Cao2024/<tag>")
