@@ -27,7 +27,7 @@ def criterion_table(cfg, model):
         scored, note = True, ""
         if "frames" in c and model.frame not in c["frames"]:
             scored, note = False, f"diagnostic only: needs a {'/'.join(c['frames'])} frame, model frame is {model.frame}"
-        if name == "paleolatitude" and model.paleomag_anchor is None:
+        if name in ("paleolatitude", "climate_lithology") and model.paleomag_anchor is None:
             scored, note = False, "not evaluated: no paleomagnetic anchor plate given for the model"
         rows.append(dict(criterion=name, rank=float(c.get("rank", 99)), explicit=c.get("weight"),
                          scored=scored, data=bool(c.get("datasets")), note=note))

@@ -41,6 +41,12 @@ criteria:
     wrong_sign_bad_cm_yr: 2.0   # ... and counted as a full failure
     transform_max_obliquity_deg: 30
 
+  kinematic_continuity:
+    enabled: true
+    rank: 2
+    ok_cm_yr: 5.0               # velocity change between successive stages tolerated
+    bad_cm_yr: 15.0             # ... and counted as a full failure
+
   paleolatitude:
     enabled: true
     rank: 2
@@ -86,6 +92,18 @@ criteria:
     subducting_bad_km: 600
     reference_score: 0.83       # mean raw score for 0-20 Ma (docs/VALIDATION.md)
 
+  climate_lithology:
+    enabled: true
+    rank: 4
+    datasets: [lithologies]
+    cell_deg: 2.0
+    # absolute paleolatitude each class should respect (docs/VALIDATION.md)
+    classes:
+      arid:       {max_ok_deg: 45, max_bad_deg: 60}    # evaporites and calcretes: not poleward of
+      cold:       {min_ok_deg: 40, min_bad_deg: 20}    # glacial deposits: not equatorward of
+      warm_humid: {max_ok_deg: 50, max_bad_deg: 70}    # bauxites and laterites: not poleward of
+    reference_score: 0.99       # mean raw score for 0-34 Ma (docs/VALIDATION.md)
+
   net_rotation:
     enabled: true
     rank: 4
@@ -125,6 +143,17 @@ criteria:
     convergent_min_cm_yr: 0.5
     reference_score: 1.0
 
+  ophiolites:
+    enabled: true
+    rank: 5
+    datasets: [ophiolites]
+    age_tolerance_myr: 15       # formation above a subduction zone and obduction are close in time
+    cell_deg: 1.0
+    target: convergent          # a subduction zone or any boundary converging faster than
+    ok_km: 500                  # metamorphism.convergent_min_cm_yr
+    bad_km: 1500
+    reference_score: 1.0
+
 # Diagnostics are computed, tabulated and mapped but never enter the quality
 # factor: the absence of a preserved record is weak evidence against a model.
 diagnostics:
@@ -134,6 +163,14 @@ diagnostics:
     age_window_myr: 15
     distance_km: 800
     continental_offset_km: 150
+  paleomag_frame:               # global mean pole, plate mean poles, hemisphere of each plate
+    enabled: true
+    window_myr: 20              # poles within half this width of a window centre
+    step_myr: 10                # spacing of the window centres
+    min_poles: 8                # independent poles needed for a global mean pole
+    min_plates: 3               # ... from at least this many plates
+    min_plate_poles: 2          # poles needed for a plate mean pole or a hemisphere entry
+    min_abs_lat_deg: 10         # a hemisphere switch counts only this far from the equator
   collisions:
     enabled: true
     datasets: [meta_low, meta_mid, zircon_metamorphic]
@@ -184,6 +221,54 @@ datasets:
     kind: gpml_points
     path: ../GPlately-pyGMT-tutorials/data/zircons/zircons_metamorphic_Wu2023.gpmlz
     plate_ids: partition
+  # Climate-sensitive lithologies of Boucot, Chen & Scotese (2013), 28 maps from
+  # the Cambrian to the Miocene (tutorial notebook J01). Each map covers a
+  # stratigraphic interval; the ages are those of the International
+  # Chronostratigraphic Chart 2023/09.
+  lithologies:
+    kind: boucot_csv
+    path: ../GPlately-pyGMT-tutorials/data/Boucot2013_Lithology_Data_Tables
+    plate_ids: partition
+    classes:                    # lithology codes of the atlas that carry a latitude constraint
+      arid: [E, CA]             # evaporites, calcretes
+      cold: [T, D, G]           # tillites, dropstones, glendonites
+      warm_humid: [B, L]        # bauxites, laterites
+    map_ages:                   # map number: [old, young] in Ma
+      1: [538.8, 509.0]         # Lower Cambrian
+      2: [509.0, 485.4]         # Middle and Upper Cambrian
+      3: [485.4, 470.0]         # Lower Ordovician
+      4: [470.0, 443.8]         # Middle and Upper Ordovician
+      5: [443.8, 419.2]         # Silurian
+      6: [419.2, 393.3]         # Lower Devonian
+      7: [393.3, 387.7]         # Eifelian
+      8: [387.7, 382.7]         # Givetian
+      9: [382.7, 358.9]         # Upper Devonian
+      10: [358.9, 330.9]        # Tournaisian and Visean
+      11: [330.9, 323.2]        # Serpukhovian
+      12: [323.2, 307.0]        # Bashkirian and Moscovian
+      13: [307.0, 298.9]        # Kasimovian and Gzhelian (Stephanian)
+      14: [298.9, 290.1]        # Asselian and Sakmarian
+      15: [290.1, 251.9]        # Artinskian to Lopingian
+      16: [251.9, 247.2]        # Lower Triassic
+      17: [247.2, 237.0]        # Middle Triassic
+      18: [237.0, 201.4]        # Upper Triassic
+      19: [201.4, 161.5]        # Lower and Middle Jurassic
+      20: [161.5, 145.0]        # Upper Jurassic
+      21: [145.0, 113.0]        # Berriasian to Aptian
+      22: [113.0, 89.8]         # Albian to Turonian
+      23: [89.8, 66.0]          # Coniacian to Maastrichtian
+      24: [66.0, 56.0]          # Paleocene
+      25: [56.0, 47.8]          # Lower Eocene
+      26: [47.8, 33.9]          # Middle and Upper Eocene
+      27: [33.9, 23.03]         # Oligocene
+      28: [23.03, 5.333]        # Miocene
+  # Ophiolites (tutorial notebook G10): a curated table of 40 examples.
+  ophiolites:
+    kind: csv_points
+    path: ../GPlately-pyGMT-tutorials/data/ophiolites/ophiolites_furnes2014_curated.csv
+    plate_ids: partition
+    columns: {id: name, label: name, lon: lon_deg, lat: lat_deg, age: age_ma}
+    keep_attributes: [tectonic_setting]
 
 figures:
   format: [png, pdf]

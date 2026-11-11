@@ -43,6 +43,23 @@ strike: the boundary-normal speed in excess of what a 30° oblique transform
 would have is scored with the same 0.5-2 cm/yr ramp. The criterion score is the
 length-weighted mean over all ridge, rift, subduction and transform points.
 
+**Kinematic continuity (rank 2).** A rotation model is a table of finite
+rotations, and plate velocities change in steps at the times of the table. A
+step that is too large marks a faulty rotation sequence, a wrong fixed plate at
+a crossover, or the junction of two models that were built separately. At a
+stage boundary t' the stage ending there, [t' + 1 Myr, t'], and the stage
+starting there, [t', t' - 1 Myr], give two angular velocities of every plate
+and therefore two velocities at each grid node of a rigid plate. Their
+difference Δv contains a part common to all plates, the change of net rotation
+ΔΩ = 3/2 ⟨r × Δv⟩, which is a property of the reference frame; it is removed
+and reported as the frame jump. The remaining change |Δv - ΔΩ × r| scores 1 up
+to 5 cm/yr and 0 from 15 cm/yr. All stage boundaries within half a time step of
+the evaluated time are tested and averaged, so the score does not depend on
+the time step of the run, and the criterion score is the mean over the nodes,
+that is over plate area. Plates that have no rotation on one side of the stage
+boundary begin or end there and are left out. Because the common part is
+removed, the criterion applies in every reference frame.
+
 **Plate speed (rank 3).** The RMS speed of each plate is computed from the grid
 nodes it contains. Following the tectonic speed limits of Zahirovic et al.
 (2015), a plate that is at least half continental scores 1 up to 10 cm/yr and 0
@@ -101,6 +118,26 @@ trench it lies on. On the overriding plate the distance scores 1 up to 600 km
 and 0 from 1500 km; on the subducting plate 1 up to 150 km and 0 from 600 km.
 The best-fitting time within the age range counts. Clusters use 1° cells.
 
+**Climate-sensitive lithologies (rank 4).** Source: the atlas of lithologic
+indicators of climate of Boucot et al. (2013), 28 maps from the Lower Cambrian
+to the Miocene, in the digital tables distributed with the GPlately-pyGMT
+tutorials. Three classes carry a latitude constraint that holds in icehouse
+and hothouse climates alike. Evaporites and calcretes form in the arid belts
+and should not lie poleward of 45° (score 1 up to 45°, 0 from 60°). Tillites,
+dropstones and glendonites record cold conditions and should not lie
+equatorward of 40° (score 1 from 40°, 0 below 20°). Bauxites and laterites
+form by intense weathering in warm, humid climates and should not lie poleward
+of 50° (score 1 up to 50°, 0 from 70°). The other lithologies of the atlas are
+not scored: coals occur from the equator to the polar regions, and kaolinites,
+palms, mangroves and crocodilians reach beyond 60° in the Mesozoic and
+Paleogene. Each occurrence carries the age interval of its map (International
+Chronostratigraphic Chart 2023/09). It is reconstructed in the paleomagnetic
+frame at every evaluated time within that interval and judged at the time that
+fits best; it then counts at each of these times with the weight 1/(number of
+times), so that its evidence is spread over the interval instead of being
+attached to one arbitrary time. Clusters use 2° cells. The test is independent
+of the paleomagnetic data: it reads latitude from the rock record.
+
 **Igneous zircon (rank 5).** Source: igneous zircon U-Pb ages of Wu et al.
 (2023), tested like arc magmatism.
 
@@ -111,13 +148,25 @@ near a trench (score 1 up to 400 km, 0 from 1200 km); intermediate T/P rocks
 boundary converging faster than 0.5 cm/yr (1 up to 500 km, 0 from 1500 km).
 The age tolerance is ± 10 Myr.
 
+**Ophiolites (rank 5).** Source: the table of 40 ophiolites distributed with
+the GPlately-pyGMT tutorials, selected from Furnes et al. (2014). An ophiolite
+forms above a subduction zone or is carried to one, and is emplaced where an
+ocean or a back-arc basin closes. At its age (± 15 Myr) it should therefore lie
+near a convergent boundary: score 1 up to 500 km, 0 from 1500 km, the same
+reach as for intermediate T/P metamorphism. With 40 data the criterion rarely
+has more than one or two in a window, and the evidence factor keeps its
+influence on Q small; any larger catalogue with position and age can replace
+the table through the `csv_points` dataset type.
+
 **Reference level of the distance tests.** The rock record never samples one
 tectonic setting only: even for a correct reconstruction a share of arc-type
 rocks lies far from any trench (flat-slab and post-collisional magmatism). The
 mean raw score of a distance test over 0-20 Ma, where plate boundaries are
 known best, is therefore taken as the reference level r (0.83 for arc
-magmatism, 0.75 for igneous zircon, 1.0 for metamorphism), and the score of a
-time step is min(1, raw / r). The raw score is kept in `metrics.csv`.
+magmatism, 0.75 for igneous zircon, 1.0 for metamorphism and ophiolites), and
+the score of a time step is min(1, raw / r). The raw score is kept in
+`metrics.csv`. The latitude belts of the lithologies are treated in the same
+way, with the reference level 0.99 measured for 0-34 Ma.
 
 ## Diagnostics outside the quality factor
 
@@ -131,9 +180,39 @@ a converging trench, on the subducting side; and convergence faster than
 crust on both sides. Each is tested for low or intermediate T/P metamorphic
 rocks or metamorphic zircons within 600 km and ± 20 Myr.
 
-These lists show where the model implies a rock record and none is found in the
-compilations. They do not enter the quality factor because an unpreserved or
-unsampled record is weak evidence against a reconstruction.
+**Global mean pole.** The paleolatitude criterion judges one pole at a time and
+cannot tell a misfit shared by all plates from a misfit of one plate. The poles
+of a 20 Myr window, rotated with their plates into the paleomagnetic frame of
+the model, should scatter about the spin axis. Their mean is computed every
+10 Myr from the independent poles of the window (one per plate, 2° cell and
+time step; at least 8 poles from 3 plates). Polarity is left free: the poles
+are folded onto the hemisphere of their principal axis before the Fisher (1953)
+mean and its A95 are taken. An offset of this global mean pole from the spin
+axis beyond its A95 is common to all plates and points to the reference frame,
+to true polar wander or to a non-dipole field. Two numbers quantify how much of
+the misfit it explains: the median paleolatitude misfit of the window as
+modelled, and with the global mean pole taken as the spin axis. For every
+plate with at least two poles in the window the median difference between
+modelled and observed absolute paleolatitude is given in both versions; what
+remains after the correction, where it exceeds the A95 of the plate's poles
+plus that of the global mean pole, belongs to the plate itself.
+
+**Hemisphere of each plate.** Poles of unknown polarity constrain the absolute
+paleolatitude only, so a model chooses the hemisphere of every block, and this
+choice is where published deep-time models differ most. The signed latitude of
+a reference point of each plate (the mean of its sampling sites) is tabulated
+for every window with poles, together with the absolute paleolatitude that
+these poles give for the same point. Where the model has the point in opposite
+hemispheres in two successive data windows, both more than 10° from the
+equator, the switch is listed with the latitudinal speed that the crossing
+requires according to the poles and with the latitudinal travel that the same
+hemisphere would have saved.
+
+The lists of unsupported subduction and of collisions show where the model
+implies a rock record and none is found in the compilations. They do not enter
+the quality factor because an unpreserved or unsampled record is weak evidence
+against a reconstruction. The global mean pole and the hemispheres do not
+enter it because the paleolatitude criterion already scores the same poles.
 
 ## Quality factor
 
@@ -171,7 +250,15 @@ quality lost by the model.
 
 ## References
 
+Boucot, A.J., Chen, X. & Scotese, C.R. (2013). *Phanerozoic Paleoclimate: An Atlas of Lithologic Indicators of Climate*. SEPM Concepts in Sedimentology and Paleontology 11.
+
 Cao, X., Collins, A.S., Pisarevsky, S., Flament, N., Li, S., Hasterok, D. & Müller, R.D. (2024). Earth's tectonic and plate boundary evolution over 1.8 billion years. *Geoscience Frontiers* 15, 101922. https://doi.org/10.1016/j.gsf.2024.101922
+
+Cohen, K.M., Finney, S.C., Gibbard, P.L. & Fan, J.-X. (2013, updated). The ICS International Chronostratigraphic Chart. *Episodes* 36, 199-204.
+
+Fisher, R.A. (1953). Dispersion on a sphere. *Proceedings of the Royal Society of London A* 217, 295-305. https://doi.org/10.1098/rspa.1953.0064
+
+Furnes, H., de Wit, M. & Dilek, Y. (2014). Four billion years of ophiolites reveal secular trends in oceanic crust formation. *Geoscience Frontiers* 5, 571-603.
 
 Van der Voo, R. (1990). The reliability of paleomagnetic data. *Tectonophysics* 184, 1-9.
 

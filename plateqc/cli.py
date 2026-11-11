@@ -16,6 +16,8 @@ def _overrides(a):
             o["time"][key] = getattr(a, attr)
     if getattr(a, "window", None) is not None:
         o["window_myr"] = a.window
+    if getattr(a, "out", None):
+        o["output"] = {"root": str(Path(a.out).expanduser().resolve())}
     return o
 
 
@@ -45,6 +47,12 @@ def check(a):
                 good = resolve_path(cfg, p).exists()
                 ok &= good
                 print(f"  model {key:22s} {'ok     ' if good else 'MISSING'} {resolve_path(cfg, p)}")
+    if m.get("source", "files") == "pmm":
+        from .model import pmm_server_status
+        reachable, lines = pmm_server_status()
+        print(f"  plate-model server     {'reachable' if reachable else 'NOT USABLE: models load from the local cache'}")
+        for line in lines:
+            print(f"    {line}")
     if ok:
         from .model import PlateModel
         t0 = time.time()
@@ -94,6 +102,7 @@ def main(argv=None):
         if name == "run":
             p.add_argument("--nproc", type=int, default=1, help="worker processes")
             p.add_argument("--tag", help="name of the results folder (default: time range and step)")
+            p.add_argument("--out", help="folder that receives <model>/<tag>/ (default: results/)")
         p.set_defaults(func=func)
     p = sub.add_parser("report", help=report.__doc__)
     p.add_argument("folder", help="results folder of a finished run, e.g. results/Cao2024/<tag>")

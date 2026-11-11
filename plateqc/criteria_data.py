@@ -23,7 +23,9 @@ from scipy.spatial import cKDTree
 from . import geo
 from .geo import ramp
 
-DISTANCE_CRITERIA = ("arc_magmatism", "arc_zircon", "metamorphism")
+DISTANCE_CRITERIA = ("arc_magmatism", "arc_zircon", "metamorphism", "ophiolites")
+_TARGET_COLUMN = {"subduction": "d_sz", "convergent": "d_conv", "any": "d_any"}
+_TARGET_NAME = {"subduction": "trench", "convergent": "convergent boundary", "any": "plate boundary"}
 
 
 def nearest_step(age, times):
@@ -37,7 +39,7 @@ def prepare(data, cfg, times):
     tol = {}
     for crit in DISTANCE_CRITERIA:
         c = cfg["criteria"].get(crit, {})
-        if c.get("enabled", True):
+        if c.get("enabled", False):
             for ds in c.get("datasets", []):
                 tol[ds] = max(tol.get(ds, 0.0), float(c.get("age_tolerance_myr", 0.0)))
     tmin, tmax = float(times.min()), float(times.max())
@@ -67,17 +69,22 @@ def pole_table(model, df, p):
     lam_pred = np.full(len(f), np.nan)
     plon = np.full(len(f), np.nan)
     plat = np.full(len(f), np.nan)
+    rsite = np.full((len(f), 3), np.nan)      # site and pole rotated into the paleomagnetic frame
+    rpole = np.full((len(f), 3), np.nan)
     ages = np.round(f["age"].values)
     for i, (a, pid) in enumerate(zip(ages, f["pid"].values)):
         R = model.rotation(a, int(pid), anchor)
         if R is None:
             continue
-        lam_pred[i] = np.degrees(np.arcsin(np.clip((R @ site[i])[2], -1, 1)))
+        rsite[i], rpole[i] = R @ site[i], R @ pole[i]
+        lam_pred[i] = np.degrees(np.arcsin(np.clip(rsite[i][2], -1, 1)))
         Rm = R if anchor == model.anchor else model.rotation(a, int(pid), model.anchor)
         if Rm is not None:
             lo, la = geo.xyz_to_lonlat(Rm @ site[i])
             plon[i], plat[i] = lo[0], la[0]
     f["lat_obs"], f["lat_pred"], f["plon"], f["plat"] = lam_obs, lam_pred, plon, plat
+    for k, c in enumerate("xyz"):
+        f["rs" + c], f["rp" + c] = rsite[:, k], rpole[:, k]
     f["plate"] = [model.plate_name(x) for x in f["pid"].values]
     # either polarity is accepted: the hemisphere of a pole is ambiguous in deep time
     f["misfit"] = np.minimum(np.abs(lam_pred - lam_obs), np.abs(lam_pred + lam_obs))
@@ -121,6 +128,121 @@ def score_paleolatitude(model, data, p, times):
     return series, issues, tab
 
 
+# ------------------------------------------------------------- climate-sensitive lithologies
+def _belt_score(alat, c):
+    """Score of an absolute paleolatitude against the belt of a lithology class."""
+    if "max_ok_deg" in c:
+        return ramp(alat, c["max_ok_deg"], c["max_bad_deg"])
+    return ramp(-alat, -c["min_ok_deg"], -c["min_bad_deg"])
+
+
+def score_lithologies(model, data, p, times):
+    """Climate-sensitive lithologies against the latitude belt of their class.
+
+    Every datum carries the age interval of its map. It is reconstructed in the
+    paleomagnetic frame at every evaluated time inside the interval, judged at
+    the time that fits best, and counted at each of those times with the weight
+    1 / (number of times), so that its evidence is spread over the interval.
+    """
+    empty = pd.DataFrame(columns=["time", "score", "n"])
+    anchor = model.paleomag_anchor
+    if anchor is None:
+        return None, [], pd.DataFrame()
+    times = np.asarray(times, dtype=float)
+    parts = [data[ds] for ds in p["datasets"] if ds in data]
+    if not parts:
+        return empty, [], pd.DataFrame()
+    df = pd.concat(parts, ignore_index=True)
+    df = df[np.isfinite(df["pid"]) & df["cls"].isin(list(p["classes"]))
+            & (df["age_max"] >= times.min()) & (df["age_min"] <= times.max())].reset_index(drop=True)
+    if not len(df):
+        return empty, [], df
+    half = 0.5 * (times[1] - times[0]) if len(times) > 1 else 0.5
+    recs, expanded = [], []
+    for (lo, hi), g in df.groupby(["age_min", "age_max"]):
+        T = times[(times >= lo - 1e-9) & (times <= hi + 1e-9)]
+        if not len(T):                                   # interval between two evaluated times
+            near = times[np.abs(times - 0.5 * (lo + hi)).argmin()]
+            if abs(near - 0.5 * (lo + hi)) > half + 0.5 * (hi - lo):
+                continue
+            T = np.array([near])
+        site = g[["x", "y", "z"]].values
+        lat = np.full((len(g), len(T)), np.nan)
+        for pid in np.unique(g["pid"].values):
+            m = g["pid"].values == pid
+            for j, t in enumerate(T):
+                R = model.rotation(t, int(pid), anchor)
+                if R is not None:
+                    lat[m, j] = np.degrees(np.arcsin(np.clip(site[m] @ R[2], -1, 1)))
+        alat = np.abs(lat)
+        score = np.full(alat.shape, np.nan)
+        for cls, c in p["classes"].items():
+            m = g["cls"].values == cls
+            score[m] = _belt_score(alat[m], c)
+        score[~np.isfinite(alat)] = np.nan
+        ok = np.isfinite(score).any(axis=1)
+        if not ok.any():
+            continue
+        g, alat, score = g[ok], alat[ok], score[ok]
+        # best-fitting time; among equal scores the one nearest the middle of the interval
+        tie = -np.abs(T - 0.5 * (lo + hi))[None, :] * 1e-6
+        j = np.nanargmax(np.where(np.isfinite(score), score + tie, -np.inf), axis=1)
+        rows = np.arange(len(g))
+        rec = g[["ds", "id", "label", "cls", "lon", "lat", "age", "age_min", "age_max", "pid", "region"]].copy()
+        rec["p"], rec["abs_lat"], rec["t_best"] = score[rows, j], alat[rows, j], T[j]
+        rec["n_times"] = len(T)
+        recs.append(rec)
+        expanded.append(pd.DataFrame({"i": np.repeat(rec.index.values, len(T)), "time": np.tile(T, len(rec)),
+                                      "w": 1.0 / len(T)}))
+    if not recs:
+        return empty, [], pd.DataFrame()
+    tab = pd.concat(recs)
+    tab["cell"] = geo.cell_id(tab["lon"].values, tab["lat"].values, p["cell_deg"])
+    # paleo-position at the best-fitting time, in the frame of the model (for maps and the overlay)
+    plon, plat = np.full(len(tab), np.nan), np.full(len(tab), np.nan)
+    xyz = geo.lonlat_to_xyz(tab["lon"].values, tab["lat"].values)
+    for k, (t, pid) in enumerate(zip(tab["t_best"].values, tab["pid"].values)):
+        R = model.rotation(t, int(pid), model.anchor)
+        if R is not None:
+            lo_, la_ = geo.xyz_to_lonlat(R @ xyz[k])
+            plon[k], plat[k] = lo_[0], la_[0]
+    tab["plon"], tab["plat"] = plon, plat
+    ex = pd.concat(expanded, ignore_index=True).join(
+        tab[["pid", "cell", "cls", "p", "abs_lat", "plon", "plat", "region", "label", "ds"]], on="i")
+    cl = ex.groupby(["time", "pid", "cell", "cls"]).agg(
+        p=("p", "mean"), w=("w", "mean"), n=("p", "size"), abs_lat=("abs_lat", "median"),
+        plon=("plon", "first"), plat=("plat", "first"), region=("region", "first"),
+        label=("label", "first"), ds=("ds", "first")).reset_index()
+    cl["wp"] = cl["w"] * cl["p"]
+    series = cl.groupby("time").agg(wp=("wp", "sum"), n=("w", "sum"),
+                                    abs_lat_median_deg=("abs_lat", "median")).reset_index()
+    series["raw_score"] = series["wp"] / series["n"]
+    ref = float(p.get("reference_score") or 1.0)
+    series["score"] = np.minimum(1.0, series["raw_score"] / ref)
+    scale = np.divide(1 - series["score"].values, 1 - series["raw_score"].values,
+                      out=np.zeros(len(series)), where=series["raw_score"].values < 1)
+    scale = pd.Series(scale, index=series["time"].values)
+    nsum = pd.Series(series["n"].values, index=series["time"].values)
+    series = series.drop(columns="wp")
+    bad = cl[cl["p"] < 1]
+    names = {"arid": "evaporite or calcrete", "cold": "glacial deposit", "warm_humid": "bauxite or laterite"}
+    issues = []
+    for r in bad.itertuples():
+        s = scale[r.time]
+        if s <= 0:
+            continue
+        c = p["classes"][r.cls]
+        limit = (f"poleward of {c['max_ok_deg']:g} deg" if "max_ok_deg" in c
+                 else f"equatorward of {c['min_ok_deg']:g} deg")
+        issues.append(dict(
+            time=r.time, criterion="climate_lithology", loss=(1 - r.p) * r.w / nsum[r.time] * s,
+            lon=r.plon, lat=r.plat, plate_a_id=r.pid, plate_b_id=np.nan,
+            plate_a=model.plate_name(r.pid), plate_b="", feature=r.label, region=r.region,
+            value=r.abs_lat, unit="deg absolute paleolatitude", extent=r.n, extent_unit="occurrences",
+            detail=f"{names.get(r.cls, r.cls)} at {r.abs_lat:.0f} deg paleolatitude, {limit}"))
+    return series, issues, tab
+
+
 # ------------------------------------------------------------------------ distance tests
 def _boundary_trees(snap, conv_min):
     b = snap.boundaries
@@ -140,7 +262,7 @@ def distance_step(snap, data, cfg):
     used = set()
     for crit in DISTANCE_CRITERIA:
         c = cfg["criteria"].get(crit, {})
-        if c.get("enabled", True):
+        if c.get("enabled", False):
             used.update(c.get("datasets", []))
     out = []
     for name in sorted(used):
@@ -187,6 +309,9 @@ def _record_scores(rec, df, crit, p):
         over = ramp(rec["d_sz"].values, p["overriding_ok_km"], p["overriding_bad_km"])
         sub = ramp(rec["d_sz"].values, p["subducting_ok_km"], p["subducting_bad_km"])
         return np.where(rec["side"].values >= 0, over, sub), rec["d_sz"].values
+    if "target" in p:                          # one class, one target boundary
+        dist = rec[_TARGET_COLUMN[p["target"]]].values
+        return ramp(dist, p["ok_km"], p["bad_km"]), dist
     cls = df.loc[rec["i"].values, "cls"].values
     score = np.full(len(rec), np.nan)
     dist = np.full(len(rec), np.nan)
@@ -194,8 +319,7 @@ def _record_scores(rec, df, crit, p):
         m = cls == c
         if not m.any():
             continue
-        col = {"subduction": "d_sz", "convergent": "d_conv", "any": "d_any"}[p[c]["target"]]
-        dist[m] = rec[col].values[m]
+        dist[m] = rec[_TARGET_COLUMN[p[c]["target"]]].values[m]
         score[m] = ramp(dist[m], p[c]["ok_km"], p[c]["bad_km"])
     return score, dist
 
@@ -244,13 +368,13 @@ def score_distance_criterion(model, crit, p, data, records, times):
     series = series.drop(columns="scale")
     bad = cl[(cl["p"] < 1) & nt.notna()]
     what = {"arc_magmatism": "arc-type magmatism", "arc_zircon": "igneous zircon",
-            "metamorphism": "metamorphism"}[crit]
+            "metamorphism": "metamorphism", "ophiolites": "ophiolite"}[crit]
     issues = []
     for r, n_t in zip(bad.itertuples(), nt[bad.index]):
-        if crit == "metamorphism":
-            target = {"subduction": "trench", "convergent": "convergent boundary",
-                      "any": "plate boundary"}[p[r.cls]["target"]]
-            detail = f"{r.cls} T/P {what} {r.dist:.0f} km from the nearest {target}"
+        if "target" in p:
+            detail = f"{what} {r.dist:.0f} km from the nearest {_TARGET_NAME[p['target']]}"
+        elif crit == "metamorphism":
+            detail = f"{r.cls} T/P {what} {r.dist:.0f} km from the nearest {_TARGET_NAME[p[r.cls]['target']]}"
         elif r.side < 0:
             detail = f"{what} on the subducting plate, {r.dist:.0f} km from the trench"
         else:

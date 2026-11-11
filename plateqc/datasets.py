@@ -25,11 +25,12 @@ def _finish(df, name, dcfg, model):
     df["age_min"] = df["age_min"].clip(lower=0.0)
     df["age_max"] = df["age_max"].clip(lower=0.0)
     df["ds"] = name
-    df["cls"] = dcfg.get("class", "")
+    if "cls" not in df:
+        df["cls"] = dcfg.get("class", "")
     if dcfg.get("plate_ids", "partition") == "embedded" and "pid_embedded" in df:
         df["pid"] = df["pid_embedded"].astype(float)
     else:
-        df["pid"], _ = model.partition(df["lon"].values, df["lat"].values)
+        df["pid"], _ = model.partition(df["lon"].values, df["lat"].values, df["age"].values)
     xyz = geo.lonlat_to_xyz(df["lon"].values, df["lat"].values)
     df["x"], df["y"], df["z"] = xyz[:, 0], xyz[:, 1], xyz[:, 2]
     df["region"] = geo.region_name(df["lon"].values, df["lat"].values)
@@ -64,7 +65,10 @@ def _load_gpml_points(path, dcfg):
             for pt in geom.get_points():
                 lat, lon = pt.to_lat_lon()
                 rows.append(dict(base, lon=lon, lat=lat))
-    df = pd.DataFrame(rows)
+    return _apply_filters(pd.DataFrame(rows), dcfg)
+
+
+def _apply_filters(df, dcfg):
     for flt in dcfg.get("filters", []):
         col = df[flt["attribute"]]
         m = pd.Series(True, index=df.index)
@@ -75,6 +79,65 @@ def _load_gpml_points(path, dcfg):
         if "in" in flt:
             m &= col.isin(flt["in"])
         df = df[m]
+    return df
+
+
+def _load_csv_points(path, dcfg):
+    """Point data from a CSV file with a header row; `columns` maps our names to the file's.
+
+    Required: lon, lat, age (Ma). Optional: age_min, age_max, id, label. Lines
+    starting with `#` are comments.
+    """
+    raw = pd.read_csv(path, comment="#", skipinitialspace=True)
+    raw.columns = [c.strip() for c in raw.columns]
+    col = dict(dcfg.get("columns", {}))
+    num = lambda k: pd.to_numeric(raw[col[k]], errors="coerce")
+    age = num("age")
+    df = pd.DataFrame(dict(
+        id=raw[col["id"]].astype(str) if "id" in col else raw.index.astype(str),
+        label=raw[col["label"]].astype(str) if "label" in col else "",
+        lon=(num("lon") + 180.0) % 360.0 - 180.0, lat=num("lat"), age=age,
+        age_min=num("age_min") if "age_min" in col else age,
+        age_max=num("age_max") if "age_max" in col else age))
+    for a in dcfg.get("keep_attributes", []):
+        df[a] = raw[a]
+    return _apply_filters(df, dcfg)
+
+
+def _signed(value, hemi, positive, negative):
+    """Coordinate given as a magnitude with a hemisphere letter (or already signed)."""
+    v = pd.to_numeric(value, errors="coerce")
+    h = hemi.astype(str).str.strip().str.upper()
+    return np.where(h == positive, np.abs(v), np.where(h == negative, -np.abs(v), v))
+
+
+def _load_boucot(path, dcfg):
+    """Climate-sensitive lithologies of Boucot, Chen & Scotese (2013): one CSV table per map.
+
+    `map_ages` gives the age interval of each map number; `classes` assigns
+    lithology codes to climate classes. Codes without a class are left out.
+    """
+    cls_of = {str(code): name for name, codes in dcfg["classes"].items() for code in codes}
+    ages = {int(k): (float(min(v)), float(max(v))) for k, v in dcfg["map_ages"].items()}
+    parts = []
+    for f in sorted(Path(path).glob("Map*.csv")):
+        digits = "".join(ch for ch in f.name[3:6] if ch.isdigit())
+        if not digits or int(digits) not in ages:
+            continue
+        lo, hi = ages[int(digits)]
+        raw = pd.read_csv(f, encoding="latin-1", on_bad_lines="skip", dtype=str)
+        raw.columns = [c.strip() for c in raw.columns]
+        code = raw["LithologyCode"].astype(str).str.strip()
+        text = lambda c: raw[c].fillna("").astype(str).str.strip() if c in raw else ""
+        label = (text("Lithology") + " " + text("Formation") + " " + text("Country")).str.split().str.join(" ")
+        df = pd.DataFrame(dict(
+            id=f"map{int(digits):02d}_" + raw.index.astype(str), code=code,
+            label=np.where(label != "", code + ": " + label, code),
+            lon=_signed(raw["LONG"], raw["EW"], "E", "W"), lat=_signed(raw["LAT"], raw["NS"], "N", "S"),
+            age=0.5 * (lo + hi), age_min=lo, age_max=hi, cls=code.map(cls_of)))
+        parts.append(df[df["cls"].notna() & (df["lat"].abs() <= 90) & (df["lon"].abs() <= 360)])
+    df = pd.concat(parts, ignore_index=True)
+    df["lon"] = (df["lon"] + 180.0) % 360.0 - 180.0
     return df
 
 
@@ -119,7 +182,8 @@ def _load_vgp(path, dcfg):
     return pd.DataFrame(rows)
 
 
-_LOADERS = {"gpml_points": _load_gpml_points, "gpmdb_csv": _load_gpmdb, "vgp_gpml": _load_vgp}
+_LOADERS = {"gpml_points": _load_gpml_points, "gpmdb_csv": _load_gpmdb, "vgp_gpml": _load_vgp,
+            "csv_points": _load_csv_points, "boucot_csv": _load_boucot}
 
 
 def dataset_path(cfg, name):

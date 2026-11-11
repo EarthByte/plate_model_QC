@@ -109,7 +109,7 @@ class PlateModel:
         self.has_continents = bool(files["continental_polygons"])
 
         # Present-day static polygons for partitioning data points.
-        self._sp_polys, self._sp_proxy = [], []
+        self._sp_polys, self._sp_proxy, self._sp_area = [], [], []
         names = collections.defaultdict(collections.Counter)
         for feat in self.static_features:
             pid = feat.get_reconstruction_plate_id()
@@ -120,6 +120,7 @@ class PlateModel:
                 if isinstance(g, pygplates.PolygonOnSphere):
                     self._sp_polys.append(g)
                     self._sp_proxy.append((pid, float(begin)))
+                    self._sp_area.append(g.get_area())
         self._plate_names = {pid: c.most_common(1)[0][0] for pid, c in names.items()}
         self._rot_cache = {}
 
@@ -138,17 +139,34 @@ class PlateModel:
         return f"{name} ({int(pid)})" if name != str(int(pid)) else str(int(pid))
 
     # ----------------------------------------------------------- partitioning
-    def partition(self, lon, lat):
+    def partition(self, lon, lat, age=None):
         """Plate ID and polygon appearance age of present-day points.
 
         Returns (plate_id, begin_age) float arrays; NaN where a point lies in
-        no static polygon.
+        no static polygon. Static polygons of different plates overlap in
+        places. A point inside several of them is given, in this order, to a
+        plate that has a rotation at the age of the datum, to the smallest
+        polygon (the most specific block), and to the lowest plate ID, so that
+        the assignment is the same on every machine.
         """
         xyz = geo.lonlat_to_xyz(lon, lat)
         pts = [pygplates.PointOnSphere(*p) for p in xyz]
-        found = points_in_polygons.find_polygons(pts, self._sp_polys, self._sp_proxy)
-        pid = np.array([f[0] if f is not None else np.nan for f in found], dtype=float)
-        begin = np.array([f[1] if f is not None else np.nan for f in found], dtype=float)
+        found = points_in_polygons.find_polygons(pts, self._sp_polys, list(range(len(self._sp_polys))),
+                                                 all_polygons=True)
+        age = np.full(len(pts), np.nan) if age is None else np.asarray(age, dtype=float)
+        pid = np.full(len(pts), np.nan)
+        begin = np.full(len(pts), np.nan)
+        for i, f in enumerate(found):
+            if not f:
+                continue
+            k = f[0]
+            if len({self._sp_proxy[j][0] for j in f}) > 1:
+                def rank(j):
+                    p = self._sp_proxy[j][0]
+                    usable = np.isfinite(age[i]) and self.rotation(round(float(age[i])), p) is not None
+                    return (not usable, self._sp_area[j], p)
+                k = min(f, key=rank)
+            pid[i], begin[i] = self._sp_proxy[k]
         return pid, begin
 
     # ---------------------------------------------------------- reconstruction
@@ -164,6 +182,14 @@ class PlateModel:
                 use_identity_for_missing_plate_ids=False)
             self._rot_cache[key] = None if rot is None else geo.rotation_matrix(rot)
         return self._rot_cache[key]
+
+    def stage_omega(self, pid, t_old, t_young):
+        """Angular velocity (rad/Myr, forward in time) of plate `pid` over the stage
+        [t_old, t_young] in the anchor frame, or None if the plate has no rotation there."""
+        rot = self.rotation_model.get_rotation(
+            float(t_young), int(pid), float(t_old), anchor_plate_id=self.anchor,
+            use_identity_for_missing_plate_ids=False)
+        return None if rot is None else _omega(rot, float(t_old) - float(t_young))
 
     def reconstruct_points(self, xyz, pid, t, anchor=None):
         """Reconstruct present-day unit vectors `xyz` (n, 3) with plate IDs `pid` to time `t`.
@@ -209,3 +235,68 @@ class PlateModel:
         pts = [pygplates.PointOnSphere(*p) for p in np.asarray(xyz, dtype=float)]
         found = points_in_polygons.find_polygons(pts, polys, pids)
         return np.array([f is not None for f in found], dtype=bool)
+
+
+# ------------------------------------------------------------- plate-model server
+_PMM_URLS = (
+    "https://repo.gplates.org/webdav/pmm/config/models_v2.json",
+    "https://www.earthbyte.org/webdav/pmm/config/models_v2_eb.json",
+    "https://portal.gplates.org/static/pmm/config/models_v2_gp.json",
+)
+
+
+def pmm_server_status(timeout=5.0):
+    """Why the plate-model server can or cannot be used from this environment.
+
+    Returns (reachable, lines). The plate model manager needs the server only
+    to download a model or to verify a cached one; a cached model loads
+    without it. The lines name the cause when the server is not usable: an
+    offline switch in the environment, a failed connection (with the error of
+    each mirror) or a plate_model_manager that cannot be constructed.
+    """
+    import os
+    from importlib import metadata
+    lines = []
+    try:
+        lines.append(f"plate_model_manager {metadata.version('plate-model-manager')}")
+    except Exception:
+        lines.append("plate_model_manager: version not found")
+    offline = os.environ.get("PMM_OFFLINE", "").strip().lower() in ("1", "true", "yes")
+    if offline:
+        lines.append("PMM_OFFLINE is set in the environment: the server is not contacted")
+    proxies = [k for k in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "REQUESTS_CA_BUNDLE",
+                           "SSL_CERT_FILE", "CURL_CA_BUNDLE") if os.environ.get(k)]
+    if proxies:
+        lines.append("proxy or certificate variables set: " + ", ".join(proxies))
+    answered = False
+    try:
+        import requests
+    except Exception as exc:
+        requests = None
+        lines.append(f"requests cannot be imported ({exc})")
+    if requests is not None and not offline:
+        for url in _PMM_URLS:
+            host = url.split("/")[2]
+            try:
+                code = requests.head(url, timeout=(timeout, timeout)).status_code
+                lines.append(f"{host}: HTTP {code}")
+                answered |= code == 200
+            except Exception as exc:
+                lines.append(f"{host}: {type(exc).__name__}: {str(exc)[:160]}")
+    built = False
+    if answered:
+        try:
+            from plate_model_manager import PlateModelManager
+            PlateModelManager(timeout=(10, 120))
+            built = True
+        except Exception as exc:
+            lines.append(f"PlateModelManager(timeout=...) fails: {type(exc).__name__}: {str(exc)[:160]}")
+    return answered and built, lines
+
+
+def _omega(rot, dt):
+    """Angular velocity vector (rad/Myr) of a stage rotation over dt Myr."""
+    if rot.represents_identity_rotation():
+        return np.zeros(3)
+    pole, angle = rot.get_euler_pole_and_angle()
+    return np.array(pole.to_xyz()) * (angle / dt)

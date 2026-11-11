@@ -34,6 +34,12 @@ DESCRIPTIONS = {
     "arc_zircon": "Igneous zircon ages lie within reach of a subduction zone at the time of crystallisation.",
     "metamorphism": "Low T/P metamorphic rocks lie near a subduction zone and intermediate T/P rocks near "
                     "a convergent boundary at the time of metamorphism.",
+    "kinematic_continuity": "The velocity of each plate changes little between successive stages, after "
+                            "the change common to all plates (a jump of the reference frame) is removed; "
+                            "scored by plate area.",
+    "climate_lithology": "Evaporites and calcretes, glacial deposits, and bauxites and laterites lie in the "
+                         "latitude belt of their climate at some time within their stratigraphic interval.",
+    "ophiolites": "Ophiolites lie within reach of a convergent boundary at their age.",
 }
 
 
@@ -80,9 +86,13 @@ def write_tables(res, cfg, out):
         res["event_episodes"].round(4).to_csv(out / "diagnostic_episodes.csv", index=False)
     if len(res["failures"]):
         res["failures"].to_csv(out / "failed_times.csv", index=False)
+    for name, tab in res.get("paleomag", {}).items():
+        if len(tab):
+            tab.round(3).to_csv(out / f"paleomag_{name}.csv", index=False)
     for name, tab in res["tables"].items():
         if len(tab):
-            drop = [c for c in ("x", "y", "z", "in_range", "tol") if c in tab]
+            drop = [c for c in ("x", "y", "z", "in_range", "tol", "rsx", "rsy", "rsz", "rpx", "rpy", "rpz")
+                    if c in tab]
             tab.drop(columns=drop).round(4).to_csv(out / f"data_{name}.csv.gz", index=False)
 
 
@@ -263,6 +273,9 @@ def build_blocks(res, cfg, figs, checks):
             B.append(("p", "No shortcoming detected."))
         if r.criterion == "paleolatitude":
             B += _paleolatitude_blocks(res, cfg, figs)
+            B += _paleomag_blocks(res, cfg, figs)
+        if r.criterion == "climate_lithology":
+            B += _lithology_blocks(res, cfg, figs)
 
     # ---- diagnostics
     B.append(("h2", "Diagnostics (not scored)"))
@@ -272,7 +285,10 @@ def build_blocks(res, cfg, figs, checks):
                   "crust and of the fastest plate. (b) Net lithospheric rotation. (c) Trench-normal trench "
                   "velocity, positive towards the overriding plate. (d) Spreading and convergence rates. "
                   "(e) Total length of spreading ridges and subduction zones. (f) Share of the Earth's "
-                  "surface in overlapping plate polygons or in gaps between them."))
+                  "surface in overlapping plate polygons or in gaps between them. (g) Change of plate "
+                  "velocity between successive stages, after removal of the change common to all plates: "
+                  "median and 95th percentile over the Earth's surface of the largest change within "
+                  "each time step."))
     ev = res["event_episodes"]
     titles = {"unsupported_subduction": "Continental-margin subduction zones without arc magmatism of the "
                                         "right age within reach",
@@ -366,6 +382,108 @@ def _paleolatitude_blocks(res, cfg, figs):
                      **stats(g), "Worst 50 Myr interval": wtxt})
     B.append(("p", "Paleolatitude fit by plate, for the plates with most poles."))
     B.append(("table", pd.DataFrame(rows)))
+    return B
+
+
+def _paleomag_blocks(res, cfg, figs):
+    """Reference frame, single plates and hemispheres (diagnostics of the paleolatitude test)."""
+    pm = res.get("paleomag", {})
+    fr, pl, he = (pm.get(k, pd.DataFrame()) for k in ("frame", "plates", "hemisphere"))
+    if not len(fr):
+        return []
+    d = cfg["diagnostics"]["paleomag_frame"]
+    sig = fr[fr["significant"].astype(bool)]
+    top = fr.loc[fr["offset_deg"].idxmax()]
+    B = [("p", f"Is a misfit shared by all plates or specific to one? The poles of each {d['window_myr']:g} Myr "
+               f"window, rotated with their plates into the paleomagnetic frame of the model, should scatter "
+               f"about the spin axis. Their mean, the global mean pole, could be determined in {len(fr)} windows "
+               f"(at least {d['min_poles']} independent poles from {d['min_plates']} plates; polarity is left "
+               f"free). It lies further from the spin axis than its A95 in {len(sig)} of them; the largest "
+               f"offset is {top['offset_deg']:.0f} deg at {top['time']:g} Ma (A95 {top['a95']:.0f} deg). An "
+               f"offset is common to all plates: it points to the reference frame, to true polar wander or "
+               f"to a non-dipole field, not to the motion of one plate. This diagnostic does not enter Q.")]
+    if "paleomag_frame" in figs:
+        B.append(("fig", figs["paleomag_frame"],
+                  "Global mean pole of the model through time. (a) Angular distance of the global mean pole "
+                  "from the spin axis, with its A95; dots mark windows in which the offset exceeds A95. "
+                  "(b) Median paleolatitude misfit of the poles of each window as modelled, and with the "
+                  "global mean pole taken as the spin axis."))
+    if len(sig):
+        rows = [{"Window centre (Ma)": f"{r.time:g}", "Poles": r.n_poles, "Plates": r.n_plates,
+                 "Offset (deg)": f"{r.offset_deg:.1f}", "A95 (deg)": f"{r.a95:.1f}",
+                 "Mean pole (lat, lon)": f"{r.gmp_lat:.0f}, {r.gmp_lon:.0f}",
+                 "Median misfit (deg)": f"{r.misfit_median_deg:.1f}",
+                 "... with the mean pole as spin axis (deg)": f"{r.misfit_median_frame_corrected_deg:.1f}"}
+                for r in sig.assign(_x=sig["offset_deg"] - sig["a95"]).sort_values("_x", ascending=False)
+                .head(12).itertuples()]
+        B.append(("p", "Windows in which the global mean pole is most clearly offset from the spin axis."))
+        B.append(("table", pd.DataFrame(rows)))
+    if len(pl):
+        s = pl[pl["significant"].astype(bool)]
+        if len(s):
+            s = s.assign(_x=s["dlat_frame_corrected_deg"].abs() - s["pole_a95_median_deg"])
+            rows = [{"Plate": f"{r.plate} ({int(r.pid)})", "Window centre (Ma)": f"{r.time:g}",
+                     "Poles": r.n_poles,
+                     "Model minus observed |lat| (deg)": f"{r.dlat_deg:+.0f}",
+                     "... with the mean pole as spin axis (deg)": f"{r.dlat_frame_corrected_deg:+.0f}",
+                     "Median A95 (deg)": f"{r.pole_a95_median_deg:.0f}"}
+                    for r in s.sort_values("_x", ascending=False).drop_duplicates("pid").head(15).itertuples()]
+            B.append(("p", f"Plates whose paleolatitude departs from their poles after the common offset is "
+                           f"removed, by more than the A95 of their poles and of the global mean pole "
+                           f"({s['pid'].nunique()} plates in {len(s)} plate-windows; each plate is listed at "
+                           f"its worst window). These misfits belong to the plate itself."))
+            B.append(("table", pd.DataFrame(rows)))
+    if len(he):
+        sw = he[he["switch"].astype(bool)]
+        B.append(("p", f"Hemisphere of each plate. Poles of unknown polarity fix only the absolute "
+                       f"paleolatitude, so the model chooses the hemisphere. The signed latitude of a "
+                       f"reference point of every plate with poles is tabulated in paleomag_hemisphere.csv "
+                       f"({he['pid'].nunique()} plates). The model moves a plate from one hemisphere to the "
+                       f"other between successive data windows, both more than {d['min_abs_lat_deg']:g} deg "
+                       f"from the equator, in {len(sw)} cases."
+                       + (" The table lists those that require the fastest latitudinal motion according "
+                          "to the poles; 'saved' is the latitudinal travel that the same hemisphere would "
+                          "have needed less." if len(sw) else "")))
+        if len(sw):
+            rows = [{"Plate": f"{r.plate} ({int(r.pid)})", "Between (Ma)": f"{r.time:g} and {r.since_ma:g}",
+                     "Model latitude after the switch (deg)": f"{r.model_lat_deg:+.0f}",
+                     "Observed |lat| (deg)": f"{r.observed_abs_lat_deg:.0f}",
+                     "Latitudinal rate of the crossing (cm/yr)": f"{r.crossing_rate_cm_yr:.1f}",
+                     "Saved by keeping the hemisphere (deg)": f"{r.extra_travel_deg:.0f}"}
+                    for r in sw.sort_values("crossing_rate_cm_yr", ascending=False).head(12).itertuples()]
+            B.append(("table", pd.DataFrame(rows)))
+    return B
+
+
+def _lithology_blocks(res, cfg, figs):
+    tab = res["tables"].get("climate_lithology")
+    if tab is None or not len(tab):
+        return []
+    c = cfg["criteria"]["climate_lithology"]
+    names = {"arid": "Evaporites and calcretes", "cold": "Glacial deposits (tillites, dropstones, glendonites)",
+             "warm_humid": "Bauxites and laterites"}
+    rows = []
+    for cls, lim in c["classes"].items():
+        g = tab[tab["cls"] == cls]
+        if not len(g):
+            continue
+        belt = (f"not poleward of {lim['max_ok_deg']:g} deg (no credit from {lim['max_bad_deg']:g} deg)"
+                if "max_ok_deg" in lim else
+                f"not equatorward of {lim['min_ok_deg']:g} deg (no credit from {lim['min_bad_deg']:g} deg)")
+        rows.append({"Class": names.get(cls, cls), "Belt": belt, "Occurrences": len(g),
+                     "Median |lat| (deg)": f"{g['abs_lat'].median():.0f}",
+                     "Outside the belt (%)": f"{100 * (g['p'] < 1).mean():.1f}",
+                     "Mean score": f"{g['p'].mean():.3f}"})
+    B = [("p", f"{len(tab)} occurrences of the atlas of Boucot et al. (2013) carry a latitude constraint. "
+               f"Each is reconstructed in the paleomagnetic frame at every evaluated time within the "
+               f"stratigraphic interval of its map and judged at the time that fits best."),
+         ("table", pd.DataFrame(rows))]
+    if "climate_lithology" in figs:
+        B.append(("fig", figs["climate_lithology"],
+                  "Absolute paleolatitude of climate-sensitive lithologies in the model, at the best-fitting "
+                  "time within the stratigraphic interval of each occurrence. Dashed line: limit of the "
+                  "belt; dotted line: latitude from which an occurrence receives no credit; shading: outside "
+                  "the belt. Occurrences outside the belt are drawn in colour."))
     return B
 
 
@@ -489,7 +607,9 @@ def load_results(folder):
                metrics=metrics, quality=quality, issues=rd("issues.csv.gz", text),
                episodes=rd("episodes.csv", text), events=rd("diagnostic_events.csv.gz", text),
                event_episodes=rd("diagnostic_episodes.csv", text), failures=failures,
-               tables={n: rd(f"data_{n}.csv.gz", text) for n in names}, model=PlateModel(cfg),
+               tables={n: rd(f"data_{n}.csv.gz", text) for n in names},
+               paleomag={n: rd(f"paleomag_{n}.csv", ("plate",)) for n in ("frame", "plates", "hemisphere")},
+               model=PlateModel(cfg),
                info=manifest["info"])
     return res, cfg, manifest
 
@@ -504,5 +624,11 @@ def rerender(folder, log=print):
     render_html(blocks, folder, f"Plate model quality report: {cfg['model']['name']}")
     manifest["figure_checks"] = checks
     (folder / "run_manifest.json").write_text(json.dumps(manifest, indent=2, default=str))
+    # the log of the run keeps the outcome of every drawing, the latest last
+    stamp = _dt.datetime.now().isoformat(timespec="seconds")
+    lines = [f"report and figures redrawn {stamp} with plateqc {__version__}"]
+    lines += [f"  FIGURE CHECK {k}: {m}" for k, v in checks.items() for m in v] or ["  figure checks: none reported"]
+    with open(folder / "run.log", "a") as fh:
+        fh.write("\n".join(lines) + "\n")
     log(f"  report and figures rewritten in {folder}")
     return folder

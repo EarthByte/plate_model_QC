@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from . import criteria_data as cd
-from . import datasets, scoring
+from . import datasets, paleomag, scoring
 from .config import times_from_config
 from .criteria_kinematic import KINEMATIC
 from .model import PlateModel
@@ -31,8 +31,8 @@ def _process_time(t):
     try:
         snap = Snap(model, t, cfg)
         for name, func in KINEMATIC.items():
-            c = cfg["criteria"].get(name, {})
-            if not c.get("enabled", True):
+            c = cfg["criteria"].get(name)
+            if c is None or not c.get("enabled", True):
                 continue
             row, issues = func(snap, c)
             out["metrics"].append((name, row))
@@ -107,12 +107,24 @@ def run(cfg, nproc=1, log=print):
             extra.append(s.assign(criterion="paleolatitude"))
             issues += iss
             tables["paleolatitude"] = tab
+    pm = {}
+    d = cfg.get("diagnostics", {}).get("paleomag_frame", {})
+    if d.get("enabled", False) and len(tables.get("paleolatitude", [])):
+        pm["frame"], pm["plates"] = paleomag.frame_and_plates(model, tables["paleolatitude"], d, times)
+        pm["hemisphere"] = paleomag.hemisphere_tracks(model, tables["paleolatitude"], d, times)
+    c = cfg["criteria"].get("climate_lithology", {})
+    if c.get("enabled", False):
+        s, iss, tab = cd.score_lithologies(model, data, c, times)
+        if s is not None:
+            extra.append(s.assign(criterion="climate_lithology"))
+            issues += iss
+            tables["climate_lithology"] = tab
     n_unrec = 0
     if len(records):
         n_unrec = int((~records.drop_duplicates(["ds", "i"])["ok"]).sum())
     for name in cd.DISTANCE_CRITERIA:
         c = cfg["criteria"].get(name, {})
-        if c.get("enabled", True):
+        if c.get("enabled", False):
             s, iss, tab = cd.score_distance_criterion(model, name, c, data, records, times)
             extra.append(s.assign(criterion=name))
             issues += iss
@@ -135,6 +147,6 @@ def run(cfg, nproc=1, log=print):
         f"{len(issues)} issues in {len(ep)} episodes")
     return dict(times=times, criteria=crit, series=series, metrics=metrics.reset_index(drop=True),
                 quality=quality, issues=issues, episodes=ep, events=events, event_episodes=ev_ep,
-                failures=failures, tables=tables, model=model, data=data,
+                failures=failures, tables=tables, paleomag=pm, model=model, data=data,
                 info=dict(runtime_s=_time.time() - t0, n_unreconstructable=n_unrec,
                           dataset_sizes={k: int(len(v)) for k, v in data.items()}))

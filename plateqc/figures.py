@@ -30,13 +30,16 @@ LABELS = {
     "boundary_rates": "Boundary rates", "arc_magmatism": "Arc magmatism",
     "net_rotation": "Net rotation", "trench_migration": "Trench migration",
     "arc_zircon": "Igneous zircon", "metamorphism": "Metamorphism",
+    "kinematic_continuity": "Kinematic continuity", "climate_lithology": "Climate lithologies",
+    "ophiolites": "Ophiolites",
 }
 # Okabe-Ito palette (colour-blind safe), one colour per criterion
 COLOURS = {
     "topology": "#000000", "boundary_kinematics": "#D55E00", "paleolatitude": "#0072B2",
     "plate_speed": "#CC79A7", "boundary_rates": "#E69F00", "arc_magmatism": "#009E73",
     "net_rotation": "#999999", "trench_migration": "#56B4E9", "arc_zircon": "#F0E442",
-    "metamorphism": "#8C510A",
+    "metamorphism": "#8C510A", "kinematic_continuity": "#7B3294", "climate_lithology": "#35978F",
+    "ophiolites": "#C2A5CF",
 }
 
 
@@ -89,6 +92,13 @@ def check_text(fig, min_pt):
         if (bb.x0 < fig_box.x0 - 1 or bb.x1 > fig_box.x1 + 1 or bb.y0 < fig_box.y0 - 1
                 or bb.y1 > fig_box.y1 + 1):
             problems.append(f"text '{t.get_text()[:30]}' extends beyond the figure")
+        ax = t.axes
+        if ax is not None and t.get_transform() == ax.transAxes:
+            x, y = t.get_position()
+            ab = ax.get_window_extent(renderer)
+            if 0 <= x <= 1 and 0 <= y <= 1 and (bb.x0 < ab.x0 - 1 or bb.x1 > ab.x1 + 1
+                                                or bb.y0 < ab.y0 - 1 or bb.y1 > ab.y1 + 1):
+                problems.append(f"text '{t.get_text()[:30]}' extends beyond its panel")
     for i in range(len(items)):
         for j in range(i + 1, len(items)):
             a, b = items[i][1], items[j][1]
@@ -177,8 +187,9 @@ def criteria_panels(res, cfg, outdir, log=print):
     ncol = 2
     nrow = int(np.ceil(len(names) / ncol))
     w = cfg["figures"]["width_mm"] * MM
-    fig, axes = plt.subplots(nrow, ncol, figsize=(w, 0.24 * w * nrow), sharex=True, squeeze=False,
-                             gridspec_kw=dict(hspace=0.12, wspace=0.34, left=0.075, right=0.925,
+    high = min(0.24, 1.2 / nrow)               # the figure stays within one page however many criteria
+    fig, axes = plt.subplots(nrow, ncol, figsize=(w, high * w * nrow), sharex=True, squeeze=False,
+                             gridspec_kw=dict(hspace=0.14, wspace=0.34, left=0.075, right=0.925,
                                               top=0.99, bottom=0.07))
     for k, name in enumerate(names):
         ax = axes[k // ncol][k % ncol]
@@ -317,9 +328,13 @@ def kinematic_summary(res, cfg, outdir, log=print):
                                        ("boundary_rates", "trench_length_km", "Subduction zones", "#0072B2")]),
         ("Coverage error\n(%)", [("topology", "overlap_pct", "Overlaps", "#D55E00"),
                                 ("topology", "gap_pct", "Gaps", "#0072B2")]),
+        ("Velocity jump\n(cm/yr)", [("kinematic_continuity", "jump_p95", "95th percentile", "0.65"),
+                                    ("kinematic_continuity", "jump_p50", "Median", "k")]),
     ]
+    panels = [pn for pn in panels if any(len(get(c, mt)[0]) for c, mt, _, _ in pn[1])]
     w = cfg["figures"]["width_mm"] * MM
-    fig, axes = plt.subplots(len(panels), 1, figsize=(w, 0.2 * w * len(panels)), sharex=True,
+    fig, axes = plt.subplots(len(panels), 1, figsize=(w, min(0.2, 1.2 / len(panels)) * w * len(panels)),
+                             sharex=True,
                              gridspec_kw=dict(hspace=0.22, left=0.11, right=0.985, top=0.99, bottom=0.06))
     for k, (ylabel, lines) in enumerate(panels):
         ax = axes[k]
@@ -341,6 +356,80 @@ def kinematic_summary(res, cfg, outdir, log=print):
     _time_axis(axes[-1], times)
     fig.align_ylabels(axes)
     return _save(fig, outdir, "kinematic_diagnostics", cfg, log)
+
+
+# -------------------------------------------------------- paleomagnetic frame diagnostics
+def paleomag_frame(res, cfg, outdir, log=print):
+    fr = res.get("paleomag", {}).get("frame")
+    if fr is None or not len(fr):
+        return None, []
+    times = res["times"]
+    fr = fr.sort_values("time")
+    w = cfg["figures"]["width_mm"] * MM
+    fig, axes = plt.subplots(2, 1, figsize=(w, 0.5 * w), sharex=True,
+                             gridspec_kw=dict(hspace=0.12, left=0.085, right=0.985, top=0.985, bottom=0.13))
+    ax = axes[0]
+    ax.fill_between(fr["time"], 0, fr["a95"], color="0.85", lw=0, label="A95 of the global mean pole")
+    ax.plot(fr["time"], fr["offset_deg"], color="k", lw=0.9, label="Offset from the spin axis")
+    sig = fr[fr["significant"].astype(bool)]
+    ax.plot(sig["time"], sig["offset_deg"], ls="", marker="o", ms=2.6, color="#D55E00",
+            label="Offset larger than A95")
+    ax.set_ylabel("Angle (deg)")
+    ax.set_ylim(0, max(10.0, float(np.nanmax(np.r_[fr["offset_deg"], fr["a95"]])) * 1.45))
+    ax.legend(loc="upper right", ncol=3, frameon=False, handlelength=1.4, columnspacing=1.2)
+    _letter(ax, 0)
+    ax = axes[1]
+    ax.plot(fr["time"], fr["misfit_median_deg"], color="0.55", lw=0.9, label="As modelled")
+    ax.plot(fr["time"], fr["misfit_median_frame_corrected_deg"], color="#0072B2", lw=0.9,
+            label="Global mean pole taken as the spin axis")
+    ax.set_ylabel("Median misfit (deg)")
+    ax.set_ylim(0, max(10.0, float(np.nanmax(np.r_[fr["misfit_median_deg"],
+                                                    fr["misfit_median_frame_corrected_deg"]])) * 1.45))
+    ax.legend(loc="upper right", ncol=2, frameon=False, handlelength=1.4, columnspacing=1.2)
+    _letter(ax, 1)
+    _time_axis(ax, times)
+    fig.align_ylabels(axes)
+    return _save(fig, outdir, "paleomag_frame", cfg, log)
+
+
+# ------------------------------------------------------------ climate-sensitive lithologies
+def climate_lithology(res, cfg, outdir, log=print):
+    tab = res["tables"].get("climate_lithology")
+    c = cfg["criteria"].get("climate_lithology")
+    if tab is None or not len(tab) or c is None:
+        return None, []
+    times = res["times"]
+    panels = [(k, v) for k, v in c["classes"].items() if (tab["cls"] == k).any()]
+    names = {"arid": "Evaporites, calcretes", "cold": "Glacial deposits", "warm_humid": "Bauxites, laterites"}
+    w = cfg["figures"]["width_mm"] * MM
+    fig, axes = plt.subplots(len(panels), 1, figsize=(w, 0.23 * w * len(panels) + 0.04 * w), sharex=True,
+                             squeeze=False, gridspec_kw=dict(hspace=0.1, left=0.085, right=0.985, top=0.985,
+                                                             bottom=0.14 / (0.92 * len(panels) + 0.16) + 0.02))
+    axes = axes[:, 0]
+    for k, (cls, lim) in enumerate(panels):
+        ax = axes[k]
+        g = tab[tab["cls"] == cls]
+        good = g["p"] >= 1
+        ax.scatter(g.loc[good, "t_best"], g.loc[good, "abs_lat"], s=2.5, color="0.6", lw=0, rasterized=True)
+        ax.scatter(g.loc[~good, "t_best"], g.loc[~good, "abs_lat"], s=5, color="#D55E00", lw=0,
+                   rasterized=True)
+        if "max_ok_deg" in lim:
+            ax.axhspan(lim["max_ok_deg"], 90, color="#D55E00", alpha=0.08, lw=0)
+            ax.axhline(lim["max_ok_deg"], color="k", lw=0.6, ls="--")
+            ax.axhline(lim["max_bad_deg"], color="k", lw=0.6, ls=":")
+        else:
+            ax.axhspan(0, lim["min_ok_deg"], color="#D55E00", alpha=0.08, lw=0)
+            ax.axhline(lim["min_ok_deg"], color="k", lw=0.6, ls="--")
+            ax.axhline(lim["min_bad_deg"], color="k", lw=0.6, ls=":")
+        ax.set_ylim(0, 105)
+        ax.set_yticks([0, 30, 60, 90])
+        ax.set_ylabel("|Paleolatitude| (deg)")
+        _letter(ax, k, f"  {names.get(cls, cls)}")
+    _time_axis(axes[-1], times)
+    hi = float(min(times.max(), np.ceil(tab["age_max"].max() / 10.0) * 10.0))
+    axes[-1].set_xlim(hi, times.min())
+    fig.align_ylabels(axes)
+    return _save(fig, outdir, "climate_lithology", cfg, log)
 
 
 # ------------------------------------------------------------------------ worst maps
@@ -414,7 +503,8 @@ def make_all(res, cfg, outdir, log=print):
     Path(outdir).mkdir(parents=True, exist_ok=True)
     out, checks = {}, {}
     for name, func in (("quality_timeline", quality_timeline), ("criteria_scores", criteria_panels),
-                       ("paleolatitude", paleolatitude),
+                       ("paleolatitude", paleolatitude), ("paleomag_frame", paleomag_frame),
+                       ("climate_lithology", climate_lithology),
                        ("kinematic_diagnostics", kinematic_summary), ("worst_times_maps", worst_maps)):
         try:
             path, problems = func(res, cfg, outdir, log)

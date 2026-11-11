@@ -1,6 +1,6 @@
 # Validation
 
-How the workflow was benchmarked. Numbers refer to plateqc 0.1.0 with
+How the workflow was benchmarked. Numbers refer to plateqc 0.2.0 with
 pyGPlates 1.0.0 and GPlately 2.0.0.
 
 ## Inputs
@@ -10,8 +10,16 @@ is byte-identical, for both rotation files and all five topology files, to the
 Zenodo deposit of the paper (https://doi.org/10.5281/zenodo.13628813).
 
 Partitioning the 43,364 samples of the geochemistry compilation with the static
-polygons of the model reproduces the plate IDs stored in the file for 99.7% of
+polygons of the model reproduces the plate IDs stored in the file for 99.8% of
 the samples. All data of all datasets fall inside a static polygon.
+
+The static polygons of different plates overlap in places: 44 of the 9,971
+paleomagnetic sites, 46 of the 8,669 arc samples and 6 of the 15,240 igneous
+zircons lie in polygons of more than one plate. Which polygon a search returns
+first differs between installations, so the partition resolves these cases by
+rule (a plate with a rotation at the age of the datum, then the smallest
+polygon, then the lowest plate ID). Runs under macOS and under Linux then use
+the same 6,454 poles and 14,695 zircons.
 
 ## Conventions
 
@@ -25,7 +33,7 @@ the Caribbean, and Australia beneath Java.
 
 ## Scoring machinery
 
-`tests/test_core.py` (7 tests, a few seconds, no plate model needed) checks
+`tests/test_core.py` (11 tests, a few seconds, no plate model needed) checks
 that:
 
 - the grid is equal-area and the declustering cells have equal area;
@@ -38,7 +46,13 @@ that:
 - the quality lost to the criteria adds up to 1 - Q at every time, and a data
   criterion without data leaves Q to the remaining criteria;
 - issues separated by less than one window merge into one episode whose score
-  is the integrated loss.
+  is the integrated loss;
+- kinematic continuity returns a full score when all plates change their
+  rotation by the same amount, reports that amount as the frame jump, and
+  attributes a change of one plate to that plate;
+- the global mean pole recovers an axis 15° from the spin axis from poles of
+  mixed polarity to within 1.5°;
+- the latitude belts of the lithologies ramp as specified.
 
 For every criterion and time of the Cao2024 run the losses of the issues add
 up to 1 - score.
@@ -55,6 +69,34 @@ up to 1 - score.
 | Median convergence rate at trenches | 5.2 cm/yr |
 | Median trench-normal trench velocity | -1.6 cm/yr (retreat) |
 | Global RMS plate speed (paleomagnetic frame) | 5.9 cm/yr |
+
+## Kinematic continuity
+
+Change of plate velocity between successive 1 Myr stages in Cao2024, measured
+at every stage boundary from 1 to 1799 Ma (26,284 plate-times) and weighted by
+plate area, after removal of the change of net rotation:
+
+| Interval (Ma) | Median | 95th pct. | 99th pct. | Area above 5 cm/yr | Area above 15 cm/yr |
+|---|---|---|---|---|---|
+| 0-100 | 0.1 cm/yr | 1.7 cm/yr | 4.3 cm/yr | 0.6% | 0.0% |
+| 100-250 | 0.1 | 2.4 | 4.2 | 0.6% | 0.0% |
+| 250-410 | 0.0 | 2.7 | 8.8 | 2.6% | 0.2% |
+| 410-1000 | 0.0 | 1.1 | 6.2 | 1.5% | 0.1% |
+| 1000-1800 | 0.0 | 0.3 | 2.4 | 0.5% | 0.0% |
+
+For the last 100 Myr, where the rotations rest on the seafloor-spreading
+record, 99.4% of plate area and time changes velocity by less than 5 cm/yr and
+less than 0.01% by more than 15 cm/yr. The exceptions are small plates of the
+Pacific realm and the reorganisation at 83 Ma, when 20% of the surface changes
+by more than 5 cm/yr. These two values are the thresholds of the
+criterion. Before 250 Ma the changes are concentrated at a few times at which
+most of the surface changes velocity at once: 410 Ma (median change 14 cm/yr,
+frame jump 1.5°/Myr), 440, 560, 585, 760, 1100 and 1110 Ma. They mark the
+junctions of the building blocks of the model and the times at which the
+rotations of most plates are tabulated.
+
+The mean score over 395-415 Ma is 0.952 when evaluated every Myr and 0.960
+when evaluated every 5 Myr: the score does not depend on the time step.
 
 ## Arc affinity of the geochemistry compilation
 
@@ -88,6 +130,52 @@ Mean raw score (evidence-weighted) of the distance tests for Cao2024:
 The levels are stable over the Cenozoic. They were measured with one model;
 plate boundaries of the last 20 Myr differ little between published models.
 
+## Climate-sensitive lithologies
+
+Absolute paleolatitude in Cao2024 of the occurrences of the atlas, at the
+middle of the age interval of their map (5th and 95th percentile, in degrees):
+
+| Lithology | 0-34 Ma | 34-66 Ma | 66-252 Ma | 252-539 Ma | Occurrences |
+|---|---|---|---|---|---|
+| Evaporites | 8-45 | 5-43 | 4-44 | 2-46 | 2,144 |
+| Calcretes | 5-47 | 18-48 | 8-55 | 1-38 | 516 |
+| Tillites | 58-73 | 56-63 | none | 31-78 | 133 |
+| Dropstones | 37-63 | 51-65 | 64-84 | 40-77 | 40 |
+| Glendonites | 40-61 | none | 66-81 | 24-70 | 33 |
+| Bauxites | 2-49 | 2-51 | 4-58 | 1-38 | 687 |
+| Laterites | 13-41 | 0-54 | 1-39 | 7-41 | 52 |
+| Kaolinites (not scored) | 4-54 | 3-57 | 2-67 | 1-67 | 663 |
+| Crocodilians (not scored) | 33-50 | 41-70 | 27-68 | none | 73 |
+| Palms (not scored) | 31-45 | 37-73 | 39-56 | none | 39 |
+| Coals (not scored) | 4-65 | 2-73 | 11-78 | 1-58 | 4,236 |
+
+Evaporites keep the same poleward limit of 45° through four very different
+climate states, and at most 1% of them lie beyond 60° in any interval; this
+sets the belt of the arid class. Glacial deposits stay poleward of 37° in the
+Cenozoic and Mesozoic and reach 31° (tillites) in the late Paleozoic ice age.
+Bauxites and laterites stay within 50° except for a few percent in the
+Mesozoic and Paleogene. Kaolinites, crocodilians, palms and coals have no
+limit that holds through time and are left unscored.
+
+With the adopted belts 3,608 occurrences are scored (2,662 arid, 206 cold, 740
+warm and humid); 4.1%, 9.2% and 3.6% of them lie outside their belt at every
+time within their age interval. The evidence-weighted mean raw score is 0.991
+for 0-34 Ma, 0.989 for 34-66 Ma, 0.980 for 66-252 Ma and 0.976 for 252-539 Ma;
+the reference level is 0.99. The losses of the issues add up to 1 - score at
+every time to within rounding. The largest misfits are Early Cambrian
+evaporites of Iberia, Morocco and Sardinia at 65-77° and Permian calcretes of
+southern Africa at 61°.
+
+The belts were measured with the model under test. They rest on its Cenozoic
+part, where the latitudes of the continents differ little between published
+models, and on the constancy of the evaporite limit through time.
+
+## Ophiolites
+
+37 of the 40 ophiolites of the table fall in 0-1800 Ma. 28 lie within 500 km of
+a convergent boundary of Cao2024 within 15 Myr of their age and two lie beyond
+1500 km; the mean score is 0.89.
+
 ## Paleolatitude
 
 6,454 results of the Global Paleomagnetic Database pass the selection for
@@ -98,13 +186,38 @@ agreement expected from the dispersion of study-mean poles and sets the
 tolerance of the criterion (misfit beyond A95 tolerated up to 5°). The fit by
 time interval and by plate is part of every report.
 
+## Global mean pole and hemispheres
+
+A global mean pole could be determined for 130 of the 181 windows of 0-1800 Ma
+in Cao2024; in 57 of them it lies further from the spin axis than its A95.
+
+| Interval (Ma) | Windows | Offset beyond A95 | Median poles | Median offset | Median A95 |
+|---|---|---|---|---|---|
+| 0-100 | 11 | 6 | 228 | 2.8° | 2.9° |
+| 110-250 | 15 | 8 | 136 | 4.6° | 4.1° |
+| 260-540 | 29 | 18 | 89 | 7.2° | 8.2° |
+| 550-1000 | 28 | 10 | 12 | 20.0° | 21.4° |
+| 1010-1800 | 47 | 15 | 13 | 11.8° | 16.2° |
+
+The offsets of 2-5° at 10-60 Ma and of 12-17° in the Devonian (360-420 Ma) are
+resolved by many poles; the largest offsets, about 40° at 580-590 and at
+960 Ma, rest on 9 to 24 poles. Taking the global mean pole as the spin axis
+changes the median misfit of a window by about a degree or less, and not always
+downwards: most of the paleolatitude misfit of the model belongs to single
+plates. 76 plates depart
+from their poles by more than the combined A95 in at least one window after
+the common offset is removed. The model moves a plate from one hemisphere to
+the other between successive data windows in 19 cases, 9 of them older than
+540 Ma.
+
 ## Run on Cao2024, 0-1800 Ma
 
-361 reconstruction times at 5 Myr steps took 495 s on one core (about 1.3 s
-per time, plus 35 s to load and partition the datasets). All times resolved.
-545 igneous zircons (3.6% of that compilation) could not be reconstructed
-because their plate has no rotation at their age. The lettering checks of all
-five figures pass.
+361 reconstruction times at 5 Myr steps took 106 s with four processes, of
+which 21 s to load and partition the datasets.
+All times resolved. 545 igneous zircons (3.6% of that compilation) could not be
+reconstructed because their plate has no rotation at their age. The mean
+quality factor is 0.933 (internal consistency 0.960, observations 0.775). The
+lettering checks of all seven figures pass.
 
 ## Scope
 
@@ -112,4 +225,6 @@ The workflow has been run on one model in a paleomagnetic frame. Net rotation
 and trench migration are computed and reported for it but become scored
 criteria only for a mantle-frame model. Thresholds are taken from the
 literature cited in `METHODS.md` and from the benchmarks above; they are set in
-`config/default.yaml`.
+`config/default.yaml`. The lithology atlas covers the Phanerozoic, so the
+climate criterion is silent before 539 Ma. The ophiolite criterion rests on 40
+data.

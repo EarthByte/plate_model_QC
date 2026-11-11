@@ -268,9 +268,89 @@ def trench_migration(snap, p):
     return row, issues
 
 
+# ------------------------------------------------------------- kinematic continuity
+CM_YR_PER_RAD_MYR = geo.EARTH_RADIUS_KM * 0.1        # |omega x r| on the unit sphere -> cm/yr
+
+
+def kinematic_continuity(snap, p):
+    """Change of plate velocity between successive stages.
+
+    At a stage boundary t' the stage ending there, [t' + dt, t'], and the
+    stage starting there, [t', t' - dt], give two velocities at every grid node
+    of a rigid plate. The change common to all plates (a jump of the reference
+    frame, expressed as the change of net rotation) is removed, so that the
+    criterion is the same in every reference frame; it is reported as
+    `frame_jump_deg_myr`. All stage boundaries within half a time step of the
+    evaluated time are tested and their deficits averaged, which makes the
+    score independent of the time step of the run.
+    """
+    t, dt = snap.t, snap.dt
+    empty = dict(score=np.nan, n=0, jump_p50=np.nan, jump_p95=np.nan, jump_max=np.nan,
+                 frame_jump_deg_myr=np.nan, area_above_ok_pct=np.nan)
+    max_age = snap.cfg["model"].get("max_age")
+    m = max(1, int(round(float(snap.cfg["time"]["step"]) / dt)))
+    subs = [t + k * dt for k in range(-(m // 2), m - m // 2)]
+    subs = [s for s in subs if s - dt >= 0 and (max_age is None or s + dt <= float(max_age))]
+    g = snap.grid
+    g = g[np.isfinite(g["pid"]) & ~g["network"]]
+    if not len(g) or not subs:
+        return empty, []
+    r = g[["x", "y", "z"]].values
+    pid_of = g["pid"].values
+    pids = np.unique(pid_of)
+    masks = {pid: pid_of == pid for pid in pids}
+    jump = np.full((len(g), len(subs)), np.nan)
+    speeds, frame = {}, []
+    for j, s in enumerate(subs):
+        dv = np.full((len(g), 3), np.nan)
+        for pid in pids:
+            w_old = snap.model.stage_omega(pid, s + dt, s)
+            w_new = snap.model.stage_omega(pid, s, s - dt)
+            if w_old is None or w_new is None:
+                continue                   # no rotation on one side: the plate begins or ends here
+            dv[masks[pid]] = np.cross(w_new - w_old, r[masks[pid]])
+            speeds[(pid, j)] = (np.linalg.norm(np.cross(w_old, r[masks[pid]]), axis=1).mean(),
+                                np.linalg.norm(np.cross(w_new, r[masks[pid]]), axis=1).mean())
+        ok = np.isfinite(dv[:, 0])
+        if not ok.any():
+            continue
+        d_net = 1.5 * np.cross(r[ok], dv[ok]).mean(axis=0)          # change of net rotation (rad/Myr)
+        frame.append(float(np.degrees(np.linalg.norm(d_net))))
+        jump[ok, j] = np.linalg.norm(dv[ok] - np.cross(d_net, r[ok]), axis=1) * CM_YR_PER_RAD_MYR
+    have = np.isfinite(jump)
+    nodes = have.any(axis=1)
+    if not nodes.any():
+        return empty, []
+    g, jump, have = g[nodes], jump[nodes], have[nodes]
+    deficit = np.where(have, 1 - ramp(np.nan_to_num(jump), p["ok_cm_yr"], p["bad_cm_yr"]), 0.0)
+    node_def = deficit.sum(axis=1) / have.sum(axis=1)            # mean over the stage boundaries
+    node_max = np.nanmax(jump, axis=1)
+    total = len(g)
+    issues = []
+    for (pid, name), idx in g.groupby(["pid", "plate"]).indices.items():
+        d = float(node_def[idx].sum())
+        if d <= 0:
+            continue
+        rms = np.sqrt(np.nanmean(jump[idx] ** 2, axis=0))        # plate RMS jump per stage boundary
+        j = int(np.nanargmax(rms))
+        v0, v1 = (x * CM_YR_PER_RAD_MYR for x in speeds[(pid, j)])
+        lon, lat = _centroid(g.iloc[idx], node_def[idx])
+        issues.append(_issue(
+            snap, "kinematic_continuity", d / total, lon, lat, plate_a_id=pid, plate_a=name,
+            feature="plate velocity jump", value=float(rms[j]), unit="cm/yr velocity change",
+            extent=len(idx) / len(snap.grid) * 100, extent_unit="% of surface",
+            detail=f"plate velocity changes at {subs[j]:g} Ma (mean speed {v0:.1f} to {v1:.1f} cm/yr)"))
+    row = dict(score=1 - float(node_def.mean()), n=total,
+               jump_p50=float(np.percentile(node_max, 50)), jump_p95=float(np.percentile(node_max, 95)),
+               jump_max=float(node_max.max()), frame_jump_deg_myr=max(frame) if frame else np.nan,
+               area_above_ok_pct=float(100 * (node_max > p["ok_cm_yr"]).mean()))
+    return row, issues
+
+
 KINEMATIC = {
     "topology": topology,
     "boundary_kinematics": boundary_kinematics,
+    "kinematic_continuity": kinematic_continuity,
     "boundary_rates": boundary_rates,
     "plate_speed": plate_speed,
     "net_rotation": net_rotation,

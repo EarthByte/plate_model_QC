@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from plateqc import geo, scoring  # noqa: E402
+from plateqc import criteria_data, criteria_kinematic, geo, paleomag, scoring  # noqa: E402
 
 
 class _Model:
@@ -90,6 +90,67 @@ def test_episodes_merge_through_time():
     assert len(ep) == 2
     assert ep.iloc[0]["t_old"] == 20 and ep.iloc[0]["t_young"] == 10
     assert abs(ep.iloc[0]["score"] - 0.03 * 5) < 1e-12
+
+
+class _StageModel:
+    """Two plates with prescribed angular velocities (rad/Myr) before and after 10 Ma."""
+
+    def __init__(self, old, new):
+        self.old, self.new = old, new
+
+    def stage_omega(self, pid, t_old, t_young):
+        return (self.old if t_young >= 10 else self.new)[int(pid)]
+
+
+class _StageSnap:
+    def __init__(self, model):
+        xyz = geo.fibonacci_sphere(4000)
+        self.grid = pd.DataFrame({"x": xyz[:, 0], "y": xyz[:, 1], "z": xyz[:, 2],
+                                  "pid": np.where(xyz[:, 2] >= -0.8, 1.0, 2.0), "network": False})
+        self.grid["plate"] = np.where(self.grid["pid"] == 1, "large", "small")   # 90% and 10% of the surface
+        self.model, self.t, self.dt = model, 10.0, 1.0
+        self.cfg = {"model": {"max_age": 100}, "time": {"step": 1}}
+
+
+def test_continuity_ignores_a_jump_of_the_reference_frame():
+    p = {"ok_cm_yr": 5.0, "bad_cm_yr": 15.0}
+    w = {1: np.array([0.0, 0.0, 0.004]), 2: np.array([0.003, 0.0, 0.0])}
+    shift = np.array([0.0, 0.01, 0.0])                        # the same change for both plates
+    row, issues = criteria_kinematic.kinematic_continuity(
+        _StageSnap(_StageModel(w, {k: v + shift for k, v in w.items()})), p)
+    assert row["score"] > 0.999 and not issues
+    assert abs(row["frame_jump_deg_myr"] - np.degrees(0.01)) < 0.02
+
+
+def test_continuity_finds_the_plate_that_jumps():
+    p = {"ok_cm_yr": 5.0, "bad_cm_yr": 15.0}
+    w = {1: np.array([0.0, 0.0, 0.004]), 2: np.array([0.003, 0.0, 0.0])}
+    new = {1: w[1], 2: w[2] + np.array([0.0, 0.03, 0.0])}     # 0.03 rad/Myr: up to 19 cm/yr
+    row, issues = criteria_kinematic.kinematic_continuity(_StageSnap(_StageModel(w, new)), p)
+    assert row["score"] < 0.97 and row["jump_max"] > 10
+    assert abs(sum(i["loss"] for i in issues) - (1 - row["score"])) < 1e-9
+    assert max(issues, key=lambda i: i["loss"])["plate_a"] == "small"
+
+
+def test_polar_mean_recovers_an_offset_axis_with_mixed_polarity():
+    rng = np.random.default_rng(1)
+    axis = geo.lonlat_to_xyz([40.0], [75.0])[0]               # 15 deg from the spin axis
+    u = axis + 0.08 * rng.standard_normal((300, 3))
+    u /= np.linalg.norm(u, axis=1)[:, None]
+    u[::2] *= -1                                              # every other pole has the other polarity
+    mean, a95 = paleomag.polar_mean(u)
+    off = np.degrees(np.arccos(mean @ axis))
+    assert off < 1.5 and a95 < 2.0
+    assert abs(np.degrees(np.arccos(mean[2])) - 15.0) < 1.5
+
+
+def test_latitude_belts():
+    arid = {"max_ok_deg": 45, "max_bad_deg": 60}
+    cold = {"min_ok_deg": 40, "min_bad_deg": 20}
+    assert np.allclose(criteria_data._belt_score(np.array([10.0, 45.0, 52.5, 60.0, 80.0]), arid),
+                       [1, 1, 0.5, 0, 0])
+    assert np.allclose(criteria_data._belt_score(np.array([80.0, 40.0, 30.0, 20.0, 5.0]), cold),
+                       [1, 1, 0.5, 0, 0])
 
 
 if __name__ == "__main__":
