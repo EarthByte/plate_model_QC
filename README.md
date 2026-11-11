@@ -1,7 +1,7 @@
 # plate_model_QC
 
-Quality control of GPlates plate models. `plateqc` scores a topological plate
-model against ranked, time-dependent criteria, combines the scores into a
+Quality control of GPlates plate models, with or without plate boundaries.
+`plateqc` scores a plate model against ranked, time-dependent criteria, combines the scores into a
 quality factor in a moving time window, and writes a report that lists the
 largest shortcomings of the model by time, plate and region.
 
@@ -10,6 +10,7 @@ largest shortcomings of the model by time, plate and region.
 | Rank | Criterion | Test | Basis |
 |---|---|---|---|
 | 1 | Topology | every point of the globe in exactly one plate; subduction polarity present; plates on both sides of every boundary | model only |
+| 1 | Continental overlap | continental blocks of different plates do not overlap more deeply than stretched margins do | model only |
 | 1 | Boundary kinematics | ridges and rifts diverge, trenches converge, transforms slip along strike | model only |
 | 2 | Kinematic continuity | plate velocities change little between successive stages, the change of the reference frame apart | model only |
 | 2 | Paleolatitude | site paleolatitudes from the Global Paleomagnetic Database against the model | GPMDB |
@@ -28,8 +29,14 @@ modelled collisions (continental crust entering a trench, or
 continent-continent convergence across another boundary type) with or without
 a metamorphic record; the global mean pole of each time window, which
 separates a paleolatitude misfit shared by all plates from the misfit of a
-single plate; and the hemisphere the model chooses for each plate, with every
-change of hemisphere between successive data windows. `docs/METHODS.md` describes every criterion, threshold
+single plate; the hemisphere the model chooses for each plate, with every
+change of hemisphere between successive data windows; continental plates that
+stay above 15 cm/yr for more than 10 Myr; and the plate mosaic as a whole
+(plate count and sizes, boundary lengths, crust produced and consumed).
+
+A model that consists of rotations and continental polygons only is scored on
+the five criteria that need no plate boundaries: continental overlap,
+kinematic continuity, paleolatitude, plate speed and climate lithologies. `docs/METHODS.md` describes every criterion, threshold
 and formula; `docs/VALIDATION.md` records how the workflow was benchmarked.
 
 ## Layout
@@ -79,7 +86,15 @@ model loads without it). `run` evaluates the model and writes
 
 A model that is not in the plate model manager, such as one under
 construction, is described by its files: copy
-`config/models/_template_local_files.yaml` and fill in the paths.
+`config/models/_template_local_files.yaml` and fill in the paths. Leave out
+the topology files for a rotation-only model, or set `topologies: false` to
+evaluate a topological model without its plate boundaries. A model in a mantle
+frame gets its paleomagnetic frame from `paleomag_anchor_plate_id` or from the
+rotation file of its companion model (`paleomag_rotation`).
+
+Model files provided: `Cao2024` and `Muller2022` (plate boundaries;
+paleomagnetic and mantle frame), `ScoteseWright2018`, `TorsvikCocks2017` and
+`Li2008` (rotation only).
 
 ## Output of a run
 

@@ -1,0 +1,17 @@
+# Torsvik & Cocks (2017) Earth History and Palaeogeography, 0-540 Ma, from the
+# plate model manager: rotations and terrane polygons, no plate boundaries.
+model:
+  name: TorsvikCocks2017
+  source: pmm
+  pmm_name: torsvikcocks2017
+  pmm_data_dir: ../GPlately-pyGMT-tutorials/gplately_data
+  pmm_helper_dir: ../GPlately-pyGMT-tutorials/Notebooks
+  anchor_plate_id: 0
+  frame: mantle
+  paleomag_anchor_plate_id: 1
+  max_age: 540
+
+time:
+  min: 0
+  max: 540
+  step: 1

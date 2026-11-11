@@ -132,6 +132,38 @@ def test_continuity_finds_the_plate_that_jumps():
     assert max(issues, key=lambda i: i["loss"])["plate_a"] == "small"
 
 
+def test_common_rotation_from_part_of_the_sphere():
+    xyz = geo.fibonacci_sphere(3000)
+    part = xyz[(xyz[:, 2] > 0.2) & (xyz[:, 0] > 0)]          # one eighth of the sphere, as continents would be
+    w = np.array([0.002, -0.004, 0.003])
+    assert np.allclose(criteria_kinematic.common_rotation(part, np.cross(w, part)), w, atol=1e-12)
+    full = criteria_kinematic.common_rotation(xyz, np.cross(w, xyz))
+    assert np.allclose(full, 1.5 * np.cross(xyz, np.cross(w, xyz)).mean(axis=0), atol=1e-5)
+
+
+class _OverlapSnap:
+    """Ten continental nodes, four of them in an overlap of plates 1 and 2 at different depths."""
+
+    def __init__(self):
+        xyz = geo.fibonacci_sphere(10)
+        self.grid = pd.DataFrame({"x": xyz[:, 0], "y": xyz[:, 1], "z": xyz[:, 2], "cont_cover": 1})
+        self.grid.loc[:3, "cont_cover"] = 2
+        self.t = 100.0
+        self.model = type("M", (), {"plate_name": staticmethod(lambda p: f"plate {p}")})()
+
+    def continental_overlaps(self):
+        depth = np.full(10, np.nan)
+        depth[:4] = [50.0, 150.0, 225.0, 400.0]
+        return {(1, 2): [0, 1, 2, 3]}, depth
+
+
+def test_overlap_is_judged_by_depth():
+    row, issues = criteria_kinematic.continental_overlap(_OverlapSnap(), {"ok_km": 150, "bad_km": 300})
+    assert abs(row["score"] - (1 - (0 + 0 + 0.5 + 1) / 10)) < 1e-12        # shallow overlap is free
+    assert abs(row["overlap_pct"] - 40) < 1e-9 and abs(row["deep_overlap_pct"] - 20) < 1e-9
+    assert len(issues) == 1 and abs(issues[0]["loss"] - 0.15) < 1e-12 and issues[0]["value"] == 400
+
+
 def test_polar_mean_recovers_an_offset_axis_with_mixed_polarity():
     rng = np.random.default_rng(1)
     axis = geo.lonlat_to_xyz([40.0], [75.0])[0]               # 15 deg from the spin axis

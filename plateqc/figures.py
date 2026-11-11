@@ -31,7 +31,7 @@ LABELS = {
     "net_rotation": "Net rotation", "trench_migration": "Trench migration",
     "arc_zircon": "Igneous zircon", "metamorphism": "Metamorphism",
     "kinematic_continuity": "Kinematic continuity", "climate_lithology": "Climate lithologies",
-    "ophiolites": "Ophiolites",
+    "ophiolites": "Ophiolites", "continental_overlap": "Continental overlap",
 }
 # Okabe-Ito palette (colour-blind safe), one colour per criterion
 COLOURS = {
@@ -39,7 +39,7 @@ COLOURS = {
     "plate_speed": "#CC79A7", "boundary_rates": "#E69F00", "arc_magmatism": "#009E73",
     "net_rotation": "#999999", "trench_migration": "#56B4E9", "arc_zircon": "#F0E442",
     "metamorphism": "#8C510A", "kinematic_continuity": "#7B3294", "climate_lithology": "#35978F",
-    "ophiolites": "#C2A5CF",
+    "ophiolites": "#C2A5CF", "continental_overlap": "#4D4D4D",
 }
 
 
@@ -335,7 +335,10 @@ def kinematic_summary(res, cfg, outdir, log=print):
     w = cfg["figures"]["width_mm"] * MM
     fig, axes = plt.subplots(len(panels), 1, figsize=(w, min(0.2, 1.2 / len(panels)) * w * len(panels)),
                              sharex=True,
-                             gridspec_kw=dict(hspace=0.22, left=0.11, right=0.985, top=0.99, bottom=0.06))
+                             squeeze=False,
+                             gridspec_kw=dict(hspace=0.22, left=0.11, right=0.985, top=0.99,
+                                              bottom=min(0.3, 0.42 / len(panels))))
+    axes = axes[:, 0]
     for k, (ylabel, lines) in enumerate(panels):
         ax = axes[k]
         top = 0.0
@@ -404,7 +407,7 @@ def climate_lithology(res, cfg, outdir, log=print):
     w = cfg["figures"]["width_mm"] * MM
     fig, axes = plt.subplots(len(panels), 1, figsize=(w, 0.23 * w * len(panels) + 0.04 * w), sharex=True,
                              squeeze=False, gridspec_kw=dict(hspace=0.1, left=0.085, right=0.985, top=0.985,
-                                                             bottom=0.14 / (0.92 * len(panels) + 0.16) + 0.02))
+                                                             bottom=0.075 / (0.23 * len(panels) + 0.04)))
     axes = axes[:, 0]
     for k, (cls, lim) in enumerate(panels):
         ax = axes[k]

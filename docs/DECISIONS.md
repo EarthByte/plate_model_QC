@@ -118,3 +118,32 @@ changed here first and in the code second.
     with one or two data in a window close to silent, so it can be scored
     without distorting Q, and a fuller catalogue raises its weight without any
     change to the code.
+
+22. **One code path for models with and without plate boundaries.** A
+    rotation-only model is sampled on the same grid; its nodes take plate ID
+    and velocity from the rigid polygons. A criterion declares whether it needs
+    plate boundaries (`needs: topology`) and is left out where there are none,
+    instead of being scored as failed or as passed.
+
+23. **Q is compared between like evaluations only.** The quality factor of a
+    model is a mean over the criteria that could be evaluated. Comparing a
+    rotation-only model with a topological one requires evaluating both with
+    the same set (`topologies: false`), or comparing criterion by criterion.
+
+24. **Overlap of rigid blocks is judged by depth, not by area.** Closing an
+    ocean between present-day polygons makes their stretched margins overlap
+    by up to 8% of the continental area in models that fit the continents
+    correctly. What separates a fit from an error is how deep one block
+    reaches into the other, so the tolerance is a distance (150 km) and the
+    score is the share of continental area free of deep overlap.
+
+25. **The paleomagnetic frame of a mantle-frame model is supplied, not
+    derived.** Latitudes relative to the spin axis come from an anchor plate
+    in the model's rotation file or from the rotation file of the companion
+    model with the same relative motions. plateqc does not estimate true polar
+    wander itself; the global mean pole shows what is left.
+
+26. **The mosaic as a whole is described, not scored.** Plate count, plate
+    sizes, boundary lengths and the balance of crust produced and consumed
+    have no agreed limits in deep time. They are tabulated against their
+    present-day values so that a departure is seen, and they stay outside Q.

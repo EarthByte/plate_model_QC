@@ -1,7 +1,10 @@
 # Validation
 
-How the workflow was benchmarked. Numbers refer to plateqc 0.2.0 with
-pyGPlates 1.0.0 and GPlately 2.0.0.
+How the workflow was benchmarked. Numbers refer to plateqc 0.3.0 with
+pyGPlates 1.0.0 and GPlately 2.0.0. Five models from the plate model manager
+were evaluated: Cao et al. (2024) and Müller et al. (2022) with plate
+boundaries, and Scotese & Wright (2018), Torsvik & Cocks (2017) and Li et al.
+(2008) as rotation-only models.
 
 ## Inputs
 
@@ -33,7 +36,7 @@ the Caribbean, and Australia beneath Java.
 
 ## Scoring machinery
 
-`tests/test_core.py` (11 tests, a few seconds, no plate model needed) checks
+`tests/test_core.py` (13 tests, a few seconds, no plate model needed) checks
 that:
 
 - the grid is equal-area and the declustering cells have equal area;
@@ -52,7 +55,10 @@ that:
   attributes a change of one plate to that plate;
 - the global mean pole recovers an axis 15° from the spin axis from poles of
   mixed polarity to within 1.5°;
-- the latitude belts of the lithologies ramp as specified.
+- the latitude belts of the lithologies ramp as specified;
+- the common rotation is recovered exactly from velocities sampled on one
+  eighth of the sphere and equals the net rotation on the whole sphere;
+- overlapping continental blocks are scored by the depth of the overlap.
 
 For every criterion and time of the Cao2024 run the losses of the issues add
 up to 1 - score.
@@ -69,6 +75,31 @@ up to 1 - score.
 | Median convergence rate at trenches | 5.2 cm/yr |
 | Median trench-normal trench velocity | -1.6 cm/yr (retreat) |
 | Global RMS plate speed (paleomagnetic frame) | 5.9 cm/yr |
+
+## Continental overlap
+
+Overlap of continental polygons of different plates, as a share of the
+continental area, and depth of the grid nodes inside an overlap:
+
+| Model | Overlap at the youngest time | Median | Largest (Ma) | 95th pct. of depth | Deepest overlap |
+|---|---|---|---|---|---|
+| Cao2024 | 0.3% | 2.8% | 8.5% (240) | 67-135 km | 215 km |
+| Muller2022 | 0.2% | 3.4% | 8.2% (240) | same polygons as Cao2024 back to 1000 Ma | |
+| ScoteseWright2018 | 0.0% | 4.9% | 6.4% (240) | 95-105 km | 189 km |
+| TorsvikCocks2017 | 0.2% | 1.3% | 2.3% | 46-63 km | 190 km |
+| Li2008 | 2.0% (530 Ma) | 3.3% | 4.1% (610) | 289-302 km | 387 km |
+
+The 95th percentile of depth is given for reconstructed times. Three models
+overlap most at 240 Ma, in the Pangea fit, by 6-8% of the continental area,
+and their overlaps are shallow: 95% of the
+overlapping nodes lie within 135 km of the edge and none deeper than 215 km
+(South America and Africa, Australia and Antarctica, North America and
+Yucatan). In Li2008 about half of the overlapping area is deeper than 100 km and
+three pairs of blocks reach 340-390 km into each other (Laurentia and Baffin
+Island, Kalahari and Marie Byrd Land, Amazonia and Marie Byrd Land). The
+tolerance of 150 km and the failure depth of 300 km separate the two cases:
+deep overlap never exceeds 0.4% of the continental area in the first four
+models and reaches 1.3% in Li2008.
 
 ## Kinematic continuity
 
@@ -97,6 +128,12 @@ rotations of most plates are tabulated.
 
 The mean score over 395-415 Ma is 0.952 when evaluated every Myr and 0.960
 when evaluated every 5 Myr: the score does not depend on the time step.
+
+Cao2024 and Muller2022 share their relative plate motions for the last
+1000 Myr and differ in reference frame. The share of the surface that changes
+velocity by more than 5 cm/yr within a 5 Myr step, averaged over 0-100 Ma, is
+2.73% in both: removing the common rotation makes the criterion independent of
+the frame.
 
 ## Arc affinity of the geochemistry compilation
 
@@ -127,8 +164,24 @@ Mean raw score (evidence-weighted) of the distance tests for Cao2024:
 | Igneous zircon | 0.746 (n = 336) | 0.717 (n = 623) | 0.737 (n = 878) | 0.75 |
 | Metamorphism | 0.997 (n = 9) | 0.998 (n = 12) | 0.998 (n = 16) | 1.0 |
 
-The levels are stable over the Cenozoic. They were measured with one model;
-plate boundaries of the last 20 Myr differ little between published models.
+The levels are stable over the Cenozoic. Muller2022 gives 0.834 for arc
+magmatism, 0.745 for igneous zircon and 0.997 for metamorphism over 0-20 Ma,
+and 0.989 for the lithology belts over 0-34 Ma. The two models share their
+Cenozoic plate boundaries, so this confirms the numbers and their independence
+of the reference frame; a model with independently drawn boundaries remains to
+be measured.
+
+## Net rotation and trench migration in a mantle frame
+
+Muller2022 is the first model evaluated in a mantle reference frame. Its net
+rotation has a median of 0.09°/Myr, a 90th percentile of 0.15°/Myr and a
+maximum of 0.41°/Myr over 0-1000 Ma, against a median of 0.23°/Myr and a
+maximum of 1.4°/Myr for the paleomagnetic frame of Cao2024; the score with
+the adopted limits (0.25 and 0.6°/Myr) is 0.995. The median trench-normal
+trench velocity stays within 3 cm/yr at every time, and the trench-migration
+score is 0.88. The relative rotations of Muller2022 and of Merdith et al.
+(2021), whose rotation file supplies its paleomagnetic frame, are identical
+for six plate pairs at six times between 10 and 900 Ma.
 
 ## Climate-sensitive lithologies
 
@@ -210,21 +263,51 @@ the common offset is removed. The model moves a plate from one hemisphere to
 the other between successive data windows in 19 cases, 9 of them older than
 540 Ma.
 
-## Run on Cao2024, 0-1800 Ma
+## Runs
 
-361 reconstruction times at 5 Myr steps took 106 s with four processes, of
-which 21 s to load and partition the datasets.
-All times resolved. 545 igneous zircons (3.6% of that compilation) could not be
-reconstructed because their plate has no rotation at their age. The mean
-quality factor is 0.933 (internal consistency 0.960, observations 0.775). The
-lettering checks of all seven figures pass.
+At 5 Myr steps with four processes; all times resolved and the lettering
+checks of all figures pass in every run.
+
+| Model | Range (Ma) | Criteria scored | Run time | Mean Q |
+|---|---|---|---|---|
+| Cao2024 | 0-1800 | 12 | 120 s | 0.947 |
+| Muller2022 | 0-1000 | 14 | 89 s | 0.944 |
+| ScoteseWright2018, rotation only | 0-540 | 5 | 13 s | 0.973 |
+| TorsvikCocks2017, rotation only | 0-540 | 5 | 48 s | 0.959 |
+| Li2008, rotation only | 530-1100 | 5 | 9 s | 0.930 |
+
+Mean scores of the criteria shared by all five models:
+
+| Criterion | Cao2024 | Muller2022 | ScoteseWright2018 | TorsvikCocks2017 | Li2008 |
+|---|---|---|---|---|---|
+| Continental overlap | 1.000 | 1.000 | 1.000 | 1.000 | 0.995 |
+| Kinematic continuity | 0.996 | 0.995 | 0.999 | 0.992 | 0.983 |
+| Paleolatitude | 0.825 | 0.798 | 0.872 | 0.862 | 0.683 |
+| Plate speed | 0.988 | 0.998 | 0.990 | 0.861 | 0.757 |
+| Climate lithologies | 0.982 | 0.982 | 0.991 | 0.991 | 1.000 |
+
+The models cover different time ranges, so the columns are not a ranking.
+In Cao2024 545 igneous zircons (3.6% of that compilation) could not be
+reconstructed because their plate has no rotation at their age. A run of
+Cao2024 at 1 Myr steps (1801 times) takes 261 s with eight processes on a
+workstation.
+
+The plate boundaries distributed with Scotese & Wright (2018) carry no
+subduction polarity, so with `topologies: true` the topology criterion scores 0
+and trench migration cannot be evaluated; the model is evaluated as a
+rotation-only model.
+
+In the two topological models the crust produced at ridges exceeds the crust
+consumed at trenches by 5-7% in the median (10th to 90th percentile of the
+ratio: 0.93 to 1.21), the part taken up by boundaries of other types.
 
 ## Scope
 
-The workflow has been run on one model in a paleomagnetic frame. Net rotation
-and trench migration are computed and reported for it but become scored
-criteria only for a mantle-frame model. Thresholds are taken from the
-literature cited in `METHODS.md` and from the benchmarks above; they are set in
+Net rotation and trench migration are scored for models in a mantle frame and
+reported as diagnostics otherwise. Thresholds are taken from the literature
+cited in `METHODS.md` and from the benchmarks above; they are set in
 `config/default.yaml`. The lithology atlas covers the Phanerozoic, so the
 climate criterion is silent before 539 Ma. The ophiolite criterion rests on 40
-data.
+data. The two topological models share their relative plate motions, and the
+reference levels of the distance tests have not yet been measured with
+independently drawn plate boundaries.

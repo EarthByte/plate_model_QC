@@ -24,15 +24,25 @@ scoring:
   worst_windows: 10             # number of worst windows listed in the report
   top_episodes: 40              # number of ranked shortcomings listed in the report
 
+# `needs: topology` marks a criterion that requires plate boundaries; it is left
+# out for a model that consists of rotations and polygons only.
 criteria:
   topology:
     enabled: true
     rank: 1
+    needs: topology
     gap_overlap_ok: 0.0005      # fraction of the Earth's surface in gaps + overlaps
     gap_overlap_bad: 0.02
 
+  continental_overlap:
+    enabled: true
+    rank: 1
+    ok_km: 150                  # depth of an overlap of two blocks (distance to its nearer
+    bad_km: 300                 # edge) tolerated, and counted as a full failure
+
   boundary_kinematics:
     enabled: true
+    needs: topology
     rank: 1
     divergent_types: [MidOceanRidge, ContinentalRift]
     convergent_types: [SubductionZone]
@@ -69,9 +79,12 @@ criteria:
     oceanic_ok_cm_yr: 20
     oceanic_bad_cm_yr: 30
     min_nodes: 3
+    sustained_cm_yr: 15         # a continental plate above this speed for longer than
+    sustained_myr: 10           # this is listed in the report (not scored separately)
 
   boundary_rates:
     enabled: true
+    needs: topology
     rank: 3
     spreading_types: [MidOceanRidge]
     convergent_types: [SubductionZone]
@@ -82,6 +95,7 @@ criteria:
 
   arc_magmatism:
     enabled: true
+    needs: topology
     rank: 3
     datasets: [geochem_arc]
     age_tolerance_myr: 5        # added to each side of a sample's age range
@@ -106,6 +120,7 @@ criteria:
 
   net_rotation:
     enabled: true
+    needs: topology
     rank: 4
     frames: [mantle]            # scored only for models in a mantle reference frame
     ok_deg_myr: 0.25
@@ -113,6 +128,7 @@ criteria:
 
   trench_migration:
     enabled: true
+    needs: topology
     rank: 4
     frames: [mantle]
     ok_cm_yr: 3.0
@@ -120,6 +136,7 @@ criteria:
 
   arc_zircon:
     enabled: true
+    needs: topology
     rank: 5
     datasets: [zircon_igneous]
     age_tolerance_myr: 5
@@ -132,6 +149,7 @@ criteria:
 
   metamorphism:
     enabled: true
+    needs: topology
     rank: 5
     datasets: [meta_low, meta_mid]
     age_tolerance_myr: 10
@@ -145,6 +163,7 @@ criteria:
 
   ophiolites:
     enabled: true
+    needs: topology
     rank: 5
     datasets: [ophiolites]
     age_tolerance_myr: 15       # formation above a subduction zone and obduction are close in time
@@ -159,10 +178,13 @@ criteria:
 diagnostics:
   subduction_support:
     enabled: true
+    needs: topology
     datasets: [geochem_arc, zircon_igneous]
     age_window_myr: 15
     distance_km: 800
     continental_offset_km: 150
+  global_budget:                # plate count and sizes, boundary lengths, crust produced and consumed
+    enabled: true
   paleomag_frame:               # global mean pole, plate mean poles, hemisphere of each plate
     enabled: true
     window_myr: 20              # poles within half this width of a window centre
@@ -173,6 +195,7 @@ diagnostics:
     min_abs_lat_deg: 10         # a hemisphere switch counts only this far from the equator
   collisions:
     enabled: true
+    needs: topology
     datasets: [meta_low, meta_mid, zircon_metamorphic]
     age_window_myr: 20
     distance_km: 600

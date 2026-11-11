@@ -27,8 +27,9 @@ def _as_list(x):
     return [str(i) for i in x]
 
 
-def _files_from_pmm(cfg):
+def _files_from_pmm(cfg, name=None):
     m = cfg["model"]
+    name = name or m["pmm_name"]
     data_dir = str(resolve_path(cfg, m.get("pmm_data_dir", "data/plate_models")))
     Path(data_dir).mkdir(parents=True, exist_ok=True)
     manager = None
@@ -45,9 +46,9 @@ def _files_from_pmm(cfg):
     if manager is None:
         from plate_model_manager import PlateModelManager
         manager = PlateModelManager()
-    pm = manager.get_model(m["pmm_name"], data_dir=data_dir)
+    pm = manager.get_model(name, data_dir=data_dir)
     if pm is None:
-        raise RuntimeError(f"plate_model_manager does not know model '{m['pmm_name']}'")
+        raise RuntimeError(f"plate_model_manager does not know model '{name}'")
 
     def layer(getter, name):
         try:
@@ -60,7 +61,7 @@ def _files_from_pmm(cfg):
 
     return dict(
         rotation_files=_as_list(pm.get_rotation_model()),
-        topology_files=_as_list(pm.get_topologies()),
+        topology_files=layer(pm.get_topologies, "Topologies"),
         static_polygons=layer(pm.get_static_polygons, "StaticPolygons"),
         continental_polygons=layer(pm.get_continental_polygons, "ContinentalPolygons"),
         coastlines=layer(pm.get_coastlines, "Coastlines"),
@@ -84,7 +85,9 @@ class PlateModel:
             files = {k: [str(resolve_path(cfg, p)) for p in _as_list(m.get(k))]
                      for k in ("rotation_files", "topology_files", "static_polygons",
                                "continental_polygons", "coastlines")}
-        for key in ("rotation_files", "topology_files", "static_polygons"):
+        if not m.get("topologies", True):
+            files["topology_files"] = []          # evaluated as a rotation-only model
+        for key in ("rotation_files", "static_polygons"):
             if not files[key]:
                 raise FileNotFoundError(f"model '{self.name}': no files given for '{key}'")
         for key, paths in files.items():
@@ -97,8 +100,26 @@ class PlateModel:
         self.topology_features = []
         for f in files["topology_files"]:
             self.topology_features.extend(pygplates.FeatureCollection(f))
-        self.topological_model = pygplates.TopologicalModel(
+        # A model without plate boundaries (rotations and polygons only) has no topological model.
+        self.has_topology = any(f.get_topological_geometry() is not None for f in self.topology_features)
+        self.topological_model = (pygplates.TopologicalModel(
             self.topology_features, self.rotation_model, anchor_plate_id=self.anchor)
+            if self.has_topology else None)
+
+        # Paleomagnetic frame: an anchor plate of the model's own rotations, or the rotation
+        # files of the companion model that shares the relative plate motions.
+        self._pm_rotation_model, self._pm_anchor = None, self.paleomag_anchor
+        pr = m.get("paleomag_rotation")
+        if pr:
+            pf = (_files_from_pmm(cfg, pr["pmm_name"])["rotation_files"] if pr.get("pmm_name")
+                  else [str(resolve_path(cfg, p)) for p in _as_list(pr.get("files"))])
+            for p in pf:
+                if not Path(p).exists():
+                    raise FileNotFoundError(f"model '{self.name}', paleomag_rotation: {p} does not exist")
+            self._pm_rotation_model = pygplates.RotationModel(pf)
+            self._pm_anchor = int(pr.get("anchor_plate_id", 0))
+            self.files["paleomag_rotation_files"] = pf
+        self.has_paleomag_frame = self._pm_anchor is not None
 
         self.static_features = []
         for f in files["static_polygons"]:
@@ -183,6 +204,18 @@ class PlateModel:
             self._rot_cache[key] = None if rot is None else geo.rotation_matrix(rot)
         return self._rot_cache[key]
 
+    def pm_rotation(self, t, pid):
+        """3x3 rotation of plate `pid` at `t` in the paleomagnetic frame, or None."""
+        if self._pm_rotation_model is None:
+            return None if self._pm_anchor is None else self.rotation(t, pid, self._pm_anchor)
+        key = ("pm", float(t), int(pid))
+        if key not in self._rot_cache:
+            rot = self._pm_rotation_model.get_rotation(
+                float(t), int(pid), anchor_plate_id=self._pm_anchor,
+                use_identity_for_missing_plate_ids=False)
+            self._rot_cache[key] = None if rot is None else geo.rotation_matrix(rot)
+        return self._rot_cache[key]
+
     def stage_omega(self, pid, t_old, t_young):
         """Angular velocity (rad/Myr, forward in time) of plate `pid` over the stage
         [t_old, t_young] in the anchor frame, or None if the plate has no rotation there."""
@@ -222,6 +255,43 @@ class PlateModel:
                 polys.append(g)
                 pids.append(r.get_feature().get_reconstruction_plate_id())
         return polys, pids
+
+    def continent_plates(self, xyz, t, _cache={}):
+        """For each unit vector, the sorted plate IDs of the continental polygons covering it at `t`."""
+        key = (id(self), float(t))
+        if key not in _cache:
+            _cache.clear()
+            _cache[key] = self.continents_at(t)
+        polys, pids = _cache[key]
+        if not polys or len(xyz) == 0:
+            return [()] * len(xyz)
+        pts = [pygplates.PointOnSphere(*p) for p in np.asarray(xyz, dtype=float)]
+        found = points_in_polygons.find_polygons(pts, polys, pids, all_polygons=True)
+        return [tuple(sorted(set(f))) if f else () for f in found]
+
+    def overlap_depth(self, xyz, t):
+        """How deep points lie inside overlapping continental blocks of different plates (km).
+
+        For each plate covering a point the distance to the outline of its
+        polygon is taken; the depth is the smallest of these, that is the
+        distance to the nearer edge of the overlap. NaN where fewer than two
+        plates cover the point.
+        """
+        polys, pids = self.continents_at(t)
+        out = np.full(len(xyz), np.nan)
+        if not polys or len(xyz) == 0:
+            return out
+        pts = [pygplates.PointOnSphere(*p) for p in np.asarray(xyz, dtype=float)]
+        found = points_in_polygons.find_polygons(pts, polys, list(range(len(polys))), all_polygons=True)
+        for i, f in enumerate(found):
+            if not f or len({pids[j] for j in f}) < 2:
+                continue
+            per_plate = {}
+            for j in f:
+                d = pygplates.GeometryOnSphere.distance(pts[i], polys[j]) * geo.EARTH_RADIUS_KM
+                per_plate[pids[j]] = max(per_plate.get(pids[j], 0.0), d)
+            out[i] = min(per_plate.values())
+        return out
 
     def in_continent(self, xyz, t, _cache={}):
         """Boolean mask: which unit vectors lie inside continental polygons at `t`."""

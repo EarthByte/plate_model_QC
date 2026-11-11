@@ -151,7 +151,7 @@ def hemisphere_tracks(model, tab, p, times):
     the hemisphere would have saved, and `crossing_rate_cm_yr` the latitudinal
     speed that the crossing requires according to the data.
     """
-    if tab is None or not len(tab) or model.paleomag_anchor is None:
+    if tab is None or not len(tab) or not model.has_paleomag_frame:
         return pd.DataFrame()
     W, step = float(p["window_myr"]), float(p["step_myr"])
     centres = np.arange(float(np.min(times)), float(np.max(times)) + 1e-9, step)
@@ -170,7 +170,7 @@ def hemisphere_tracks(model, tab, p, times):
             m = np.abs(age - c) <= W / 2
             if m.sum() < int(p["min_plate_poles"]):
                 continue
-            R = model.rotation(c, int(pid), model.paleomag_anchor)
+            R = model.pm_rotation(c, int(pid))
             if R is None:
                 continue
             lat_mod = float(np.degrees(np.arcsin(np.clip((R @ ref)[2], -1, 1))))

@@ -18,17 +18,30 @@ import numpy as np
 import pandas as pd
 
 
+def applicable(c, model):
+    """Can a criterion or diagnostic with configuration `c` be evaluated for this model?"""
+    return c.get("enabled", True) and not (c.get("needs") == "topology"
+                                           and not getattr(model, "has_topology", True))
+
+
+def not_applicable(cfg, model):
+    """Enabled criteria that cannot be evaluated because the model has no plate boundaries."""
+    return [name for name, c in cfg["criteria"].items()
+            if c.get("enabled", True) and not applicable(c, model)]
+
+
 def criterion_table(cfg, model):
-    """Rank, weight and status of every enabled criterion for this model."""
+    """Rank, weight and status of every enabled criterion that applies to this model."""
     rows = []
     for name, c in cfg["criteria"].items():
-        if not c.get("enabled", True):
+        if not applicable(c, model):
             continue
         scored, note = True, ""
         if "frames" in c and model.frame not in c["frames"]:
             scored, note = False, f"diagnostic only: needs a {'/'.join(c['frames'])} frame, model frame is {model.frame}"
-        if name in ("paleolatitude", "climate_lithology") and model.paleomag_anchor is None:
-            scored, note = False, "not evaluated: no paleomagnetic anchor plate given for the model"
+        if name in ("paleolatitude", "climate_lithology") and not getattr(
+                model, "has_paleomag_frame", model.paleomag_anchor is not None):
+            scored, note = False, "not evaluated: no paleomagnetic frame given for the model"
         rows.append(dict(criterion=name, rank=float(c.get("rank", 99)), explicit=c.get("weight"),
                          scored=scored, data=bool(c.get("datasets")), note=note))
     tab = pd.DataFrame(rows).sort_values(["rank", "criterion"]).reset_index(drop=True)

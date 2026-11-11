@@ -117,6 +117,46 @@ def topology(snap, p):
     return row, issues
 
 
+# ----------------------------------------------------------------- continental overlap
+def continental_overlap(snap, p):
+    """Rigid continental blocks of different plates must not occupy the same place.
+
+    Present-day continental polygons include stretched margins, so conjugate
+    margins overlap by design when a rift is closed. Such overlaps are shallow.
+    Every grid node inside an overlap is therefore judged by its depth, the
+    distance to the nearer edge of the overlap; the score is the share of the
+    continental area that is free of deep overlap.
+    """
+    g = snap.grid
+    n_cont = int((g["cont_cover"] > 0).sum())
+    empty = dict(score=np.nan, n=0, overlap_pct=np.nan, deep_overlap_pct=np.nan, depth_p95_km=np.nan,
+                 continental_area_pct=0.0)
+    if not n_cont:
+        return empty, []
+    pairs, depth = snap.continental_overlaps()
+    deficit = np.where(np.isfinite(depth), 1 - ramp(np.nan_to_num(depth), p["ok_km"], p["bad_km"]), 0.0)
+    inside = np.isfinite(depth)
+    node_area = 4 * math.pi * geo.EARTH_RADIUS_KM ** 2 / len(g)
+    issues = []
+    for key, idx in pairs.items():
+        d = float(deficit[idx].sum())
+        if d <= 0:
+            continue
+        lon, lat = _centroid(g.iloc[idx], deficit[idx])
+        issues.append(_issue(
+            snap, "continental_overlap", d / n_cont, lon, lat, plate_a_id=key[0], plate_b_id=key[1],
+            plate_a=snap.model.plate_name(key[0]), plate_b=snap.model.plate_name(key[1]),
+            feature="overlapping continental blocks", value=float(np.nanmax(depth[idx])),
+            unit="km overlap depth", extent=len(idx) * node_area, extent_unit="km2",
+            detail="continental blocks of different plates overlap more deeply than stretched margins do"))
+    row = dict(score=1 - float(deficit.sum()) / n_cont, n=n_cont,
+               overlap_pct=100 * float(inside.sum()) / n_cont,
+               deep_overlap_pct=100 * float((depth > p["ok_km"]).sum()) / n_cont,
+               depth_p95_km=float(np.nanpercentile(depth, 95)) if inside.any() else 0.0,
+               continental_area_pct=100 * n_cont / len(g))
+    return row, issues
+
+
 # ---------------------------------------------------------------- boundary kinematics
 def boundary_kinematics(snap, p):
     """Ridges must diverge, trenches converge, transforms slip along strike."""
@@ -272,6 +312,17 @@ def trench_migration(snap, p):
 CM_YR_PER_RAD_MYR = geo.EARTH_RADIUS_KM * 0.1        # |omega x r| on the unit sphere -> cm/yr
 
 
+def common_rotation(r, v):
+    """Angular velocity that best explains the vectors `v` at the points `r` (least squares).
+
+    For points covering the whole sphere this is the net rotation
+    3/2 <r x v>; the general form also holds where only part of the sphere is
+    sampled, as in a model of the continents alone.
+    """
+    M = len(r) * np.eye(3) - r.T @ r
+    return np.linalg.solve(M, np.cross(r, v).sum(axis=0))
+
+
 def kinematic_continuity(snap, p):
     """Change of plate velocity between successive stages.
 
@@ -314,7 +365,7 @@ def kinematic_continuity(snap, p):
         ok = np.isfinite(dv[:, 0])
         if not ok.any():
             continue
-        d_net = 1.5 * np.cross(r[ok], dv[ok]).mean(axis=0)          # change of net rotation (rad/Myr)
+        d_net = common_rotation(r[ok], dv[ok])                     # change common to all plates (rad/Myr)
         frame.append(float(np.degrees(np.linalg.norm(d_net))))
         jump[ok, j] = np.linalg.norm(dv[ok] - np.cross(d_net, r[ok]), axis=1) * CM_YR_PER_RAD_MYR
     have = np.isfinite(jump)
@@ -347,8 +398,33 @@ def kinematic_continuity(snap, p):
     return row, issues
 
 
+# ---------------------------------------------------------------------- global budget
+def global_budget(snap):
+    """Numbers that describe the plate mosaic as a whole (diagnostic, never scored)."""
+    g, b = snap.grid, snap.boundaries
+    plates = g[np.isfinite(g["pid"])].groupby("pid").size().sort_values(ascending=False)
+    share = plates / len(g)
+    row = dict(n=len(plates), n_plates=len(snap.plates) if not snap.rigid_only else len(plates),
+               plates_above_1pct=int((share > 0.01).sum()),
+               largest_plate_pct=float(100 * share.iloc[0]) if len(share) else np.nan,
+               continental_area_pct=float(100 * g["continental"].mean()))
+    if not snap.rigid_only:
+        L = b.groupby("ftype")["length_km"].sum()
+        row.update(ridge_km=float(L.get("MidOceanRidge", 0.0)), trench_km=float(L.get("SubductionZone", 0.0)),
+                   transform_km=float(L.get("Transform", 0.0)),
+                   other_boundary_km=float(L.drop(["MidOceanRidge", "SubductionZone", "Transform"],
+                                                  errors="ignore").sum()))
+        conv = b[(b["ftype"] == "SubductionZone") & (b["conv_orth"] > 0)]
+        div = b[(b["ftype"] == "MidOceanRidge") & (b["conv_orth"] < 0)]
+        # crust consumed at trenches and produced at ridges (km2/yr)
+        row.update(consumption_km2_yr=float((conv["conv_orth"] * conv["length_km"]).sum() * 1e-5),
+                   production_km2_yr=float((-div["conv_orth"] * div["length_km"]).sum() * 1e-5))
+    return row
+
+
 KINEMATIC = {
     "topology": topology,
+    "continental_overlap": continental_overlap,
     "boundary_kinematics": boundary_kinematics,
     "kinematic_continuity": kinematic_continuity,
     "boundary_rates": boundary_rates,

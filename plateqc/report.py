@@ -40,6 +40,8 @@ DESCRIPTIONS = {
     "climate_lithology": "Evaporites and calcretes, glacial deposits, and bauxites and laterites lie in the "
                          "latitude belt of their climate at some time within their stratigraphic interval.",
     "ophiolites": "Ophiolites lie within reach of a convergent boundary at their age.",
+    "continental_overlap": "Continental blocks of different plates do not occupy the same place, beyond the "
+                           "overlap that tight fits of stretched margins produce; scored by continental area.",
 }
 
 
@@ -166,6 +168,13 @@ def build_blocks(res, cfg, figs, checks):
                    f"{q['Q_internal'].mean():.3f}, observations {q['Q_data'].mean():.3f}). "
                    f"Lowest Q = {worst['Q']:.3f} at {worst['time']:g} Ma. Q is the rank-weighted mean of the "
                    f"criterion scores; a score of 1 means no shortcoming was detected."))
+    skipped = res["info"].get("not_applicable") or []
+    if skipped:
+        B.append(("p", "The model consists of rotations and polygons without plate boundaries. The criteria "
+                       "that need plate boundaries are left out ("
+                       + ", ".join(figures.LABELS.get(c, c).lower() for c in skipped)
+                       + "), and Q is the weighted mean of the remaining ones. It is comparable between "
+                         "models that were evaluated with the same set of criteria."))
     rows = []
     for r in crit.itertuples():
         s = q[f"s_{r.criterion}"]
@@ -271,6 +280,8 @@ def build_blocks(res, cfg, figs, checks):
             B.append(("table", _episode_table(e, total, 8).drop(columns="Criterion")))
         elif r.scored:
             B.append(("p", "No shortcoming detected."))
+        if r.criterion == "plate_speed":
+            B += _sustained_speed_blocks(res, cfg)
         if r.criterion == "paleolatitude":
             B += _paleolatitude_blocks(res, cfg, figs)
             B += _paleomag_blocks(res, cfg, figs)
@@ -289,6 +300,7 @@ def build_blocks(res, cfg, figs, checks):
                   "velocity between successive stages, after removal of the change common to all plates: "
                   "median and 95th percentile over the Earth's surface of the largest change within "
                   "each time step."))
+    B += _budget_blocks(res, cfg)
     ev = res["event_episodes"]
     titles = {"unsupported_subduction": "Continental-margin subduction zones without arc magmatism of the "
                                         "right age within reach",
@@ -383,6 +395,70 @@ def _paleolatitude_blocks(res, cfg, figs):
     B.append(("p", "Paleolatitude fit by plate, for the plates with most poles."))
     B.append(("table", pd.DataFrame(rows)))
     return B
+
+
+def _sustained_speed_blocks(res, cfg):
+    """Continental plates that stay above the speed limit for longer than a short burst."""
+    c = cfg["criteria"]["plate_speed"]
+    v_lim, dur = c.get("sustained_cm_yr"), c.get("sustained_myr")
+    issues = res["issues"]
+    if v_lim is None or not len(issues):
+        return []
+    step = float(cfg["time"]["step"])
+    s = issues[(issues["criterion"] == "plate_speed") & issues["detail"].astype(str).str.startswith("continental")
+               & (issues["value"] > v_lim)]
+    rows = []
+    for pid, g in s.groupby("plate_a_id"):
+        g = g.sort_values("time")
+        t = g["time"].values
+        run = np.concatenate([[0], np.cumsum(np.diff(t) > step + 1e-9)])
+        for _, e in g.groupby(run):
+            length = e["time"].max() - e["time"].min() + step
+            if length > dur:
+                rows.append((length, {"Plate": f"{e['plate_a'].iloc[0]} ({int(pid)})",
+                                      "Time (Ma)": f"{e['time'].max():g}-{e['time'].min():g}",
+                                      "Duration (Myr)": f"{length:g}",
+                                      "Peak RMS speed (cm/yr)": f"{e['value'].max():.1f}",
+                                      "Share of surface (%)": f"{e['extent'].max():.1f}"}))
+    head = (f"Continental plates that move faster than {v_lim:g} cm/yr for more than {dur:g} Myr, a speed "
+            f"that Zahirovic et al. (2015) found only in short bursts: ")
+    if not rows:
+        return [("p", head + "none.")]
+    rows = [r for _, r in sorted(rows, key=lambda x: -x[0])][:12]
+    return [("p", head + f"{len(rows)} listed, longest first."), ("table", pd.DataFrame(rows))]
+
+
+def _budget_blocks(res, cfg):
+    """Plate mosaic as a whole through time, against its state at the youngest time."""
+    m = res["metrics"]
+    m = m[m["criterion"] == "global_budget"]
+    if not len(m):
+        return []
+    w = m.pivot_table(index="time", columns="metric", values="value", aggfunc="first").apply(
+        pd.to_numeric, errors="coerce").sort_index()
+    names = [("n_plates", "Plates", 1, "{:.0f}"), ("plates_above_1pct", "Plates larger than 1% of the surface", 1, "{:.0f}"),
+             ("largest_plate_pct", "Largest plate (% of surface)", 1, "{:.0f}"),
+             ("continental_area_pct", "Continental area (% of surface)", 1, "{:.1f}"),
+             ("ridge_km", "Mid-ocean ridges (1000 km)", 1e-3, "{:.0f}"),
+             ("trench_km", "Subduction zones (1000 km)", 1e-3, "{:.0f}"),
+             ("transform_km", "Transforms (1000 km)", 1e-3, "{:.0f}"),
+             ("production_km2_yr", "Crust produced at ridges (km2/yr)", 1, "{:.1f}"),
+             ("consumption_km2_yr", "Crust consumed at trenches (km2/yr)", 1, "{:.1f}")]
+    rows = []
+    for key, label, f, fmt in names:
+        if key not in w or not w[key].notna().any():
+            continue
+        s = w[key].dropna() * f
+        rows.append({"Quantity": label, f"At {s.index.min():g} Ma": fmt.format(s.iloc[0]),
+                     "Median": fmt.format(s.median()),
+                     "Lowest (Ma)": f"{fmt.format(s.min())} ({s.idxmin():g})",
+                     "Highest (Ma)": f"{fmt.format(s.max())} ({s.idxmax():g})"})
+    return [("h3", "Plate mosaic as a whole"),
+            ("p", "Number and size of plates, length of the plate boundaries, and the area of crust produced at "
+                  "ridges and consumed at trenches, through the evaluated time range and at its youngest time. "
+                  "On an Earth of constant size production and consumption balance; a model whose values "
+                  "leave the range of the recent past for long deserves a second look."),
+            ("table", pd.DataFrame(rows))]
 
 
 def _paleomag_blocks(res, cfg, figs):

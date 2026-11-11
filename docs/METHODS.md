@@ -1,7 +1,8 @@
 # Methods
 
-`plateqc` evaluates a topological plate model at a sequence of reconstruction
-times. Each criterion returns a score between 0 and 1 at each time, where 1
+`plateqc` evaluates a plate model at a sequence of reconstruction times: a
+topological model with plate boundaries, or a model that consists of rotations
+and continental polygons only. Each criterion returns a score between 0 and 1 at each time, where 1
 means that no shortcoming was detected, together with the list of issues that
 account for the missing part. The scores are combined into a quality factor in
 a moving time window.
@@ -27,7 +28,35 @@ a continental polygon reconstructed to t.
 Velocities are stage velocities over [t + 1 Myr, t]; at the oldest time of the
 model the stage [t, t - 1 Myr] is used.
 
+*Models without plate boundaries.* For a rotation-only model the grid nodes
+inside the reconstructed continental polygons carry the plate ID of their
+polygon and the velocity of that plate; there are no boundary points. The
+criteria that need plate boundaries (topology, boundary kinematics, boundary
+rates, arc magmatism, igneous zircon, metamorphism, ophiolites, net rotation,
+trench migration) are left out, and the quality factor is the weighted mean of
+the remaining ones: continental overlap, kinematic continuity, paleolatitude,
+plate speed and climate-sensitive lithologies. A model that has plate
+boundaries can be evaluated without them (`topologies: false`), which puts it
+on the same footing as a rotation-only model.
+
+*Paleomagnetic frame.* Paleolatitude and the lithology belts need latitudes
+relative to the spin axis. A model in a paleomagnetic frame provides them
+through an anchor plate of its own rotation file. A model in a mantle frame
+names either such an anchor plate or the rotation file of the companion model
+that shares its relative plate motions (`paleomag_rotation`); the plate IDs of
+the data always come from the model under test.
+
 ## Criteria computed from the model alone
+
+**Continental overlap (rank 1).** Rigid blocks of different plates cannot
+occupy the same place. Present-day continental polygons include the stretched
+crust of rifted margins, so conjugate margins overlap by design when an ocean
+is closed, and such overlaps are shallow. Every grid node that lies inside the
+continental polygons of more than one plate is therefore judged by its depth in
+the overlap, the distance to the nearer edge: it scores 1 up to 150 km and 0
+from 300 km. The criterion score is the share of the continental area free of
+deep overlap. It applies to every model and is the internal-consistency test
+of a model without plate boundaries.
 
 **Topology (rank 1).** Three properties are multiplied. (i) Coverage: the
 fraction f of the Earth's surface that lies in no plate polygon (gap) or in
@@ -50,9 +79,10 @@ a crossover, or the junction of two models that were built separately. At a
 stage boundary t' the stage ending there, [t' + 1 Myr, t'], and the stage
 starting there, [t', t' - 1 Myr], give two angular velocities of every plate
 and therefore two velocities at each grid node of a rigid plate. Their
-difference Δv contains a part common to all plates, the change of net rotation
-ΔΩ = 3/2 ⟨r × Δv⟩, which is a property of the reference frame; it is removed
-and reported as the frame jump. The remaining change |Δv - ΔΩ × r| scores 1 up
+difference Δv contains a part common to all plates, the rotation ΔΩ that fits
+Δv best in the least-squares sense (for nodes covering the whole sphere this is
+the change of net rotation, 3/2 ⟨r × Δv⟩). It is a property of the reference
+frame; it is removed and reported as the frame jump. The remaining change |Δv - ΔΩ × r| scores 1 up
 to 5 cm/yr and 0 from 15 cm/yr. All stage boundaries within half a time step of
 the evaluated time are tested and averaged, so the score does not depend on
 the time step of the run, and the criterion score is the mean over the nodes,
@@ -66,6 +96,9 @@ nodes it contains. Following the tectonic speed limits of Zahirovic et al.
 from 15 cm/yr; a plate that is less than half continental scores 1 up to
 20 cm/yr and 0 from 30 cm/yr. The criterion score is the area-weighted mean
 over plates.
+
+A continental plate that stays above 15 cm/yr for more than 10 Myr is listed
+in the report; Zahirovic et al. (2015) found such speeds only in short bursts.
 
 **Boundary rates (rank 3).** Full spreading rate at diverging mid-ocean ridges
 and boundary-normal convergence rate at converging subduction zones score 1 up
@@ -180,6 +213,13 @@ a converging trench, on the subducting side; and convergence faster than
 crust on both sides. Each is tested for low or intermediate T/P metamorphic
 rocks or metamorphic zircons within 600 km and ± 20 Myr.
 
+**Plate mosaic as a whole.** At every time the number of plates, the number
+larger than 1% of the surface, the size of the largest plate, the continental
+area, the lengths of ridges, trenches and transforms, and the area of crust
+produced at ridges and consumed at trenches per year are recorded
+(`global_budget` in `metrics.csv`) and summarised against their values at the
+youngest time.
+
 **Global mean pole.** The paleolatitude criterion judges one pole at a time and
 cannot tell a misfit shared by all plates from a misfit of one plate. The poles
 of a 20 Myr window, rotated with their plates into the paleomagnetic frame of
@@ -235,6 +275,12 @@ out of Q there. `coverage` is Σ w_c e_c / Σ w_c, the share of the total weight
 in use. Q_internal and Q_data are the same mean over the model-only and the
 data criteria.
 
+The quality factors of two models are comparable when they were evaluated
+with the same criteria. A model without plate boundaries is scored on five
+criteria, and its Q is set against that of a topological model only after the
+latter has been evaluated with `topologies: false`; otherwise the scores of the
+single criteria are compared.
+
 ## Issues and episodes
 
 Every criterion attributes its lost score to issues, such that the losses of
@@ -251,6 +297,16 @@ quality lost by the model.
 ## References
 
 Boucot, A.J., Chen, X. & Scotese, C.R. (2013). *Phanerozoic Paleoclimate: An Atlas of Lithologic Indicators of Climate*. SEPM Concepts in Sedimentology and Paleontology 11.
+
+Li, Z.X. et al. (2008). Assembly, configuration, and break-up history of Rodinia: A synthesis. *Precambrian Research* 160, 179-210.
+
+Merdith, A.S. et al. (2021). Extending full-plate tectonic models into deep time: Linking the Neoproterozoic and the Phanerozoic. *Earth-Science Reviews* 214, 103477. https://doi.org/10.1016/j.earscirev.2020.103477
+
+Müller, R.D. et al. (2022). A tectonic-rules-based mantle reference frame since 1 billion years ago: implications for supercontinent cycles and plate-mantle system evolution. *Solid Earth* 13, 1127-1159.
+
+Scotese, C.R. & Wright, N. (2018). PALEOMAP Paleodigital Elevation Models (PaleoDEMS) for the Phanerozoic. https://doi.org/10.5281/zenodo.5460860
+
+Torsvik, T.H. & Cocks, L.R.M. (2017). *Earth History and Palaeogeography*. Cambridge University Press.
 
 Cao, X., Collins, A.S., Pisarevsky, S., Flament, N., Li, S., Hasterok, D. & Müller, R.D. (2024). Earth's tectonic and plate boundary evolution over 1.8 billion years. *Geoscience Frontiers* 15, 101922. https://doi.org/10.1016/j.gsf.2024.101922
 

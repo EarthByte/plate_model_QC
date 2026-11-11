@@ -8,11 +8,15 @@ model:
   frame: mantle                 # mantle | paleomag ; decides whether net rotation and trench
                                 # migration are scored
   paleomag_anchor_plate_id:     # plate ID that anchors the paleomagnetic frame of the model;
-                                # leave empty if the model has none (paleolatitude is then skipped)
+                                # leave empty if the model has none
+  # paleomag_rotation:          # alternative for a mantle-frame model: rotation file(s) of the
+  #   files: [/path/to/paleomag_frame.rot]     # companion model with the same relative motions
+  #   anchor_plate_id: 0        # (without either, paleolatitude and lithologies are skipped)
+  # topologies: false           # evaluate without plate boundaries (rotation-only criteria)
   max_age: 410                  # oldest time of the rotation model (Ma)
   rotation_files:
     - /path/to/model.rot
-  topology_files:
+  topology_files:               # leave out for a model without plate boundaries
     - /path/to/plate_boundaries.gpml
   static_polygons:
     - /path/to/static_polygons.gpmlz

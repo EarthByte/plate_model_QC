@@ -58,6 +58,10 @@ class Snap:
             self.dt_type = pygplates.VelocityDeltaTimeType.t_to_t_minus_delta_t
         else:
             self.dt_type = pygplates.VelocityDeltaTimeType.t_plus_delta_t_to_t
+        self.rigid_only = not model.has_topology
+        if self.rigid_only:
+            self.snapshot, self.topologies, self.plates, self.networks = None, [], [], []
+            return
         self.snapshot = model.topological_model.topological_snapshot(self.t)
         self.topologies = self.snapshot.get_resolved_topologies()
         self.plates = [tp for tp in self.topologies
@@ -66,8 +70,17 @@ class Snap:
                          if isinstance(tp, pygplates.ResolvedTopologicalNetwork)]
 
     # ------------------------------------------------------------ boundaries
+    _BOUNDARY_COLUMNS = [
+        "x", "y", "z", "nx", "ny", "nz", "length_km", "ftype", "fname", "fid", "polarity",
+        "conv_orth", "conv_par", "bvel_orth", "left_pid", "right_pid",
+        "left_name", "right_name", "network"]
+
     @functools.cached_property
     def boundaries(self):
+        if self.rigid_only:                    # a model without plate boundaries
+            df = pd.DataFrame(columns=self._BOUNDARY_COLUMNS)
+            df["lon"], df["lat"] = [], []
+            return df
         spacing = np.radians(float(self.cfg["sampling"]["boundary_spacing_deg"]))
         stats = self.snapshot.calculate_plate_boundary_statistics(
             spacing, velocity_delta_time=self.dt, velocity_delta_time_type=self.dt_type,
@@ -94,10 +107,7 @@ class Snap:
                          ftype, fname, fid, pol,
                          s.convergence_velocity_orthogonal, s.convergence_velocity_parallel,
                          s.boundary_velocity_orthogonal, lp, rp, ln, rn, lnet or rnet))
-        df = pd.DataFrame(rows, columns=[
-            "x", "y", "z", "nx", "ny", "nz", "length_km", "ftype", "fname", "fid", "polarity",
-            "conv_orth", "conv_par", "bvel_orth", "left_pid", "right_pid",
-            "left_name", "right_name", "network"])
+        df = pd.DataFrame(rows, columns=self._BOUNDARY_COLUMNS)
         if len(df):
             df["lon"], df["lat"] = geo.xyz_to_lonlat(df[["x", "y", "z"]].values)
         else:
@@ -141,10 +151,37 @@ class Snap:
         return self.model.in_continent(q, self.t)
 
     # ------------------------------------------------------------------ grid
+    def _rigid_grid(self, xyz):
+        """Grid of a model without plate boundaries: the rigid blocks carry the plate IDs."""
+        n = len(xyz)
+        cont = self.model.continent_plates(xyz, self.t)
+        self._cont_sets = cont
+        pid = np.array([c[0] if c else np.nan for c in cont], dtype=float)
+        v = np.full((n, 3), np.nan)
+        older = self.dt_type == pygplates.VelocityDeltaTimeType.t_plus_delta_t_to_t
+        t_old, t_young = (self.t + self.dt, self.t) if older else (self.t, self.t - self.dt)
+        for p in np.unique(pid[np.isfinite(pid)]):
+            w = self.model.stage_omega(p, t_old, t_young)
+            if w is not None:
+                m = pid == p
+                v[m] = np.cross(w, xyz[m]) * geo.EARTH_RADIUS_KM * 0.1          # cm/yr
+        df = pd.DataFrame({"x": xyz[:, 0], "y": xyz[:, 1], "z": xyz[:, 2], "pid": pid,
+                           "plate": [self.model.plate_name(p) if np.isfinite(p) else "" for p in pid],
+                           "network": False, "vx": v[:, 0], "vy": v[:, 1], "vz": v[:, 2],
+                           "speed": np.linalg.norm(v, axis=1), "cover": [len(c) for c in cont]})
+        df["located"] = np.isfinite(pid)
+        df["continental"] = df["located"]
+        df["cont_cover"] = df["cover"]
+        df["lon"], df["lat"] = geo.xyz_to_lonlat(xyz)
+        self._cover_sets = [None] * n
+        return df
+
     @functools.cached_property
     def grid(self):
         n = int(self.cfg["sampling"]["grid_points"])
         xyz, pts = _grid_points(n)
+        if self.rigid_only:
+            return self._rigid_grid(xyz)
         vels, locs = self.snapshot.get_point_velocities(
             pts, velocity_delta_time=self.dt, velocity_delta_time_type=self.dt_type,
             velocity_units=_CMS, return_point_locations=True)
@@ -173,10 +210,26 @@ class Snap:
                            "vx": v[:, 0], "vy": v[:, 1], "vz": v[:, 2],
                            "speed": np.linalg.norm(v, axis=1), "cover": cover})
         df["located"] = np.isfinite(pid) | net
-        df["continental"] = self.model.in_continent(xyz, self.t)
+        self._cont_sets = self.model.continent_plates(xyz, self.t)
+        df["cont_cover"] = [len(c) for c in self._cont_sets]
+        df["continental"] = df["cont_cover"] > 0
         df["lon"], df["lat"] = geo.xyz_to_lonlat(xyz)
         self._cover_sets = found
         return df
+
+    def continental_overlaps(self):
+        """Sets of plate IDs whose continental polygons overlap, with the grid nodes in each
+        overlap, and the depth of every grid node inside an overlap (km, NaN elsewhere)."""
+        g = self.grid
+        pairs = {}
+        for i, c in enumerate(self._cont_sets):
+            if len(c) > 1:
+                pairs.setdefault(c, []).append(i)
+        depth = np.full(len(g), np.nan)
+        idx = [i for v in pairs.values() for i in v]
+        if idx:
+            depth[idx] = self.model.overlap_depth(g[["x", "y", "z"]].values[idx], self.t)
+        return pairs, depth
 
     def overlap_pairs(self):
         """Plate pairs whose polygons overlap, with the number of grid nodes in each overlap."""

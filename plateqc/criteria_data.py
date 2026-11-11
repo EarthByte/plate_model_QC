@@ -54,7 +54,6 @@ def prepare(data, cfg, times):
 # ------------------------------------------------------------------------ paleolatitude
 def pole_table(model, df, p):
     """Predicted and observed paleolatitude of every usable pole of one dataset."""
-    anchor = model.paleomag_anchor
     f = df[df["in_range"] & np.isfinite(df["pid"])].copy()
     if "q" in f and f["q"].notna().any():
         f = f[f["q"] >= p["q_min"]]
@@ -73,12 +72,12 @@ def pole_table(model, df, p):
     rpole = np.full((len(f), 3), np.nan)
     ages = np.round(f["age"].values)
     for i, (a, pid) in enumerate(zip(ages, f["pid"].values)):
-        R = model.rotation(a, int(pid), anchor)
+        R = model.pm_rotation(a, int(pid))
         if R is None:
             continue
         rsite[i], rpole[i] = R @ site[i], R @ pole[i]
         lam_pred[i] = np.degrees(np.arcsin(np.clip(rsite[i][2], -1, 1)))
-        Rm = R if anchor == model.anchor else model.rotation(a, int(pid), model.anchor)
+        Rm = model.rotation(a, int(pid), model.anchor)
         if Rm is not None:
             lo, la = geo.xyz_to_lonlat(Rm @ site[i])
             plon[i], plat[i] = lo[0], la[0]
@@ -97,7 +96,7 @@ def pole_table(model, df, p):
 
 
 def score_paleolatitude(model, data, p, times):
-    if model.paleomag_anchor is None:
+    if not model.has_paleomag_frame:
         return None, [], pd.DataFrame()
     tabs = [pole_table(model, data[ds], p) for ds in p["datasets"] if ds in data]
     tab = pd.concat(tabs, ignore_index=True) if tabs else pd.DataFrame()
@@ -145,8 +144,7 @@ def score_lithologies(model, data, p, times):
     1 / (number of times), so that its evidence is spread over the interval.
     """
     empty = pd.DataFrame(columns=["time", "score", "n"])
-    anchor = model.paleomag_anchor
-    if anchor is None:
+    if not model.has_paleomag_frame:
         return None, [], pd.DataFrame()
     times = np.asarray(times, dtype=float)
     parts = [data[ds] for ds in p["datasets"] if ds in data]
@@ -171,7 +169,7 @@ def score_lithologies(model, data, p, times):
         for pid in np.unique(g["pid"].values):
             m = g["pid"].values == pid
             for j, t in enumerate(T):
-                R = model.rotation(t, int(pid), anchor)
+                R = model.pm_rotation(t, int(pid))
                 if R is not None:
                     lat[m, j] = np.degrees(np.arcsin(np.clip(site[m] @ R[2], -1, 1)))
         alat = np.abs(lat)

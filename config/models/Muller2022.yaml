@@ -1,0 +1,21 @@
+# Mueller et al. (2022) 1 Ga model in a mantle reference frame, from the plate
+# model manager. Its relative plate motions are those of Merdith et al. (2021),
+# whose rotation file supplies the paleomagnetic frame for the criteria that
+# need latitudes relative to the spin axis.
+model:
+  name: Muller2022
+  source: pmm
+  pmm_name: Muller2022
+  pmm_data_dir: ../GPlately-pyGMT-tutorials/gplately_data
+  pmm_helper_dir: ../GPlately-pyGMT-tutorials/Notebooks
+  anchor_plate_id: 0
+  frame: mantle
+  paleomag_rotation:
+    pmm_name: Merdith2021
+    anchor_plate_id: 0
+  max_age: 1000
+
+time:
+  min: 0
+  max: 1000
+  step: 1

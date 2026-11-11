@@ -1,0 +1,20 @@
+# Scotese & Wright (2018) PALEOMAP model, 0-540 Ma, from the plate model manager.
+# Evaluated as a rotation-only model: rotations and continental polygons. The
+# archive also holds plate boundaries; `topologies: true` evaluates the model
+# with them.
+model:
+  name: ScoteseWright2018
+  source: pmm
+  pmm_name: scotese_and_wright2018
+  pmm_data_dir: ../GPlately-pyGMT-tutorials/gplately_data
+  pmm_helper_dir: ../GPlately-pyGMT-tutorials/Notebooks
+  topologies: false
+  anchor_plate_id: 0
+  frame: paleomag
+  paleomag_anchor_plate_id: 0
+  max_age: 540
+
+time:
+  min: 0
+  max: 540
+  step: 1

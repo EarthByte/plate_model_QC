@@ -201,19 +201,20 @@ def load_dataset(cfg, name, model):
     return df
 
 
-def needed_datasets(cfg):
-    """Names of all datasets used by enabled criteria and diagnostics."""
+def needed_datasets(cfg, model=None):
+    """Names of all datasets used by the enabled criteria and diagnostics that apply to the model."""
+    from .scoring import applicable
     names = []
     for group in ("criteria", "diagnostics"):
         for c in cfg.get(group, {}).values():
-            if c.get("enabled", True):
+            if c.get("enabled", True) and (model is None or applicable(c, model)):
                 names += c.get("datasets", [])
     return sorted(set(names))
 
 
 def load_all(cfg, model, log=print):
     out = {}
-    for name in needed_datasets(cfg):
+    for name in needed_datasets(cfg, model):
         if name not in cfg["datasets"]:
             raise KeyError(f"dataset '{name}' is used by a criterion but not defined under 'datasets'")
         df = load_dataset(cfg, name, model)

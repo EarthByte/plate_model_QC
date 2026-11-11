@@ -1,0 +1,17 @@
+# Li et al. (2008) Rodinia model, 1100-530 Ma, from the plate model manager:
+# rotations and craton polygons, no plate boundaries.
+model:
+  name: Li2008
+  source: pmm
+  pmm_name: li2008
+  pmm_data_dir: ../GPlately-pyGMT-tutorials/gplately_data
+  pmm_helper_dir: ../GPlately-pyGMT-tutorials/Notebooks
+  anchor_plate_id: 0
+  frame: paleomag
+  paleomag_anchor_plate_id: 0
+  max_age: 1100
+
+time:
+  min: 530
+  max: 1100
+  step: 1

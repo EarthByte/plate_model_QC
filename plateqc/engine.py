@@ -11,7 +11,7 @@ import pandas as pd
 from . import criteria_data as cd
 from . import datasets, paleomag, scoring
 from .config import times_from_config
-from .criteria_kinematic import KINEMATIC
+from .criteria_kinematic import KINEMATIC, global_budget
 from .model import PlateModel
 from .snapshot import Snap
 
@@ -32,15 +32,18 @@ def _process_time(t):
         snap = Snap(model, t, cfg)
         for name, func in KINEMATIC.items():
             c = cfg["criteria"].get(name)
-            if c is None or not c.get("enabled", True):
+            if c is None or not scoring.applicable(c, model):
                 continue
             row, issues = func(snap, c)
             out["metrics"].append((name, row))
             out["issues"] += issues
-        out["dist"] = cd.distance_step(snap, data, cfg)
+        if cfg.get("diagnostics", {}).get("global_budget", {}).get("enabled", False):
+            out["metrics"].append(("global_budget", global_budget(snap)))
+        if model.has_topology:
+            out["dist"] = cd.distance_step(snap, data, cfg)
         for name, func in (("subduction_support", cd.subduction_support), ("collisions", cd.collisions)):
             d = cfg.get("diagnostics", {}).get(name, {})
-            if d.get("enabled", False):
+            if d.get("enabled", False) and scoring.applicable(d, model):
                 row, events = func(snap, data, d)
                 out["metrics"].append((name, row))
                 out["events"] += events
@@ -57,6 +60,9 @@ def run(cfg, nproc=1, log=print):
         f"{times.min():g}-{times.max():g} Ma, step {cfg['time']['step']:g} Myr")
     model = PlateModel(cfg)
     log(f"  model loaded ({_time.time() - t0:.0f} s); frame: {model.frame}")
+    skipped = scoring.not_applicable(cfg, model)
+    if skipped:
+        log("  model without plate boundaries: not evaluated: " + ", ".join(skipped))
     data = cd.prepare(datasets.load_all(cfg, model, log), cfg, times)
     log(f"  datasets ready ({_time.time() - t0:.0f} s)")
 
@@ -124,7 +130,7 @@ def run(cfg, nproc=1, log=print):
         n_unrec = int((~records.drop_duplicates(["ds", "i"])["ok"]).sum())
     for name in cd.DISTANCE_CRITERIA:
         c = cfg["criteria"].get(name, {})
-        if c.get("enabled", False):
+        if c.get("enabled", False) and scoring.applicable(c, model):
             s, iss, tab = cd.score_distance_criterion(model, name, c, data, records, times)
             extra.append(s.assign(criterion=name))
             issues += iss
@@ -148,5 +154,5 @@ def run(cfg, nproc=1, log=print):
     return dict(times=times, criteria=crit, series=series, metrics=metrics.reset_index(drop=True),
                 quality=quality, issues=issues, episodes=ep, events=events, event_episodes=ev_ep,
                 failures=failures, tables=tables, paleomag=pm, model=model, data=data,
-                info=dict(runtime_s=_time.time() - t0, n_unreconstructable=n_unrec,
+                info=dict(runtime_s=_time.time() - t0, n_unreconstructable=n_unrec, not_applicable=skipped,
                           dataset_sizes={k: int(len(v)) for k, v in data.items()}))

@@ -7,4 +7,4 @@ metamorphic thermobaric gradients, climate-sensitive lithologies and
 ophiolites), combines them into a moving-window quality factor and writes a
 report that lists the largest shortcomings by time, plate and region.
 """
-__version__ = "0.2.0"
+__version__ = "0.3.0"
