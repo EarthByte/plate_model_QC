@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from plateqc import criteria_data, criteria_kinematic, geo, mantle, paleomag, scoring  # noqa: E402
+from plateqc import compare, criteria_data, criteria_kinematic, geo, mantle, paleomag, scoring  # noqa: E402
 
 
 class _Model:
@@ -277,6 +277,61 @@ def test_hotspot_test_sees_a_turned_frame():
     series, _, _ = criteria_data.score_hotspots(_SpinModel(), data, p, np.array([0.0, 20.0, 40.0]), assoc,
                                                 shift_deg=20.0)
     assert series.set_index("time")["score"][20.0] < 0.1
+
+
+class _SpreadModel:
+    """Stand-in for a plate model with two plates that the reconstruction turns about the spin axis by
+    +t and -t degrees: an ocean that opens symmetrically about the meridian 0."""
+    anchor = 0
+
+    def rotation(self, t, pid, anchor=None):
+        """Plate 1 turns west and plate 2 east by t degrees going back in time."""
+        a = np.radians(-t if pid == 1 else t)
+        return np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
+
+    def plate_name(self, pid):
+        """Name of a plate."""
+        return f"plate {int(pid)}"
+
+
+def _isochrons(offset_deg):
+    """Isochrons of 20 Ma on both plates, 20 degrees either side of the ridge; the one on plate 2 is
+    misplaced by `offset_deg`."""
+    lat = np.arange(-10.0, 10.5, 0.5)
+    rows = []
+    for pid, conj, lon in ((1, 2, 20.0), (2, 1, -20.0 + offset_deg)):
+        xyz = geo.lonlat_to_xyz(np.full(len(lat), lon), lat)
+        for v in xyz:
+            rows.append(dict(ds="iso", label="test isochron", age=20.0, t_near=20.0, in_range=True,
+                             pid=float(pid), conj=conj, x=v[0], y=v[1], z=v[2], region="test"))
+    return {"iso": pd.DataFrame(rows)}
+
+
+def test_conjugate_isochrons_meet_at_the_ridge():
+    """Conjugate isochrons that the model closes exactly score 1; a misfit of 3 degrees is scored by
+    its distance and reported as one issue that carries the whole loss."""
+    p = {"datasets": ["iso"], "max_age_myr": 180, "ok_km": 100, "bad_km": 500}
+    series, issues, tab = criteria_data.score_isochrons(_SpreadModel(), _isochrons(0.0), p, np.array([20.0]))
+    assert tab["dist"].iloc[0] < 1e-6 and series["score"].iloc[0] == 1.0 and not issues
+    series, issues, tab = criteria_data.score_isochrons(_SpreadModel(), _isochrons(3.0), p, np.array([20.0]))
+    d = 3 * geo.EARTH_RADIUS_KM * np.radians(1.0)
+    assert abs(tab["dist"].iloc[0] - d) < 15 and abs(series["score"].iloc[0] - (500 - tab["dist"].iloc[0]) / 400) < 1e-9
+    assert len(issues) == 1 and abs(issues[0]["loss"] - (1 - series["score"].iloc[0])) < 1e-12
+
+
+def test_comparison_uses_what_the_runs_share():
+    """A comparison keeps the criteria scored in every run and the times evaluated in every run, and
+    gives the common set weights that sum to 1."""
+    def run(crit, weights, times):
+        """Minimal tables of a run."""
+        return dict(criteria=pd.DataFrame({"criterion": crit, "rank": [1, 2, 3][:len(crit)],
+                                           "data": [False] * len(crit), "weight": weights}),
+                    quality=pd.DataFrame({"time": times}))
+    a = run(["x", "y", "z"], [0.6, 0.3, 0.1], [0.0, 5.0, 10.0, 15.0])
+    b = run(["x", "y", "z"], [0.7, 0.0, 0.3], [5.0, 10.0, 15.0, 20.0])      # y not scored in this run
+    crit, times, scored = compare.common_basis([a, b])
+    assert list(crit["criterion"]) == ["x", "z"] and abs(crit["weight"].sum() - 1) < 1e-12
+    assert crit["weight"].iloc[0] > crit["weight"].iloc[1] and list(times) == [5.0, 10.0, 15.0]
 
 
 class _TrenchSnap:

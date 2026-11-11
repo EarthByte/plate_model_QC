@@ -15,3 +15,10 @@ time:
   min: 0
   max: 540
   step: 1
+
+# The isochron set carries the plate IDs of the EarthByte global models. Switch
+# this on only after checking that this model uses the same IDs for the oceanic
+# plates; otherwise the wrong plates are compared.
+criteria:
+  seafloor_spreading:
+    enabled: false

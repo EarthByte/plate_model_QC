@@ -186,3 +186,32 @@ changed here first and in the code second.
     motions in a mantle and in a paleomagnetic frame. Large igneous provinces
     against slow lowermost mantle scored the paleomagnetic frame higher, so
     that test was not built (docs/VALIDATION.md).
+
+32. **The spreading record is tested with conjugate isochrons.** Two isochrons
+    of one age from the two flanks of a ridge must meet when reconstructed to
+    that age. The test needs no plate boundaries and no reference frame, and
+    it is made at the exact age of the isochron instead of the nearest
+    evaluated time. It uses the plate IDs stored with the isochrons, so it is
+    switched on only for models known to use those IDs.
+
+33. **Carbonate platforms join the lithology criterion as a class.** They are
+    one more rock type with a latitude belt, so they share the treatment of
+    age intervals, the declustering and the reference level of that criterion
+    instead of forming a criterion of their own.
+
+34. **Slab pull is described, not scored.** The share of trench length whose
+    subducting plate moves towards the trench is nearly the same in a mantle
+    frame and in a paleomagnetic frame of the same plate motions, and a torque
+    balance would need slab ages and mantle properties that a plate model does
+    not carry.
+
+35. **Runs are compared on what they share.** A comparison keeps the criteria
+    scored in every run and the times evaluated in every run, derives the
+    weights of that set from the ranks, and recomputes the quality factor from
+    the stored scores. It never mixes a quality factor that rests on 16
+    criteria with one that rests on 5.
+
+36. **Detrital zircons are not used yet.** Linking a detrital age spectrum to
+    a tectonic setting needs the depositional age of each sample. The zircon
+    compilation at hand gives one age per grain and no depositional age, so no
+    test was built on it.

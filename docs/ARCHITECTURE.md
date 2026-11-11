@@ -36,7 +36,9 @@ criterion. `METHODS.md` says what is computed and why; this file says where.
    Markdown and HTML, the GPlates overlay and the manifest are written into a
    staging folder that is moved into place when complete.
 
-`python -m plateqc report <folder>` repeats step 7 from the stored tables, and
+`python -m plateqc report <folder>` repeats step 7 from the stored tables,
+`python -m plateqc compare <folder> <folder> ...` sets finished runs side by
+side (`compare.py`), and
 `python -m plateqc check <model.yaml>` runs steps 1 and 2 and lists what is
 missing: datasets, the hot-spot table and the tomography slices
 (`datasets.auxiliary_inputs`).
@@ -45,7 +47,7 @@ missing: datasets, the hot-spot table and the tomography slices
 
 | Module | Responsibility |
 |---|---|
-| `cli.py` | command line: `check`, `run`, `report` |
+| `cli.py` | command line: `check`, `run`, `report`, `compare` |
 | `config.py` | merging of configurations, path resolution, list of times |
 | `model.py` | `PlateModel`: files, rotations, paleomagnetic frame, partitioning of data, reconstruction of points, continental polygons, overlap depth; state of the plate-model server |
 | `snapshot.py` | `Snap`: boundary points and grid of one reconstruction time |
@@ -59,6 +61,7 @@ missing: datasets, the hot-spot table and the tomography slices
 | `engine.py` | time loop and assembly of the results |
 | `figures.py` | all figures and the lettering check |
 | `report.py` | tables, report, overlay, manifest, re-rendering of a stored run |
+| `compare.py` | several finished runs on their common criteria and times: common weights, recomputed quality factor, comparison report |
 
 ## Tables that pass between the modules
 
@@ -77,7 +80,8 @@ in the model under test), `cls` (class within the dataset), `region`
 (present-day region, a label only) and `x`, `y`, `z`. Pole datasets add
 `pole_lon`, `pole_lat`, `a95`, `q` and `rocktype`; polygon datasets add
 `area_km2` and `ring` (the outline as unit vectors), with `lon`, `lat` a point
-inside the polygon. `criteria_data.prepare` adds `t_near` (the evaluated time
+inside the polygon; line datasets are stored as points along the lines with
+`line` (number of the feature) and `conj` (conjugate plate ID). `criteria_data.prepare` adds `t_near` (the evaluated time
 nearest to the age), `in_range` and `tol`.
 
 **Result of a criterion at one time.** Every model-only criterion is a
@@ -110,6 +114,7 @@ frame of the model at that time), `plate_a_id`, `plate_b_id`, `plate_a`,
 | `climate_lithology` | after the loop, `criteria_data.score_lithologies` | no | paleomagnetic |
 | `net_rotation`, `trench_migration` | per time, `criteria_kinematic` | yes | scored in a mantle frame only |
 | `hotspot_tracks` | after the loop, `criteria_data.score_hotspots` | no | scored in a mantle frame only |
+| `seafloor_spreading` | after the loop, `criteria_data.score_isochrons` | no | any (relative motion of two plates) |
 
 ## Reference frames
 
@@ -154,8 +159,9 @@ Nothing else is needed.
 identifies the polygons, and optionally the oldest age to be used.
 
 **A dataset.** Declare it under `datasets:` in `config/default.yaml` with a
-`kind`. Point data in GPML use `gpml_points`, polygons with an age
-`gpml_polygons`, any CSV table with position and age `csv_points`. A new file format needs a loader in `datasets.py` that
+`kind`. Point data in GPML use `gpml_points`, polygons with an age or an age
+span `gpml_polygons`, lines such as isochrons `gpml_lines`, any CSV table with
+position and age `csv_points`. A new file format needs a loader in `datasets.py` that
 returns the columns `id`, `label`, `lon`, `lat`, `age`, `age_min`, `age_max`
 (and `cls` if the dataset has classes), registered in `_LOADERS`.
 

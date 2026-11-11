@@ -236,7 +236,8 @@ def score_lithologies(model, data, p, times):
     nsum = pd.Series(series["n"].values, index=series["time"].values)
     series = series.drop(columns="wp")
     bad = cl[cl["p"] < 1]
-    names = {"arid": "evaporite or calcrete", "cold": "glacial deposit", "warm_humid": "bauxite or laterite"}
+    names = {"arid": "evaporite or calcrete", "cold": "glacial deposit", "warm_humid": "bauxite or laterite",
+             "warm_marine": "carbonate platform"}
     issues = []
     for r in bad.itertuples():
         s = scale[r.time]
@@ -373,6 +374,68 @@ def score_hotspots(model, data, p, times, assoc, shift_deg=0.0):
             detail=f"volcanic {kind.get(r.cls, r.cls)} erupts up to {r.worst:.0f} km from the {r.hotspot} hot "
                    f"spot (tolerated at that age: {r.tol:.0f} km)"))
     return series, issues, tab.sort_values(["hotspot", "cls", "age"]).reset_index(drop=True)
+
+
+# ---------------------------------------------------------------------- seafloor spreading
+def score_isochrons(model, data, p, times):
+    """Conjugate isochrons against each other at the time they formed.
+
+    An isochron marks seafloor of one age on one plate. Its conjugate, on the
+    plate across the ridge, formed at the same ridge at the same time, so the
+    two reconstructed to that age must coincide whatever the reference frame.
+    For every age and pair of plates that carry isochrons of each other, both
+    sets of points are reconstructed to the age and the median distance from a
+    point to the nearest point of the other set is taken (measured both ways).
+    A pair is one observation; it is assigned to the evaluated time nearest to
+    its age and scored by that distance.
+
+    The test uses the plate IDs stored with the isochrons, so it applies to
+    models that use the same IDs for the oceanic plates. Pairs whose plates
+    have no rotation at the age are left out.
+
+    Returns (series, issues, table of all pairs)."""
+    empty = pd.DataFrame(columns=["time", "score", "n"])
+    parts = [data[ds] for ds in p["datasets"] if ds in data]
+    if not parts:
+        return empty, [], pd.DataFrame()
+    df = pd.concat(parts, ignore_index=True)
+    df = df[df["in_range"] & (df["conj"] > 0) & np.isfinite(df["pid"])
+            & (df["age"] <= float(p.get("max_age_myr", np.inf)))]
+    if not len(df):
+        return empty, [], pd.DataFrame()
+    df = df.assign(lo=np.minimum(df["pid"], df["conj"]).astype(int), hi=np.maximum(df["pid"], df["conj"]).astype(int))
+    rows = []
+    for (age, lo, hi), g in df.groupby(["age", "lo", "hi"]):
+        a, b = g[g["pid"] == lo], g[g["pid"] == hi]
+        if len(a) < 2 or len(b) < 2:
+            continue                                     # the conjugate is not preserved
+        Ra, Rb = model.rotation(age, lo, model.anchor), model.rotation(age, hi, model.anchor)
+        if Ra is None or Rb is None:
+            continue
+        pa, pb = a[["x", "y", "z"]].values @ Ra.T, b[["x", "y", "z"]].values @ Rb.T
+        d = np.r_[geo.chord_to_km(cKDTree(pb).query(pa)[0]), geo.chord_to_km(cKDTree(pa).query(pb)[0])]
+        lon, lat = geo.xyz_to_lonlat(pa.mean(axis=0))
+        rows.append(dict(age=age, t_near=a["t_near"].iloc[0], pid=lo, conj=hi, n_points=len(d),
+                         dist=float(np.median(d)), dist_p90=float(np.percentile(d, 90)),
+                         plon=lon[0], plat=lat[0], label=a["label"].iloc[0], region=a["region"].iloc[0]))
+    if not rows:
+        return empty, [], pd.DataFrame()
+    tab = pd.DataFrame(rows)
+    tab["p"] = ramp(tab["dist"].values, p["ok_km"], p["bad_km"])
+    series = tab.groupby("t_near").agg(score=("p", "mean"), n=("p", "size"),
+                                       distance_median_km=("dist", "median")).reset_index()
+    series = series.rename(columns={"t_near": "time"})
+    nt = tab.groupby("t_near")["p"].transform("size")
+    bad = tab[tab["p"] < 1]
+    issues = []
+    for r, n_t in zip(bad.itertuples(), nt[bad.index]):
+        issues.append(dict(
+            time=r.t_near, criterion="seafloor_spreading", loss=(1 - r.p) / n_t, lon=r.plon, lat=r.plat,
+            plate_a_id=r.pid, plate_b_id=r.conj, plate_a=model.plate_name(r.pid),
+            plate_b=model.plate_name(r.conj), feature=r.label, region=r.region, value=r.dist, unit="km",
+            extent=r.n_points, extent_unit="isochron points",
+            detail=f"conjugate isochrons of {r.age:g} Ma lie {r.dist:.0f} km from each other at that time"))
+    return series, issues, tab
 
 
 # ------------------------------------------------------------------------ distance tests

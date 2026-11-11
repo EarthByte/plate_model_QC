@@ -32,7 +32,7 @@ LABELS = {
     "arc_zircon": "Igneous zircon", "metamorphism": "Metamorphism",
     "kinematic_continuity": "Kinematic continuity", "climate_lithology": "Climate lithologies",
     "ophiolites": "Ophiolites", "continental_overlap": "Continental overlap",
-    "hotspot_tracks": "Hot-spot tracks",
+    "hotspot_tracks": "Hot-spot tracks", "seafloor_spreading": "Seafloor spreading",
 }
 # Okabe-Ito palette (colour-blind safe), one colour per criterion
 COLOURS = {
@@ -41,6 +41,7 @@ COLOURS = {
     "net_rotation": "#999999", "trench_migration": "#56B4E9", "arc_zircon": "#F0E442",
     "metamorphism": "#8C510A", "kinematic_continuity": "#7B3294", "climate_lithology": "#35978F",
     "ophiolites": "#C2A5CF", "continental_overlap": "#4D4D4D", "hotspot_tracks": "#B2182B",
+    "seafloor_spreading": "#2166AC",
 }
 
 
@@ -427,7 +428,8 @@ def climate_lithology(res, cfg, outdir, log=print):
         return None, []
     times = res["times"]
     panels = [(k, v) for k, v in c["classes"].items() if (tab["cls"] == k).any()]
-    names = {"arid": "Evaporites, calcretes", "cold": "Glacial deposits", "warm_humid": "Bauxites, laterites"}
+    names = {"arid": "Evaporites, calcretes", "cold": "Glacial deposits", "warm_humid": "Bauxites, laterites",
+             "warm_marine": "Carbonate platforms"}
     w = cfg["figures"]["width_mm"] * MM
     fig, axes = plt.subplots(len(panels), 1, figsize=(w, 0.23 * w * len(panels) + 0.04 * w), sharex=True,
                              squeeze=False, gridspec_kw=dict(hspace=0.1, left=0.085, right=0.985, top=0.985,

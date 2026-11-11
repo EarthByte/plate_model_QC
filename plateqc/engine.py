@@ -141,6 +141,12 @@ def run(cfg, nproc=1, log=print):
         extra.append(s.assign(criterion="hotspot_tracks"))
         issues += iss
         tables["hotspot_tracks"] = tab
+    c = cfg["criteria"].get("seafloor_spreading", {})
+    if c.get("enabled", False) and scoring.applicable(c, model):
+        s, iss, tab = cd.score_isochrons(model, data, c, times)
+        extra.append(s.assign(criterion="seafloor_spreading"))
+        issues += iss
+        tables["seafloor_spreading"] = tab
     n_unrec = 0
     if len(records):
         n_unrec = int((~records.drop_duplicates(["ds", "i"])["ok"]).sum())

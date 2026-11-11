@@ -1,5 +1,5 @@
 """Command line: python -m plateqc {check,run} <model config> [options]; python -m plateqc report
-<results folder>."""
+<results folder>; python -m plateqc compare <results folder> <results folder> [...]."""
 from __future__ import annotations
 
 import argparse
@@ -97,6 +97,13 @@ def report(a):
     return 0
 
 
+def compare(a):
+    """Set finished runs side by side on the criteria and times they have in common."""
+    from . import compare as cmp
+    cmp.compare(a.folders, out=a.out)
+    return 0
+
+
 def main(argv=None):
     """Entry point of `python -m plateqc`: parse the command line and dispatch to check, run or report."""
     ap = argparse.ArgumentParser(prog="plateqc", description=__doc__)
@@ -116,6 +123,10 @@ def main(argv=None):
     p = sub.add_parser("report", help=report.__doc__)
     p.add_argument("folder", help="results folder of a finished run, e.g. results/Cao2024/<tag>")
     p.set_defaults(func=report)
+    p = sub.add_parser("compare", help=compare.__doc__)
+    p.add_argument("folders", nargs="+", help="results folders of two or more finished runs")
+    p.add_argument("--out", help="folder for the comparison (default: results/compare/<runs>)")
+    p.set_defaults(func=compare)
     a = ap.parse_args(argv)
     return a.func(a)
 

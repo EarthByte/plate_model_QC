@@ -6,7 +6,8 @@ Every loader returns a pandas DataFrame with one row per datum and the columns
 
 (present-day position, age in Ma, plate ID in the model being tested). Pole
 datasets add pole_lon, pole_lat, a95 and q; polygon datasets add area_km2 and
-ring, the outline of the polygon.
+ring, the outline of the polygon; line datasets add line (number of the
+feature) and conj (conjugate plate ID).
 """
 from __future__ import annotations
 
@@ -84,7 +85,9 @@ def _load_gpml_polygons(path, dcfg):
 
     The position is a point inside the polygon, the age the FROMAGE attribute
     or else the begin of the valid time, and the label the first of
-    `label_attributes` that is not empty. `ring` keeps the outline as unit
+    `label_attributes` that is not empty. With `age: interval` the polygon
+    carries the whole time span over which it is valid (begin to end) and its
+    age is the middle of that span. `ring` keeps the outline as unit
     vectors (n, 3) so that distances to the polygon itself can be measured;
     `area_km2` is its area. `filters` can refer to `age` and `area_km2`."""
     rows = []
@@ -98,7 +101,11 @@ def _load_gpml_polygons(path, dcfg):
             continue
         label = next((str(attrs[a]).strip() for a in label_attrs if str(attrs.get(a) or "").strip()),
                      feat.get_name() or "")
-        base = dict(label=label, age=float(age), age_min=float(age), age_max=float(age),
+        old = young = float(age)
+        if dcfg.get("age") == "interval":
+            end = feat.get_valid_time()[1]
+            young = max(float(end), 0.0) if np.isfinite(end) else 0.0
+        base = dict(label=label, age=0.5 * (old + young), age_min=young, age_max=old,
                     pid_embedded=feat.get_reconstruction_plate_id())
         for a in dcfg.get("keep_attributes", []):
             base[a] = attrs.get(a)
@@ -108,6 +115,39 @@ def _load_gpml_polygons(path, dcfg):
             lat, lon = geom.get_interior_centroid().to_lat_lon()
             rows.append(dict(base, id=f"{i}_{k}", lon=lon, lat=lat, area_km2=geom.get_area() * r2,
                              ring=np.array([p.to_xyz() for p in geom.get_exterior_ring_points()])))
+    return _apply_filters(pd.DataFrame(rows), dcfg)
+
+
+def _load_gpml_lines(path, dcfg):
+    """Line features of a GPML or GPMLZ file as points every `spacing_deg` along each line.
+
+    Written for isochrons: the age is the begin of the valid time, `pid_embedded`
+    the plate the line lies on and `conj` the conjugate plate, on which the
+    line of the same age formed at the same ridge. `feature_types` restricts
+    the features that are read and `exclude_name_keywords` leaves out features
+    whose name contains one of the keywords (isochrons constructed for
+    subducted seafloor are named as synthetic); `line` numbers the features.
+    `filters` can refer to `age` and `conj`."""
+    rows = []
+    types = set(dcfg.get("feature_types", []))
+    skip = [k.lower() for k in dcfg.get("exclude_name_keywords", [])]
+    spacing = np.radians(float(dcfg.get("spacing_deg", 0.5)))
+    for i, feat in enumerate(pygplates.FeatureCollection(str(path))):
+        if types and feat.get_feature_type().get_name() not in types:
+            continue
+        begin, _ = feat.get_valid_time()
+        name = (feat.get_name() or "").lower()
+        if not np.isfinite(begin) or any(k in name for k in skip):
+            continue
+        base = dict(id=str(i), line=i, label=feat.get_name() or "", age=float(begin), age_min=float(begin),
+                    age_max=float(begin), pid_embedded=feat.get_reconstruction_plate_id(),
+                    conj=feat.get_conjugate_plate_id())
+        for geom in feat.get_geometries():
+            if not isinstance(geom, pygplates.PolylineOnSphere):
+                continue
+            for pt in geom.to_tessellated(spacing).get_points():
+                lat, lon = pt.to_lat_lon()
+                rows.append(dict(base, lon=lon, lat=lat))
     return _apply_filters(pd.DataFrame(rows), dcfg)
 
 
@@ -232,6 +272,7 @@ def _load_vgp(path, dcfg):
 
 
 _LOADERS = {"gpml_points": _load_gpml_points, "gpml_polygons": _load_gpml_polygons,
+            "gpml_lines": _load_gpml_lines,
             "gpmdb_csv": _load_gpmdb, "vgp_gpml": _load_vgp, "csv_points": _load_csv_points,
             "boucot_csv": _load_boucot}
 

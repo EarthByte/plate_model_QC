@@ -16,8 +16,9 @@ largest shortcomings of the model by time, plate and region.
 | 2 | Paleolatitude | site paleolatitudes from the Global Paleomagnetic Database against the model | GPMDB |
 | 3 | Plate speed | RMS plate speed against tectonic speed limits | model only |
 | 3 | Boundary rates | spreading and convergence rates below plausible maxima | model only |
+| 3 | Seafloor spreading | conjugate isochrons coincide when reconstructed to their age | seafloor isochrons |
 | 3 | Arc magmatism | arc-type rocks on the overriding plate within reach of a trench | whole-rock geochemistry |
-| 4 | Climate lithologies | evaporites and calcretes, glacial deposits, bauxites and laterites in the latitude belt of their climate | lithology atlas |
+| 4 | Climate lithologies | evaporites and calcretes, glacial deposits, bauxites and laterites, carbonate platforms in the latitude belt of their climate | lithology atlas, carbonate platforms |
 | 4 | Net rotation, trench migration | the lithosphere as a whole rotates little and trenches move slowly; scored for models in a mantle reference frame | model only |
 | 4 | Hot-spot tracks | volcanic chains and flood basalts lie near their hot spot at the time they erupted, hot-spot motion allowed for; scored for models in a mantle reference frame | volcanic provinces |
 | 5 | Igneous zircon | zircon crystallisation ages within reach of a trench | zircon U-Pb compilation |
@@ -33,7 +34,9 @@ separates a paleolatitude misfit shared by all plates from the misfit of a
 single plate; the hemisphere the model chooses for each plate, with every
 change of hemisphere between successive data windows; continental plates that
 stay above 15 cm/yr for more than 10 Myr; the plate mosaic as a whole
-(plate count and sizes, boundary lengths, crust produced and consumed); and
+(plate count and sizes, boundary lengths, crust produced and consumed); the
+share of the trench length whose subducting plate moves towards its trench,
+as slab pull requires; and
 the fit of the trenches to the fast seismic anomalies in the lower mantle,
 measured against the same model turned about the spin axis.
 
@@ -98,6 +101,7 @@ follow for a new model; in short:
 python -m plateqc check config/models/Cao2024.yaml
 python -m plateqc run   config/models/Cao2024.yaml --tmin 0 --tmax 100 --step 5 --tag pilot
 python -m plateqc run   config/models/Cao2024.yaml --nproc 8
+python -m plateqc compare results/Muller2025/0-1800Ma_step1 results/Cao2024/0-1800Ma_step1
 ```
 
 `check` verifies that the model, every dataset and every Python module is in
@@ -105,7 +109,9 @@ place and reports what is missing; for a model from the plate model manager it
 also states whether the model server can be used and, if not, why (a cached
 model loads without it). `run` evaluates the model and writes
 `results/<model>/<tag>/`; `--out` sends the results to another folder. Without
-`--tmin/--tmax/--step` the time range of the model file is used. One reconstruction time takes about two seconds per core.
+`--tmin/--tmax/--step` the time range of the model file is used. `compare`
+sets two or more finished runs side by side on the criteria and times they
+have in common and writes `results/compare/<runs>/`. One reconstruction time takes about two seconds per core.
 
 A model that is not in the plate model manager, such as one under
 construction, is described by its files: copy
@@ -156,3 +162,8 @@ Figures carry no titles: panel letters, axis labels and data identifiers only,
 with the description in the caption of the report. Before a figure is saved its
 lettering is checked for overlap, clipping and size below
 `figures.min_font_pt`; anything found is written to the log and the manifest.
+
+## Licence
+
+MIT; see `LICENSE`. The observational datasets and plate models that the
+workflow reads are not part of this repository and keep their own licences.

@@ -37,7 +37,7 @@ the Caribbean, and Australia beneath Java.
 
 ## Scoring machinery
 
-`tests/test_core.py` (17 tests, a few seconds, no plate model needed) checks
+`tests/test_core.py` (19 tests, a few seconds, no plate model needed) checks
 that:
 
 - the grid is equal-area and the declustering cells have equal area;
@@ -65,6 +65,10 @@ that:
   1 - score, turning the hot spots by 20° removes the credit, the allowance
   for hot-spot motion is taken off the distance, and a polygon older than the
   age limit of its chain is not used;
+- conjugate isochrons that a model closes exactly score 1, and a misfit of 3°
+  is scored by its distance and carried by one issue;
+- a comparison keeps the criteria scored in every run and the times evaluated
+  in every run, with weights that sum to 1;
 - trenches above a fast band in a synthetic tomography model fit better than
   each of their 35 turned copies, and a time outside the age window of a depth
   is not compared with it.
@@ -363,6 +367,33 @@ igneous provinces generated from the margins of the large low-velocity
 provinces in the deep mantle. *Geophysical Journal International* 167,
 1447-1460.
 
+## Seafloor spreading
+
+The isochron set gives 63,545 points on 444 pairs of conjugate isochrons (one
+pair per age and pair of plates) between 5 and 180 Ma, once the isochrons
+named as synthetic are left out. In Cao2024, Muller2025 and Muller2022, which
+share their ocean-basin rotations, the median distance between the two
+isochrons of a pair at their age is 0.2 km and the 90th percentile 34 km; 96%
+of the pairs lie within 100 km, the tolerated distance, and the score is
+0.976 for all three. The pairs that do not close are few and specific: the
+Pacific-Phoenix isochrons of 121 and 167 Ma (6090 and 1240 km), Sepik and
+Philippine Sea of 55 to 75 Ma (930 to 1980 km), and the Algerian Basin of 13
+to 15 Ma (500 to 700 km). They are listed in the report of each run.
+
+Two choices rest on measurements. Plate IDs: assigning the isochron points to
+plates with the static polygons of Cao2024 reproduces the stored plate ID for
+only 53% of them, because isochrons are the edges of those polygons; the
+stored IDs are therefore used. Reference: the distance from an isochron to
+the nearest ridge of the model at its age has a median of 24 to 70 km for
+Cao2024, but it needs plate boundaries and depends on how close an evaluated
+time lies to the age of the isochron; conjugate isochrons are compared at
+their exact age and need no boundaries.
+
+For ScoteseWright2018 and TorsvikCocks2017 the same computation gives a median
+of 99 and 38 km and a 90th percentile above 3000 km. Whether their oceanic
+plate IDs mean what the isochron file assumes has not been established, so
+the criterion is switched off in their model files.
+
 ## Climate-sensitive lithologies
 
 Absolute paleolatitude in Cao2024 of the occurrences of the atlas, at the
@@ -403,6 +434,16 @@ The belts were measured with the model under test. They rest on its Cenozoic
 part, where the latitudes of the continents differ little between published
 models, and on the constancy of the evaporite limit through time.
 
+## Carbonate platforms
+
+Absolute paleolatitude in Cao2024 of the 730 platform polygons at the middle
+of their growth span: median 9 to 30° depending on the era, 95th percentile
+32 to 51°, largest value 58°. 3.6% lie poleward of 45° and none poleward of
+60°, which sets the belt (45° tolerated, no credit from 60°); for 0-34 Ma the
+95th percentile is 42°. The class scores 0.989. With the platforms the
+criterion scores 0.989 against 0.987 without them, and its reference level
+(mean raw score for 0-34 Ma) stays at 0.99.
+
 ## Ophiolites
 
 37 of the 40 ophiolites of the table fall in 0-1800 Ma. 28 lie within 500 km of
@@ -418,6 +459,38 @@ for 0-100 Ma a median paleolatitude misfit of 5.5° against a median A95 of
 agreement expected from the dispersion of study-mean poles and sets the
 tolerance of the criterion (misfit beyond A95 tolerated up to 5°). The fit by
 time interval and by plate is part of every report.
+
+## Paleolatitude: sensitivity to the selection of poles
+
+The selection of poles was varied one setting at a time (Cao2024; scores
+weighted by the number of independent poles per time step, which gives 0.872
+where the unweighted mean over the time steps is 0.825):
+
+| Selection | Poles | Score | 0-540 Ma | Before 540 Ma | Median misfit |
+|---|---|---|---|---|---|
+| Q ≥ 3, A95 ≤ 16° (default) | 6,454 | 0.872 | 0.884 | 0.790 | 7.3° |
+| Q ≥ 4 | 4,820 | 0.876 | 0.889 | 0.786 | 6.7° |
+| Q ≥ 5 | 2,587 | 0.882 | 0.891 | 0.820 | 6.5° |
+| no limit on Q | 6,988 | 0.870 | 0.882 | 0.790 | 7.4° |
+| A95 ≤ 10° | 5,287 | 0.863 | 0.875 | 0.773 | 7.0° |
+| age range ≤ 20 Myr or 5% of the age | 5,008 | 0.885 | 0.894 | 0.815 | 7.0° |
+| sedimentary rocks left out | 2,864 | 0.882 | 0.908 | 0.772 | 6.1° |
+
+The score moves by no more than 0.013 in either direction, so the verdict on
+a model does not hinge on the selection. Sedimentary rocks are 48% of the
+poles. Leaving them out raises the Phanerozoic score from 0.884 to 0.908 and
+lowers the median misfit by 1.2°, the size of effect expected from
+inclination shallowing; before 540 Ma it removes half of an already thin
+record and the score falls. The default keeps the sediments, and
+`exclude_rocktype_keywords: [sediments]` gives the stricter test.
+
+## Subducting plates and slab pull
+
+Share of the trench length whose subducting plate moves towards the trench,
+median over all times with the 10th and 90th percentile: Muller2025 87%
+(69-97%), Muller2022 81% (65-93%), Cao2024 85% (67-98%). The mantle frame and
+the paleomagnetic frame of the same plate motions differ by 2 points, so the
+quantity describes a model and does not test its frame.
 
 ## Global mean pole and hemispheres
 
@@ -450,11 +523,11 @@ checks of all figures pass in every run.
 
 | Model | Range (Ma) | Criteria scored | Run time | Mean Q |
 |---|---|---|---|---|
-| Cao2024 | 0-1800 | 12 | 121 s | 0.947 |
-| Muller2025 | 0-1800 | 15 | 121 s | 0.952 |
-| Muller2022 | 0-1000 | 15 | 90 s | 0.945 |
+| Cao2024 | 0-1800 | 13 | 123 s | 0.948 |
+| Muller2025 | 0-1800 | 16 | 122 s | 0.952 |
+| Muller2022 | 0-1000 | 16 | 92 s | 0.945 |
 | ScoteseWright2018, rotation only | 0-540 | 5 | 14 s | 0.973 |
-| TorsvikCocks2017, rotation only | 0-540 | 6 | 49 s | 0.956 |
+| TorsvikCocks2017, rotation only | 0-540 | 6 | 50 s | 0.956 |
 | Li2008, rotation only | 530-1100 | 5 | 10 s | 0.930 |
 
 Mean scores of the criteria shared by all six models:
@@ -465,13 +538,18 @@ Mean scores of the criteria shared by all six models:
 | Kinematic continuity | 0.996 | 0.996 | 0.995 | 0.999 | 0.992 | 0.983 |
 | Paleolatitude | 0.825 | 0.825 | 0.798 | 0.872 | 0.862 | 0.683 |
 | Plate speed | 0.988 | 0.999 | 0.998 | 0.990 | 0.861 | 0.757 |
-| Climate lithologies | 0.982 | 0.982 | 0.982 | 0.991 | 0.991 | 1.000 |
+| Climate lithologies | 0.984 | 0.984 | 0.984 | 0.993 | 0.993 | 1.000 |
 
 Cao2024 and Muller2025 are a like-for-like pair. Where they differ beyond the
 frame, the plate boundaries differ: topology scores 0.972 and 0.998, arc
 magmatism 0.650 and 0.611, igneous zircon 0.689 and 0.655, and the lowest
 quality factor is 0.72 at 1375 Ma in Cao2024 against 0.89 at 565 Ma in
 Muller2025.
+
+`python -m plateqc compare` puts runs on a common basis. For Muller2025 and
+Cao2024 that basis is 13 criteria and 361 times: the quality factor is 0.953
+against 0.948, with the lowest window at 0.895 (565 Ma) against 0.720
+(1375 Ma).
 
 The models cover different time ranges, so the columns are not a ranking.
 In Cao2024 545 igneous zircons (3.6% of that compilation) could not be

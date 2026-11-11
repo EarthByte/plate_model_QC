@@ -37,9 +37,12 @@ DESCRIPTIONS = {
     "kinematic_continuity": "The velocity of each plate changes little between successive stages, after "
                             "the change common to all plates (a jump of the reference frame) is removed; "
                             "scored by plate area.",
-    "climate_lithology": "Evaporites and calcretes, glacial deposits, and bauxites and laterites lie in the "
-                         "latitude belt of their climate at some time within their stratigraphic interval.",
+    "climate_lithology": "Evaporites and calcretes, glacial deposits, bauxites and laterites, and carbonate "
+                         "platforms lie in the latitude belt of their climate at some time within their "
+                         "stratigraphic interval.",
     "ophiolites": "Ophiolites lie within reach of a convergent boundary at their age.",
+    "seafloor_spreading": "Isochrons of the same age on the two plates of a spreading system coincide when "
+                          "both are reconstructed to that age.",
     "hotspot_tracks": "Volcanic chains and flood basalts lie close to the hot spot that built them at the "
                       "time they erupted, within the distance the hot spot itself may have moved since.",
     "continental_overlap": "Continental blocks of different plates do not occupy the same place, beyond the "
@@ -301,6 +304,8 @@ def build_blocks(res, cfg, figs, checks):
             B += _lithology_blocks(res, cfg, figs)
         if r.criterion == "hotspot_tracks":
             B += _hotspot_blocks(res, cfg, figs)
+        if r.criterion == "seafloor_spreading":
+            B += _spreading_blocks(res, cfg)
 
     # ---- diagnostics
     B.append(("h2", "Diagnostics (not scored)"))
@@ -315,6 +320,7 @@ def build_blocks(res, cfg, figs, checks):
                   "median and 95th percentile over the Earth's surface of the largest change within "
                   "each time step."))
     B += _budget_blocks(res, cfg)
+    B += _slab_pull_blocks(res, cfg)
     B += _slab_blocks(res, cfg, figs)
     ev = res["event_episodes"]
     titles = {"unsupported_subduction": "Continental-margin subduction zones without arc magmatism of the "
@@ -558,7 +564,7 @@ def _lithology_blocks(res, cfg, figs):
         return []
     c = cfg["criteria"]["climate_lithology"]
     names = {"arid": "Evaporites and calcretes", "cold": "Glacial deposits (tillites, dropstones, glendonites)",
-             "warm_humid": "Bauxites and laterites"}
+             "warm_humid": "Bauxites and laterites", "warm_marine": "Carbonate platforms"}
     rows = []
     for cls, lim in c["classes"].items():
         g = tab[tab["cls"] == cls]
@@ -571,9 +577,10 @@ def _lithology_blocks(res, cfg, figs):
                      "Median |lat| (deg)": f"{g['abs_lat'].median():.0f}",
                      "Outside the belt (%)": f"{100 * (g['p'] < 1).mean():.1f}",
                      "Mean score": f"{g['p'].mean():.3f}"})
-    B = [("p", f"{len(tab)} occurrences of the atlas of Boucot et al. (2013) carry a latitude constraint. "
-               f"Each is reconstructed in the paleomagnetic frame at every evaluated time within the "
-               f"stratigraphic interval of its map and judged at the time that fits best."),
+    B = [("p", f"{len(tab)} occurrences carry a latitude constraint: lithologies of the atlas of Boucot et al. "
+               f"(2013) and the carbonate platforms of Zahirovic et al. (2022). Each is reconstructed in the "
+               f"paleomagnetic frame at every evaluated time within its age interval and judged at the time "
+               f"that fits best."),
          ("table", pd.DataFrame(rows))]
     if "climate_lithology" in figs:
         B.append(("fig", figs["climate_lithology"],
@@ -618,6 +625,44 @@ def _hotspot_blocks(res, cfg, figs):
                   "province receives no credit; shading: beyond the tolerance. Provinces beyond the "
                   "tolerance are drawn in colour."))
     return B
+
+
+def _spreading_blocks(res, cfg):
+    """Seafloor spreading in detail: how many pairs of conjugate isochrons were compared and how they fit."""
+    tab = res["tables"].get("seafloor_spreading")
+    if tab is None or not len(tab):
+        return []
+    c = cfg["criteria"]["seafloor_spreading"]
+    return [("p", f"{len(tab)} pairs of conjugate isochrons (same age, the two plates of one spreading system) "
+                  f"between {tab['age'].max():g} and {tab['age'].min():g} Ma were reconstructed to their age "
+                  f"with the plate IDs stored in the isochron file. The median distance between the two "
+                  f"isochrons of a pair is {tab['dist'].median():.0f} km; {100 * (tab['p'] >= 1).mean():.0f}% "
+                  f"of the pairs lie within the tolerated {c['ok_km']:g} km and "
+                  f"{100 * (tab['p'] <= 0).mean():.0f}% beyond {c['bad_km']:g} km, where a pair receives no "
+                  f"credit. A model that was built from these isochrons passes by construction; the test "
+                  f"then confirms that its rotations still close the oceans the way the spreading record "
+                  f"requires.")]
+
+
+def _slab_pull_blocks(res, cfg):
+    """Driving forces: how much of the trench length has a subducting plate that moves towards the trench."""
+    m = res["metrics"]
+    m = m[(m["criterion"] == "trench_migration") & (m["metric"] == "subducting_trenchward_pct")]
+    v = pd.to_numeric(m["value"], errors="coerce")
+    if not v.notna().any():
+        return []
+    t = m.loc[v.idxmin(), "time"]
+    note = ("" if res["model"].frame == "mantle" else
+            " The model is in a paleomagnetic frame, so these are motions relative to the spin axis and the "
+            "numbers are indicative only.")
+    return [("h3", "Subducting plates and slab pull"),
+            ("p", f"Slab pull is the largest force on a plate, so a subducting plate should move towards its "
+                  f"trench in a frame fixed to the mantle. The subducting plate does so along "
+                  f"{v.median():.0f}% of the trench length in the median over all times (10th to 90th "
+                  f"percentile {v.quantile(0.1):.0f}-{v.quantile(0.9):.0f}%), and along {v.min():.0f}% at "
+                  f"{t:g} Ma, the lowest value. Where it does not, subduction is driven by the overriding "
+                  f"plate advancing over a plate that stands still or retreats; long-lived cases deserve a "
+                  f"look.{note}")]
 
 
 def _slab_blocks(res, cfg, figs):

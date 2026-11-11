@@ -72,11 +72,12 @@ also have `raw_score`. The other metrics:
 | `plate_speed` | `rms_global`, `rms_continental`, `fastest_plate_rms`, `fastest_plate` |
 | `boundary_rates` | `spreading_median`, `spreading_p95` (full rate); `convergence_median`, `convergence_p95`; `ridge_length_km`, `trench_length_km` |
 | `net_rotation` | `net_rotation_deg_myr` |
-| `trench_migration` | `trench_median`, `trench_p05`, `trench_p95` (trench-normal velocity, positive towards the overriding plate); `advancing_pct` (% of trench length) |
+| `trench_migration` | `trench_median`, `trench_p05`, `trench_p95` (trench-normal velocity, positive towards the overriding plate); `advancing_pct` (% of trench length); `subducting_trenchward_pct` (% of trench length whose subducting plate moves towards the trench) |
 | `paleolatitude` | `misfit_median_deg`; `n_undefined_total` (poles whose plate has no rotation at their age) |
 | `arc_magmatism`, `arc_zircon`, `metamorphism`, `ophiolites` | `distance_median_km` |
 | `climate_lithology` | `abs_lat_median_deg` |
 | `hotspot_tracks` | `distance_median_km` (over the hot spots with volcanism of that age) |
+| `seafloor_spreading` | `distance_median_km` (over the pairs of conjugate isochrons of that age) |
 | `subduction_support` (diagnostic) | `margin_trench_km` (trench length along continental margins); `supported_pct` (with arc rocks of the right age nearby); `n` (data available) |
 | `collisions` (diagnostic) | `collision_km`; `supported_pct`; `n` |
 | `global_budget` (diagnostic) | `n_plates`; `plates_above_1pct`; `largest_plate_pct`; `continental_area_pct`; `ridge_km`, `trench_km`, `transform_km`, `other_boundary_km`; `production_km2_yr`, `consumption_km2_yr` |
@@ -161,6 +162,12 @@ from the present position of the hot spot to the polygon at its eruption age,
 (tolerated distance including the allowance), `p` (score), `plon`, `plat`
 (position of the point at that age in the frame of the model).
 
+**`data_seafloor_spreading.csv.gz`**, one row per pair of conjugate isochrons:
+`age`, `t_near`, `pid`, `conj` (the two plates), `n_points`, `dist` and
+`dist_p90` (median and 90th percentile of the distance between the two
+isochrons at their age), `plon`, `plat` (position in the frame of the model),
+`label`, `region`, `p` (score).
+
 ## Mantle frame
 
 **`slab_tomography.csv`**, one row per depth slice and one for all of them
@@ -175,6 +182,15 @@ same for the model turned about the spin axis), `z` ((anomaly - shifted_mean)
 **`slab_tomography_shifts.csv`**, one row per slice and shift: `slice`,
 `depth_km`, `shift_deg` (angle by which the model is turned east; 0 is the
 model as it is), `anomaly`.
+
+## Comparison of runs
+
+`python -m plateqc compare` writes a folder of its own (default
+`results/compare/<runs>/`): `report.html` and `report.md`;
+`compare_criteria.csv`, one row per common criterion with `rank`, `weight`
+(within the common set) and the mean windowed score of every run;
+`compare_quality.csv`, the quality factor of every run on the common basis at
+every common time; and `figures/comparison`.
 
 ## Paleomagnetic frame
 

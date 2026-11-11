@@ -36,7 +36,9 @@ rates, arc magmatism, igneous zircon, metamorphism, ophiolites, net rotation,
 trench migration) are left out, and the quality factor is the weighted mean of
 the remaining ones: continental overlap, kinematic continuity, paleolatitude,
 plate speed, climate-sensitive lithologies and, in a mantle frame, hot-spot
-tracks. A model that has plate
+tracks. Seafloor spreading needs no plate boundaries either, but it needs the
+oceanic plates of the model to carry the plate IDs of the isochron set, and
+is switched on per model. A model that has plate
 boundaries can be evaluated without them (`topologies: false`), which puts it
 on the same footing as a rotation-only model.
 
@@ -156,6 +158,29 @@ trench it lies on. On the overriding plate the distance scores 1 up to 600 km
 and 0 from 1500 km; on the subducting plate 1 up to 150 km and 0 from 600 km.
 The best-fitting time within the age range counts. Clusters use 1° cells.
 
+**Seafloor spreading (rank 3).** Source: the seafloor isochrons of the
+EarthByte global model (Seton et al., 2020, in the release of Zahirovic et
+al., 2022), each stored with the plate it lies on and with its conjugate
+plate. An isochron marks seafloor of one age on one plate; its conjugate
+formed at the same ridge at the same time on the plate across it. The two,
+reconstructed to that age, must therefore coincide, in any reference frame
+and whether or not the model has plate boundaries. For every age and pair of
+plates that carry isochrons of each other, both lines are sampled every 0.5°
+and reconstructed to their age, and the median distance from a point to the
+nearest point of the other line is taken, measured both ways. A pair scores 1
+up to 100 km and 0 from 500 km, and is assigned to the evaluated time nearest
+to its age; the evidence count is the number of pairs. Isochrons older than
+180 Ma and those constructed for subducted seafloor (named as synthetic in
+the file) are not observations and are left out, and an isochron whose
+conjugate has been subducted has no partner and is not tested. The plate IDs
+stored with the isochrons are used, because the lines themselves are the
+edges of the static polygons and cannot be assigned by position. The
+criterion therefore applies to models that use these IDs for the oceanic
+plates; it is switched off in the model files of the rotation-only models
+provided here, where this has not been established. A model built from these
+isochrons passes by construction, and the test then confirms that every
+rotation of the spreading record was carried through.
+
 **Climate-sensitive lithologies (rank 4).** Source: the atlas of lithologic
 indicators of climate of Boucot et al. (2013), 28 maps from the Lower Cambrian
 to the Miocene, in the digital tables distributed with the GPlately-pyGMT
@@ -175,6 +200,14 @@ fits best; it then counts at each of these times with the weight 1/(number of
 times), so that its evidence is spread over the interval instead of being
 attached to one arbitrary time. Clusters use 2° cells. The test is independent
 of the paleomagnetic data: it reads latitude from the rock record.
+
+Carbonate platforms are a fourth class of the same criterion. Source: the
+active carbonate platforms of Zahirovic et al. (2022), 730 polygons from the
+Cambrian to the Miocene, each with the time span in which the platform grew.
+Platform carbonates accumulate in warm, shallow seas and should not lie
+poleward of 45° (score 1 up to 45°, 0 from 60°). A platform is represented
+by a point inside its polygon and treated like an occurrence of the atlas,
+with its growth span in place of the stratigraphic interval.
 
 **Hot-spot tracks (rank 4, mantle frames).** Source: the volcanic provinces of
 Johansson et al. (2018), polygons of large igneous provinces and volcanic
@@ -297,6 +330,18 @@ equator, the switch is listed with the latitudinal speed that the crossing
 requires according to the poles and with the latitudinal travel that the same
 hemisphere would have saved.
 
+**Subducting plates and slab pull.** Slab pull is the largest force acting on
+a plate, so in a frame fixed to the mantle a subducting plate should move
+towards its trench. At every trench point the velocity of the subducting
+plate towards the trench is the convergence rate plus the rate at which the
+trench advances. The share of the trench length where this velocity is
+positive is recorded at every time (`subducting_trenchward_pct`) and
+summarised in the report. Where it is not positive, subduction takes place
+because the overriding plate advances over a plate that stands still or
+retreats. This is a kinematic statement about driving forces, not a torque
+balance, and the values in a mantle frame and in a paleomagnetic frame of the
+same plate motions are too close for it to be scored.
+
 **Subduction zones against mantle tomography.** Slabs sink through the lower
 mantle nearly vertically, at 1 to 1.5 cm/yr on average (van der Meer et al.,
 2010; Butterworth et al., 2014), so the seismically fast material at depth z
@@ -384,6 +429,8 @@ Koppers, A.A.P. et al. (2012). Limited latitudinal mantle plume motion for the L
 
 Johansson, L., Zahirovic, S. & Müller, R.D. (2018). The interplay between the eruption and weathering of Large Igneous Provinces and the deep-time carbon cycle. *Geophysical Research Letters* 45. https://doi.org/10.1029/2017GL076691
 
+Seton, M. et al. (2020). A global data set of present-day oceanic crustal age and seafloor spreading parameters. *Geochemistry, Geophysics, Geosystems* 21, e2020GC009214.
+
 Tarduno, J.A. et al. (2003). The Emperor Seamounts: southward motion of the Hawaiian hotspot plume in Earth's mantle. *Science* 301, 1064-1069.
 
 Thrastarson, S. et al. (2024). REVEAL: a global full-waveform inversion model. *Bulletin of the Seismological Society of America* 114, 1392-1406.
@@ -415,5 +462,7 @@ Furnes, H., de Wit, M. & Dilek, Y. (2014). Four billion years of ophiolites reve
 Van der Voo, R. (1990). The reliability of paleomagnetic data. *Tectonophysics* 184, 1-9.
 
 Wu, Y., Fang, X. & Ji, J. (2023). A global zircon U-Th-Pb geochronological database. *Earth System Science Data* 15, 5171-5181. https://doi.org/10.5194/essd-15-5171-2023
+
+Zahirovic, S. et al. (2022). Subduction and carbonate platform interactions. *Geoscience Data Journal* 9, 371-383.
 
 Zahirovic, S., Müller, R.D., Seton, M. & Flament, N. (2015). Tectonic speed limits from plate kinematic reconstructions. *Earth and Planetary Science Letters* 418, 40-52. https://doi.org/10.1016/j.epsl.2015.02.037

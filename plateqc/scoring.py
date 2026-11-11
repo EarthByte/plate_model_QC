@@ -45,6 +45,17 @@ def criterion_table(cfg, model):
         rows.append(dict(criterion=name, rank=float(c.get("rank", 99)), explicit=c.get("weight"),
                          scored=scored, data=bool(c.get("datasets")), note=note))
     tab = pd.DataFrame(rows).sort_values(["rank", "criterion"]).reset_index(drop=True)
+    return rank_weights(tab).drop(columns="explicit")
+
+
+def rank_weights(tab):
+    """Add the column `weight` to a table of criteria with the columns `rank`, `scored` and `explicit`.
+
+    The scored criteria receive rank-order-centroid weights; criteria that
+    share a rank share the mean of the weights of their positions; an explicit
+    weight replaces the one from the rank; the weights are then normalised to
+    sum to 1. Criteria that are not scored receive 0."""
+    tab = tab.copy()
     sc = tab[tab["scored"]].copy()
     K = len(sc)
     # rank-order-centroid weights; tied ranks share the mean of their positions' weights
@@ -56,7 +67,7 @@ def criterion_table(cfg, model):
     sc["weight"] /= sc["weight"].sum()
     tab["weight"] = 0.0
     tab.loc[sc.index, "weight"] = sc["weight"]
-    return tab.drop(columns="explicit")
+    return tab
 
 
 def windowed_quality(series, crit, cfg, times):

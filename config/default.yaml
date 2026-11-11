@@ -70,6 +70,14 @@ criteria:
     excess_ok_deg: 5            # misfit beyond A95 tolerated
     excess_bad_deg: 25
 
+  seafloor_spreading:
+    enabled: true
+    rank: 3
+    datasets: [isochrons]
+    max_age_myr: 180            # oldest seafloor preserved in the oceans
+    ok_km: 100                  # distance between conjugate isochrons at their age tolerated
+    bad_km: 500                 # ... and counted as a full failure
+
   plate_speed:
     enabled: true
     rank: 3
@@ -109,13 +117,14 @@ criteria:
   climate_lithology:
     enabled: true
     rank: 4
-    datasets: [lithologies]
+    datasets: [lithologies, carbonate_platforms]
     cell_deg: 2.0
     # absolute paleolatitude each class should respect (docs/VALIDATION.md)
     classes:
-      arid:       {max_ok_deg: 45, max_bad_deg: 60}    # evaporites and calcretes: not poleward of
-      cold:       {min_ok_deg: 40, min_bad_deg: 20}    # glacial deposits: not equatorward of
-      warm_humid: {max_ok_deg: 50, max_bad_deg: 70}    # bauxites and laterites: not poleward of
+      arid:        {max_ok_deg: 45, max_bad_deg: 60}   # evaporites and calcretes: not poleward of
+      cold:        {min_ok_deg: 40, min_bad_deg: 20}   # glacial deposits: not equatorward of
+      warm_humid:  {max_ok_deg: 50, max_bad_deg: 70}   # bauxites and laterites: not poleward of
+      warm_marine: {max_ok_deg: 45, max_bad_deg: 60}   # carbonate platforms: not poleward of
     reference_score: 0.99       # mean raw score for 0-34 Ma (docs/VALIDATION.md)
 
   net_rotation:
@@ -319,6 +328,27 @@ datasets:
     columns: {id: name, label: name, lon: lon_deg, lat: lat_deg, age: age_ma}
     keep_attributes: [tectonic_setting]
 
+  # Active carbonate platforms of Zahirovic et al. (2022): polygons, each valid for
+  # the time span in which the platform grew.
+  carbonate_platforms:
+    kind: gpml_polygons
+    path: ../GPlately-pyGMT-tutorials/data/carbonate_platforms/Zahirovic_etal_2022_mod-ActiveCarbonatePlatforms.gpml
+    plate_ids: partition
+    age: interval
+    class: warm_marine
+  # Seafloor isochrons of the EarthByte global model (Zahirovic et al., 2022 release),
+  # each with its plate and its conjugate plate. The plate IDs stored in the file
+  # are used: the oceanic plates must carry these IDs in the model under test.
+  isochrons:
+    kind: gpml_lines
+    path: ../GPlately-pyGMT-tutorials/data/leonard_2025_paleoclimate/plate_reconstructions/Zahirovic_etal_2022_GDJ_NNR/StaticGeometries/AgeGridInput/Global_EarthByte_GeeK07_Isochrons.gpml
+    plate_ids: embedded
+    feature_types: [Isochron]
+    exclude_name_keywords: [synthetic]      # constructed for subducted seafloor: not observations
+    spacing_deg: 0.5
+    filters:
+      - {attribute: conj, min: 1}
+      - {attribute: age, max: 200}
   # Volcanic provinces of Johansson et al. (2018): large igneous provinces and
   # volcanic chains as polygons with their eruption age. An age of 0 marks an
   # undated polygon and is left out by the criterion (min_age_myr).

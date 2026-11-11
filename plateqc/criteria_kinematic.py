@@ -306,7 +306,12 @@ def trench_migration(snap, p):
                               "trench moving faster than the plausible range")
     o = np.argsort(v)
     c = np.cumsum(w[o]) / total
+    # velocity of the subducting plate towards the trench: convergence plus the advance of the trench
+    down = tr["conv_orth"].values + v
+    ok = np.isfinite(down)
     row = dict(score=1 - float((d * w).sum() / total), n=len(tr),
+               subducting_trenchward_pct=(100.0 * float(w[ok & (down > 0)].sum() / w[ok].sum())
+                                          if ok.any() else np.nan),
                trench_median=float(v[o][np.searchsorted(c, 0.5)]),
                trench_p05=float(v[o][np.searchsorted(c, 0.05)]),
                trench_p95=float(v[o][np.searchsorted(c, 0.95)]),

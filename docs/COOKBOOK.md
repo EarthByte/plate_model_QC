@@ -131,7 +131,15 @@ Change the model, not the settings, and give every run its own tag:
 python -m plateqc run config/models/MyModel.yaml --nproc 8 --tag after_fix_1
 ```
 
-Compare `quality.csv` and `episodes.csv` of the two runs. An improvement
+Then set the two runs side by side:
+
+```
+python -m plateqc compare results/MyModel/before results/MyModel/after_fix_1
+```
+
+The comparison is written to `results/compare/` with a report of its own:
+the quality factor of both runs on the criteria and times they share, and
+the score of each criterion. An improvement
 shows as an episode that has disappeared or shrunk; check also that no new
 one has appeared elsewhere, because moving a plate to satisfy one datum often
 breaks a boundary next to it. A run with a tag that already exists moves the
@@ -141,9 +149,10 @@ earlier results to `results/to_delete/`; nothing is deleted.
 
 - **Q measures one model against the criteria. It is not a ranking of
   models.** Two values of Q are comparable only if the same criteria were
-  scored over the same time range with the same settings. To compare a
-  topological model with a rotation-only one, run both with
-  `topologies: false`, or compare criterion by criterion.
+  scored over the same time range with the same settings. `python -m plateqc
+  compare` does exactly that for finished runs: it keeps what the runs share
+  and recomputes Q on that basis. Use its numbers, not the Q values of the
+  single reports, whenever two models are set against each other.
 - **A criterion tests a model only against data the model was not built
   from.** A model fitted to the paleomagnetic poles of the database will pass
   the paleolatitude criterion, and a mantle frame optimised against hot-spot
@@ -156,6 +165,10 @@ earlier results to `results/to_delete/`; nothing is deleted.
 - **The frame criteria reach only as far back as their record.** Hot-spot
   tracks end at 135 Ma and the tomography test at 250 Ma. Before that a
   mantle frame is judged by net rotation and trench migration.
+- **Seafloor spreading is tested with the plate IDs of the isochron file.**
+  Leave the criterion on only if the oceanic plates of your model carry the
+  IDs of the EarthByte global models; otherwise set
+  `criteria: {seafloor_spreading: {enabled: false}}` in the model file.
 - **Hot spots move.** The hot-spot criterion allows for 0.5 cm/yr of plume
   motion and leaves out the chains known to record plume motion or a
   fracture zone. A chain that is flagged lies beyond that allowance; whether
