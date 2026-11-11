@@ -1,4 +1,5 @@
-"""Command line: python -m plateqc {check,run} <model config> [options]; python -m plateqc report <results folder>."""
+"""Command line: python -m plateqc {check,run} <model config> [options]; python -m plateqc report
+<results folder>."""
 from __future__ import annotations
 
 import argparse
@@ -10,6 +11,7 @@ from .config import load_config, resolve_path, times_from_config
 
 
 def _overrides(a):
+    """Configuration overrides given on the command line: time range, step, window and output folder."""
     o = {"time": {}}
     for key, attr in (("min", "tmin"), ("max", "tmax"), ("step", "step")):
         if getattr(a, attr, None) is not None:
@@ -65,6 +67,7 @@ def check(a):
 
 
 def run(a):
+    """Evaluate the model and write its results folder."""
     from . import engine, report
     cfg = load_config(a.config, _overrides(a))
     t = cfg["time"]
@@ -72,6 +75,7 @@ def run(a):
     lines = []
 
     def log(msg):
+        """Print a line and keep it for run.log."""
         print(msg, flush=True)
         lines.append(msg)
 
@@ -90,6 +94,7 @@ def report(a):
 
 
 def main(argv=None):
+    """Entry point of `python -m plateqc`: parse the command line and dispatch to check, run or report."""
     ap = argparse.ArgumentParser(prog="plateqc", description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name, func in (("check", check), ("run", run)):

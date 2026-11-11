@@ -17,6 +17,10 @@ from .geo import ramp
 
 
 def _issue(snap, criterion, loss, lon, lat, **kw):
+    """Issue record with every field the report expects; keyword arguments override the defaults.
+
+    `loss` is the share of the criterion's lost score (1 - score) at this time
+    that the issue accounts for."""
     rec = dict(time=snap.t, criterion=criterion, loss=float(loss), lon=float(lon), lat=float(lat),
                plate_a_id=np.nan, plate_b_id=np.nan, plate_a="", plate_b="", feature="",
                region="", value=np.nan, unit="", extent=np.nan, extent_unit="", detail="")
@@ -25,6 +29,7 @@ def _issue(snap, criterion, loss, lon, lat, **kw):
 
 
 def _centroid(df, w=None):
+    """(lon, lat) of the weighted mean position of the rows of `df`, which hold unit vectors in x, y, z."""
     xyz = df[["x", "y", "z"]].values
     w = np.ones(len(df)) if w is None else np.asarray(w, dtype=float)
     c = (xyz * w[:, None]).sum(axis=0)
@@ -209,6 +214,7 @@ def boundary_rates(snap, p):
                                "convergence faster than the plausible maximum")
 
     def q(x, w, f):
+        """Length-weighted quantile `f` of `x`."""
         if len(x) == 0:
             return np.nan
         o = np.argsort(x)

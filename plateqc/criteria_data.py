@@ -29,6 +29,7 @@ _TARGET_NAME = {"subduction": "trench", "convergent": "convergent boundary", "an
 
 
 def nearest_step(age, times):
+    """Evaluated time nearest to each age."""
     times = np.asarray(times, dtype=float)
     idx = np.abs(np.asarray(age, dtype=float)[:, None] - times[None, :]).argmin(axis=1)
     return times[idx]
@@ -96,6 +97,12 @@ def pole_table(model, df, p):
 
 
 def score_paleolatitude(model, data, p, times):
+    """Series, issues and per-pole table of the paleolatitude criterion.
+
+    Poles are declustered by time step, plate and site cell. The score of a
+    time step is the mean over its clusters, and every cluster below 1 becomes
+    an issue whose loss is its share of 1 - score. Returns (None, [], empty
+    table) for a model without a paleomagnetic frame."""
     if not model.has_paleomag_frame:
         return None, [], pd.DataFrame()
     tabs = [pole_table(model, data[ds], p) for ds in p["datasets"] if ds in data]
@@ -243,6 +250,11 @@ def score_lithologies(model, data, p, times):
 
 # ------------------------------------------------------------------------ distance tests
 def _boundary_trees(snap, conv_min):
+    """KD-trees of the boundary points of a snapshot, one per kind of target.
+
+    `sz` holds the subduction zones, `conv` the subduction zones and every other
+    boundary converging faster than `conv_min` cm/yr, `any` all boundaries.
+    Each entry is (tree or None, table of the points in the tree)."""
     b = snap.boundaries
     tr = snap.trenches
     conv = b[(b["ftype"] == "SubductionZone") | (b["conv_orth"] > conv_min)]
@@ -366,7 +378,7 @@ def score_distance_criterion(model, crit, p, data, records, times):
     series = series.drop(columns="scale")
     bad = cl[(cl["p"] < 1) & nt.notna()]
     what = {"arc_magmatism": "arc-type magmatism", "arc_zircon": "igneous zircon",
-            "metamorphism": "metamorphism", "ophiolites": "ophiolite"}[crit]
+            "metamorphism": "metamorphism", "ophiolites": "ophiolite"}.get(crit, crit.replace("_", " "))
     issues = []
     for r, n_t in zip(bad.itertuples(), nt[bad.index]):
         if "target" in p:
@@ -387,6 +399,11 @@ def score_distance_criterion(model, crit, p, data, records, times):
 
 # --------------------------------------------------------------------------- diagnostics
 def _evidence_tree(snap, data, names, window):
+    """KD-tree of the data that could document a boundary at the snapshot time.
+
+    All data of the named datasets whose age lies within `window` Myr of the
+    snapshot time are reconstructed to that time. Returns (tree or None,
+    number of data)."""
     t = snap.t
     pts = []
     for name in names:
@@ -405,6 +422,10 @@ def _evidence_tree(snap, data, names, window):
 
 
 def _events(snap, name, pts, supported, value):
+    """Diagnostic events of a set of boundary points.
+
+    One event per boundary feature and plate pair: its length, the part of it
+    with evidence nearby (`supported`), and the peak of `value`."""
     out = []
     if not len(pts):
         return out

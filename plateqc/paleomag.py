@@ -62,6 +62,7 @@ def polar_mean(u, axis=None):
 
 
 def _angle(a, b):
+    """Angle in degrees between unit vectors (row-wise)."""
     return np.degrees(np.arccos(np.clip(np.sum(a * b, axis=-1), -1.0, 1.0)))
 
 

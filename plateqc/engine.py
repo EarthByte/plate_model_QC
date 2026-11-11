@@ -19,6 +19,8 @@ _W = {}
 
 
 def _init_worker(cfg, data):
+    """Set up a worker process. Each worker loads its own plate model: pyGPlates objects cannot be
+    shared between processes."""
     _W["cfg"] = cfg
     _W["data"] = data
     _W["model"] = PlateModel(cfg)

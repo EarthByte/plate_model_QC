@@ -20,6 +20,7 @@ from .config import resolve_path
 
 
 def _as_list(x):
+    """A list of strings from None, a single path or a sequence of paths."""
     if x is None:
         return []
     if isinstance(x, (str, Path)):
@@ -28,6 +29,12 @@ def _as_list(x):
 
 
 def _files_from_pmm(cfg, name=None):
+    """Files of a model of the plate model manager.
+
+    The model is downloaded into, or read from, the cache folder `pmm_data_dir`.
+    Layers that the model does not have are returned as empty lists. `name`
+    selects a model other than the one under test (used for the companion
+    model that supplies a paleomagnetic frame)."""
     m = cfg["model"]
     name = name or m["pmm_name"]
     data_dir = str(resolve_path(cfg, m.get("pmm_data_dir", "data/plate_models")))
@@ -51,6 +58,7 @@ def _files_from_pmm(cfg, name=None):
         raise RuntimeError(f"plate_model_manager does not know model '{name}'")
 
     def layer(getter, name):
+        """Files of one layer, or [] if the model has no such layer."""
         try:
             return _as_list(getter())
         except Exception:
@@ -72,6 +80,11 @@ class PlateModel:
     """Rotation model, topologies and polygon layers of one plate model."""
 
     def __init__(self, cfg):
+        """Load the files named by `cfg['model']`.
+
+        Builds the rotation model, the topological model (if the model has
+        plate boundaries), the paleomagnetic frame and the present-day static
+        polygons used to assign plate IDs to data."""
         m = cfg["model"]
         self.name = m["name"]
         self.anchor = int(m.get("anchor_plate_id", 0))
@@ -154,6 +167,7 @@ class PlateModel:
         return self._plate_names.get(pid, str(pid))
 
     def plate_label(self, pid):
+        """Plate name followed by its ID, for tables."""
         if pid is None or (isinstance(pid, float) and np.isnan(pid)):
             return "unassigned"
         name = self.plate_name(pid)
@@ -183,6 +197,8 @@ class PlateModel:
             k = f[0]
             if len({self._sp_proxy[j][0] for j in f}) > 1:
                 def rank(j):
+                    """Sort key of a candidate polygon: usable at the age of the datum first, then
+                    small, then low plate ID."""
                     p = self._sp_proxy[j][0]
                     usable = np.isfinite(age[i]) and self.rotation(round(float(age[i])), p) is not None
                     return (not usable, self._sp_area[j], p)

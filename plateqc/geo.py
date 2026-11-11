@@ -9,6 +9,7 @@ EARTH_RADIUS_KM = 6371.0088
 
 
 def lonlat_to_xyz(lon, lat):
+    """Unit vectors (n, 3) of longitudes and latitudes given in degrees."""
     lon = np.radians(np.atleast_1d(np.asarray(lon, dtype=float)))
     lat = np.radians(np.atleast_1d(np.asarray(lat, dtype=float)))
     c = np.cos(lat)
@@ -16,6 +17,7 @@ def lonlat_to_xyz(lon, lat):
 
 
 def xyz_to_lonlat(xyz):
+    """Longitudes and latitudes in degrees of vectors (n, 3); the vectors need not be normalised."""
     xyz = np.atleast_2d(np.asarray(xyz, dtype=float))
     n = np.linalg.norm(xyz, axis=1)
     n[n == 0] = 1.0
@@ -30,6 +32,7 @@ def chord_to_km(chord):
 
 
 def km_to_chord(km):
+    """Unit-sphere chord length of a great-circle distance in km (the metric of the KD-trees)."""
     return 2.0 * np.sin(np.asarray(km, dtype=float) / EARTH_RADIUS_KM / 2.0)
 
 

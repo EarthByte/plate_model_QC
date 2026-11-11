@@ -25,6 +25,7 @@ _GRID_CACHE = {}
 
 
 def _grid_points(n):
+    """Equal-area grid as unit vectors and as pyGPlates points, cached per number of nodes."""
     if n not in _GRID_CACHE:
         xyz = geo.fibonacci_sphere(n)
         _GRID_CACHE[n] = (xyz, [pygplates.PointOnSphere(*p) for p in xyz])
@@ -45,7 +46,48 @@ def _plate_of(loc):
 
 
 class Snap:
+    """State of a plate model at one reconstruction time.
+
+    `t` is the time in Ma, `dt` the stage length for velocities in Myr, and
+    `rigid_only` is True for a model without plate boundaries. Two tables are
+    computed on first use.
+
+    `boundaries`, one row per boundary point:
+
+    ========== ================================================================
+    x, y, z    unit vector of the point (lon, lat in degrees as well)
+    nx, ny, nz boundary normal, pointing to the left plate
+    length_km  length of boundary that the point stands for
+    ftype      feature type (SubductionZone, MidOceanRidge, Transform, ...)
+    fname, fid name and feature ID of the boundary feature
+    polarity   subduction polarity: Left, Right, Missing, or '' for other types
+    conv_orth  boundary-normal relative velocity, cm/yr, positive = convergence
+    conv_par   boundary-parallel relative velocity, cm/yr
+    bvel_orth  velocity of the boundary itself along its normal, cm/yr
+    left_pid, right_pid, left_name, right_name
+               plates on either side (NaN where there is none)
+    network    True where either side is a deforming network
+    ========== ================================================================
+
+    `grid`, one row per node of the equal-area grid:
+
+    ============ ==============================================================
+    x, y, z      unit vector of the node (lon, lat in degrees as well)
+    pid, plate   plate ID and name of the plate containing the node (NaN, '')
+    network      True inside a deforming network
+    vx, vy, vz   velocity in the anchor frame, cm/yr; speed is its magnitude
+    cover        number of plate polygons covering the node (1 in a clean model)
+    located      True where the node lies in a plate or a network
+    continental  True inside a continental polygon reconstructed to `t`
+    cont_cover   number of different plates whose continental polygons cover it
+    ============ ==============================================================
+
+    For a model without plate boundaries `boundaries` is empty, and the grid
+    nodes inside the reconstructed continental polygons carry the plate ID and
+    velocity of their polygon."""
     def __init__(self, model, t, cfg):
+        """Resolve the topologies at time `t` (nothing to resolve without plate boundaries) and choose
+        the stage used for velocities."""
         self.model = model
         self.t = float(t)
         self.cfg = cfg
@@ -77,6 +119,7 @@ class Snap:
 
     @functools.cached_property
     def boundaries(self):
+        """Table of boundary points (see the class docstring); empty for a model without plate boundaries."""
         if self.rigid_only:                    # a model without plate boundaries
             df = pd.DataFrame(columns=self._BOUNDARY_COLUMNS)
             df["lon"], df["lat"] = [], []
@@ -178,6 +221,7 @@ class Snap:
 
     @functools.cached_property
     def grid(self):
+        """Table of grid nodes (see the class docstring)."""
         n = int(self.cfg["sampling"]["grid_points"])
         xyz, pts = _grid_points(n)
         if self.rigid_only:

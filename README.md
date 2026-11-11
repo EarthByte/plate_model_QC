@@ -39,6 +39,21 @@ the five criteria that need no plate boundaries: continental overlap,
 kinematic continuity, paleolatitude, plate speed and climate lithologies. `docs/METHODS.md` describes every criterion, threshold
 and formula; `docs/VALIDATION.md` records how the workflow was benchmarked.
 
+## Documentation
+
+| File | Content |
+|---|---|
+| `docs/METHODS.md` | every criterion and diagnostic: what is tested, formulas, thresholds, references |
+| `docs/VALIDATION.md` | how the workflow was benchmarked and what the thresholds rest on |
+| `docs/DECISIONS.md` | design decisions and their reasons |
+| `docs/ARCHITECTURE.md` | flow of a run, modules, tables, reference frames, how to add a model, dataset or criterion |
+| `docs/OUTPUTS.md` | every output file and every column |
+| `config/default.yaml` | all settings, each with a comment |
+| `CHANGELOG.md` | what each version added |
+
+Every module, class and function carries a docstring; `Snap` in
+`plateqc/snapshot.py` documents the two tables all criteria work from.
+
 ## Layout
 
 ```
@@ -47,7 +62,7 @@ plate_model_QC/
 ├── config/
 │   ├── default.yaml    all criteria, ranks, thresholds and datasets
 │   └── models/         one small file per plate model
-├── docs/               METHODS, VALIDATION, DECISIONS
+├── docs/               METHODS, VALIDATION, DECISIONS, ARCHITECTURE, OUTPUTS
 ├── tests/              fast checks of the scoring machinery
 ├── data/               observational datasets that are not part of the tutorial suite
 ├── Papers/             background literature

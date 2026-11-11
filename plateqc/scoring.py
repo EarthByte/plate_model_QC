@@ -125,6 +125,7 @@ def weight_issues(issues, quality, crit):
 
 
 def _mode(x, w):
+    """Most frequent non-empty label, weighted by `w`."""
     s = pd.Series(np.asarray(w, dtype=float), index=np.asarray(x, dtype=object))
     s = s[[bool(k) for k in s.index]]
     return s.groupby(level=0).sum().idxmax() if len(s) else ""
@@ -181,6 +182,7 @@ def who(row):
     ida, idb = row.get("plate_a_id"), row.get("plate_b_id")
 
     def lab(name, pid):
+        """Plate name with its ID, or the ID alone."""
         if pid is None or not np.isfinite(pid) or pid < 0:
             return name
         return f"{name} ({int(pid)})" if name and name != str(int(pid)) else str(int(pid))

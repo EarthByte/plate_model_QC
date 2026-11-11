@@ -20,6 +20,11 @@ from .config import resolve_path
 
 
 def _finish(df, name, dcfg, model):
+    """Last step of every loader.
+
+    Drops rows without position or age and adds the dataset name, the class,
+    the plate ID in the model under test, the unit vector and the present-day
+    region."""
     df = df[np.isfinite(df["lon"]) & np.isfinite(df["lat"]) & np.isfinite(df["age"])].copy()
     df["age"] = df["age"].clip(lower=0.0)
     df["age_min"] = df["age_min"].clip(lower=0.0)
@@ -38,6 +43,11 @@ def _finish(df, name, dcfg, model):
 
 
 def _load_gpml_points(path, dcfg):
+    """Point features of a GPML or GPMLZ file.
+
+    The age range comes from the FROMAGE and TOAGE attributes if present,
+    otherwise from the valid time of the feature; `age: mid_of_range` collapses
+    it to its middle. `keep_attributes` are copied and `filters` applied."""
     rows = []
     label_attrs = dcfg.get("label_attributes", ["prov_name", "rock_type", "ref_id"])
     keep_attrs = dcfg.get("keep_attributes", [])
@@ -69,6 +79,7 @@ def _load_gpml_points(path, dcfg):
 
 
 def _apply_filters(df, dcfg):
+    """Keep the rows that pass every entry of `filters` (an attribute with `min`, `max` and/or `in`)."""
     for flt in dcfg.get("filters", []):
         col = df[flt["attribute"]]
         m = pd.Series(True, index=df.index)
@@ -142,6 +153,10 @@ def _load_boucot(path, dcfg):
 
 
 def _load_gpmdb(path, dcfg):
+    """Export of the Global Paleomagnetic Database.
+
+    Site, pole, A95, quality sum (QSUM) and age range of every result that has
+    a pole, an A95 and a quality. Magnetic ages are preferred over rock ages."""
     raw = pd.read_csv(path, low_memory=False)
     raw.columns = [c.strip() for c in raw.columns]
     num = lambda c: pd.to_numeric(raw[c], errors="coerce")
@@ -157,6 +172,7 @@ def _load_gpmdb(path, dcfg):
 
 
 def _load_vgp(path, dcfg):
+    """Virtual geomagnetic poles stored as GPML features (pole, average sample site, A95, average age)."""
     rows = []
     P = pygplates.PropertyName
     for i, feat in enumerate(pygplates.FeatureCollection(str(path))):
@@ -187,10 +203,12 @@ _LOADERS = {"gpml_points": _load_gpml_points, "gpmdb_csv": _load_gpmdb, "vgp_gpm
 
 
 def dataset_path(cfg, name):
+    """Absolute path of a dataset named in the configuration."""
     return resolve_path(cfg, cfg["datasets"][name]["path"])
 
 
 def load_dataset(cfg, name, model):
+    """Load one dataset and assign its plate IDs with the model under test."""
     dcfg = cfg["datasets"][name]
     path = dataset_path(cfg, name)
     if not Path(path).exists():
@@ -213,6 +231,8 @@ def needed_datasets(cfg, model=None):
 
 
 def load_all(cfg, model, log=print):
+    """Load every dataset needed by the criteria and diagnostics that apply to the model; returns
+    {name: table}."""
     out = {}
     for name in needed_datasets(cfg, model):
         if name not in cfg["datasets"]:

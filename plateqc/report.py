@@ -78,6 +78,7 @@ def publish(stage, final, log=print):
 
 # ----------------------------------------------------------------------------- tables
 def write_tables(res, cfg, out):
+    """Write every table of a run as CSV into `out`; docs/OUTPUTS.md lists the columns."""
     res["criteria"].to_csv(out / "criteria.csv", index=False)
     res["quality"].round(5).to_csv(out / "quality.csv", index=False)
     res["metrics"].to_csv(out / "metrics.csv", index=False)
@@ -129,10 +130,12 @@ def write_gplates_overlay(res, cfg, out, max_per_time=25):
 
 # ----------------------------------------------------------------------------- report
 def _span(r):
+    """Time span of an episode as text."""
     return f"{r['t_old']:g}" if r["t_old"] == r["t_young"] else f"{r['t_old']:g}-{r['t_young']:g}"
 
 
 def _what(r):
+    """Description of an episode: its detail text and, where it adds information, the peak value."""
     v = r.get("value")
     s = str(r.get("detail") or "")
     if v is not None and np.isfinite(v) and str(r.get("unit") or "") and "km from" not in s:
@@ -141,6 +144,7 @@ def _what(r):
 
 
 def _episode_table(ep, total, n):
+    """The `n` largest episodes as a table for the report."""
     rows = []
     for k, r in enumerate(ep.head(n).to_dict("records"), 1):
         rows.append({"#": k, "Criterion": figures.LABELS.get(r["criterion"], r["criterion"]),
@@ -150,6 +154,8 @@ def _episode_table(ep, total, n):
 
 
 def build_blocks(res, cfg, figs, checks):
+    """The report as a list of blocks (headings, paragraphs, tables, figures) that the Markdown and
+    HTML writers render."""
     q, crit, ep, issues = res["quality"], res["criteria"], res["episodes"], res["issues"]
     step = float(cfg["time"]["step"])
     name = cfg["model"]["name"]
@@ -364,6 +370,7 @@ def _paleolatitude_blocks(res, cfg, figs):
                   "grey where there are no poles."))
 
     def stats(g):
+        """Summary statistics of a group of poles as one table row."""
         return {"Poles": len(g), "Median misfit (deg)": f"{g['misfit'].median():.1f}",
                 "Median A95 (deg)": f"{g['a95'].median():.1f}",
                 "Within A95 (%)": f"{100 * (g['misfit'] <= g['a95']).mean():.0f}",
@@ -532,6 +539,7 @@ def _paleomag_blocks(res, cfg, figs):
 
 
 def _lithology_blocks(res, cfg, figs):
+    """Climate-sensitive lithologies in detail: belts, counts and the figure."""
     tab = res["tables"].get("climate_lithology")
     if tab is None or not len(tab):
         return []
@@ -564,6 +572,7 @@ def _lithology_blocks(res, cfg, figs):
 
 
 def _md_table(df):
+    """A DataFrame as a Markdown table."""
     if not len(df):
         return ""
     esc = lambda v: str(v).replace("|", "/").replace("\n", " ")
@@ -573,6 +582,7 @@ def _md_table(df):
 
 
 def render_markdown(blocks, out):
+    """Write report.md; the figures are linked from the figures/ folder."""
     parts, nfig = [], 0
     for b in blocks:
         if b[0] in ("h1", "h2", "h3"):
@@ -598,6 +608,7 @@ figure{margin:1em 0}"""
 
 
 def render_html(blocks, out, title):
+    """Write report.html with the figures embedded, so that the file is self-contained."""
     parts, nfig = [], 0
     for b in blocks:
         if b[0] in ("h1", "h2", "h3"):
@@ -619,6 +630,8 @@ def render_html(blocks, out, title):
 
 
 def write_manifest(res, cfg, out, checks):
+    """Write run_config.yaml (the exact configuration) and run_manifest.json (versions, input files,
+    run time, summary numbers, lettering checks)."""
     import gplately
     (out / "run_config.yaml").write_text(yaml.safe_dump(public_config(cfg), sort_keys=False))
     q = res["quality"]
@@ -634,6 +647,7 @@ def write_manifest(res, cfg, out, checks):
 
 
 def write_all(res, cfg, tag, log=print):
+    """Write tables, figures, report, overlay and manifest into a staging folder and move it into place."""
     stage, final = prepare_output(cfg, tag)
     write_tables(res, cfg, stage)
     if "png" not in cfg["figures"]["format"]:
@@ -659,6 +673,8 @@ def load_results(folder):
     cfg["_project_root"], cfg["_model_config_path"] = str(PROJECT_ROOT), ""
 
     def rd(name, text=()):
+        """Read one table of the run, or an empty table if the file is absent; the `text` columns are
+        read as strings."""
         p = folder / name
         if not p.exists():
             return pd.DataFrame()

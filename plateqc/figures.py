@@ -44,6 +44,8 @@ COLOURS = {
 
 
 def style(cfg):
+    """Matplotlib settings shared by all figures: font sizes from the configuration, embedded TrueType
+    fonts, line widths."""
     f = cfg["figures"]
     plt.rcParams.update({
         "font.size": f["font_pt"], "axes.labelsize": f["font_pt"], "axes.titlesize": f["font_pt"],
@@ -111,6 +113,8 @@ def check_text(fig, min_pt):
 
 
 def _save(fig, outdir, name, cfg, log):
+    """Check the lettering, save the figure in every configured format and close it; returns (first
+    path, lettering problems)."""
     problems = check_text(fig, cfg["figures"]["min_font_pt"])
     paths = []
     for ext in cfg["figures"]["format"]:
@@ -124,11 +128,13 @@ def _save(fig, outdir, name, cfg, log):
 
 
 def _letter(ax, k, extra="", **kw):
+    """Bold panel letter in the upper left corner of a panel, optionally followed by a short identifier."""
     ax.text(0.008, 0.97, f"{string.ascii_lowercase[k]}{extra}", transform=ax.transAxes, va="top",
             ha="left", fontweight="bold", **kw)
 
 
 def _time_axis(ax, times, label=True):
+    """Time axis with the oldest time on the left."""
     ax.set_xlim(times.max(), times.min())
     if label:
         ax.set_xlabel("Age (Ma)")
@@ -136,6 +142,8 @@ def _time_axis(ax, times, label=True):
 
 # ----------------------------------------------------------------- quality timeline
 def quality_timeline(res, cfg, outdir, log=print):
+    """Figure: quality factor and its components, heat map of the windowed criterion scores, quality
+    lost per criterion."""
     q, crit, times = res["quality"], res["criteria"], res["times"]
     names = list(crit["criterion"])
     w = cfg["figures"]["width_mm"] * MM
@@ -182,6 +190,8 @@ def quality_timeline(res, cfg, outdir, log=print):
 
 # -------------------------------------------------------------------- criteria panels
 def criteria_panels(res, cfg, outdir, log=print):
+    """Figure: one panel per criterion with the score at each time, its moving-window mean and, for
+    data criteria, the number of independent data."""
     q, crit, times, series = res["quality"], res["criteria"], res["times"], res["series"]
     names = list(crit["criterion"])
     ncol = 2
@@ -227,6 +237,8 @@ def paleolat_bins(times, window):
 
 
 def paleolatitude(res, cfg, outdir, log=print):
+    """Figure: modelled against observed paleolatitude, misfit through time, and signed misfit by plate
+    and time."""
     tab = res["tables"].get("paleolatitude")
     if tab is None or not len(tab):
         return None, []
@@ -307,9 +319,15 @@ def paleolatitude(res, cfg, outdir, log=print):
 
 # ------------------------------------------------------------------ kinematic summary
 def kinematic_summary(res, cfg, outdir, log=print):
+    """Figure: kinematic state of the model through time.
+
+    Speeds, net rotation, trench motion, boundary rates and lengths, coverage
+    errors and velocity jumps; panels without data (for example the boundary
+    panels of a rotation-only model) are left out."""
     m, times = res["metrics"], res["times"]
 
     def get(c, metric):
+        """Time series of one metric of one criterion from the long metrics table."""
         s = m[(m["criterion"] == c) & (m["metric"] == metric)].sort_values("time")
         return s["time"].values, pd.to_numeric(s["value"], errors="coerce").values
 
@@ -363,6 +381,8 @@ def kinematic_summary(res, cfg, outdir, log=print):
 
 # -------------------------------------------------------- paleomagnetic frame diagnostics
 def paleomag_frame(res, cfg, outdir, log=print):
+    """Figure: offset of the global mean pole from the spin axis with its A95, and median misfit with
+    and without that offset."""
     fr = res.get("paleomag", {}).get("frame")
     if fr is None or not len(fr):
         return None, []
@@ -397,6 +417,8 @@ def paleomag_frame(res, cfg, outdir, log=print):
 
 # ------------------------------------------------------------ climate-sensitive lithologies
 def climate_lithology(res, cfg, outdir, log=print):
+    """Figure: absolute paleolatitude of the climate-sensitive lithologies against age, one panel per
+    class, with the limits of its belt."""
     tab = res["tables"].get("climate_lithology")
     c = cfg["criteria"].get("climate_lithology")
     if tab is None or not len(tab) or c is None:
@@ -449,6 +471,8 @@ def worst_times(quality, n, min_sep):
 
 
 def worst_maps(res, cfg, outdir, log=print):
+    """Figure: reconstructions at the weakest times with the detected issues, continental crust and
+    plate boundaries (Mollweide, point renderings)."""
     model, issues, q = res["model"], res["issues"], res["quality"]
     n = int(cfg["figures"]["worst_time_maps"])
     picks = worst_times(q, n, max(float(cfg["window_myr"]), 2 * float(cfg["time"]["step"])))
@@ -502,6 +526,8 @@ def worst_maps(res, cfg, outdir, log=print):
 
 
 def make_all(res, cfg, outdir, log=print):
+    """Draw every figure of a run; returns ({name: path}, {name: lettering problems}). A figure that
+    fails is reported and skipped."""
     style(cfg)
     Path(outdir).mkdir(parents=True, exist_ok=True)
     out, checks = {}, {}

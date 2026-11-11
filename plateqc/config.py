@@ -12,6 +12,7 @@ DEFAULT_CONFIG = PROJECT_ROOT / "config" / "default.yaml"
 
 
 def _merge(base, extra):
+    """Recursive merge of two nested dictionaries; the values of `extra` win and `base` is left untouched."""
     out = copy.deepcopy(base)
     for k, v in (extra or {}).items():
         if isinstance(v, dict) and isinstance(out.get(k), dict):
@@ -43,6 +44,7 @@ def resolve_path(cfg, p):
 
 
 def times_from_config(cfg):
+    """Evaluated reconstruction times in Ma, youngest first, from `time.min`, `time.max` and `time.step`."""
     t = cfg["time"]
     return np.arange(float(t["min"]), float(t["max"]) + 1e-9, float(t["step"]))
 

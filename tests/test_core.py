@@ -13,11 +13,14 @@ from plateqc import criteria_data, criteria_kinematic, geo, paleomag, scoring  #
 
 
 class _Model:
+    """Stand-in for a plate model: a paleomagnetic frame and nothing else."""
     frame = "paleomag"
     paleomag_anchor = 0
 
 
 def _cfg():
+    """Minimal configuration: two model-only criteria of rank 1, a data criterion of rank 2, a mantle-
+    frame criterion of rank 3."""
     return {"window_myr": 10, "time": {"step": 5},
             "scoring": {"evidence_half_count": 5},
             "criteria": {"a": {"rank": 1}, "b": {"rank": 1}, "c": {"rank": 2, "datasets": ["x"]},
@@ -25,10 +28,12 @@ def _cfg():
 
 
 def test_ramp():
+    """The linear ramp between the tolerated and the failing value."""
     assert np.allclose(geo.ramp([0, 5, 15, 25, 40], 5, 25), [1, 1, 0.5, 0, 0])
 
 
 def test_equal_area_grid_and_cells():
+    """Grid nodes and declustering cells each cover the same area."""
     xyz = geo.fibonacci_sphere(20000)
     assert np.allclose(np.linalg.norm(xyz, axis=1), 1)
     assert abs(xyz[:, 2].mean()) < 1e-3                      # uniform in z = equal area
@@ -47,6 +52,7 @@ def test_net_rotation_of_rigid_sphere():
 
 
 def test_paleolatitude_invariant_under_rotation():
+    """The paleolatitude given by a site and its pole does not change when both are rotated together."""
     site = geo.lonlat_to_xyz([20.0], [35.0])[0]
     pole = geo.lonlat_to_xyz([150.0], [70.0])[0]
     lat_obs = 90 - np.degrees(np.arccos(site @ pole))
@@ -57,6 +63,7 @@ def test_paleolatitude_invariant_under_rotation():
 
 
 def test_rank_weights():
+    """Rank weights sum to 1, tied ranks share a weight, frame-gated criteria receive none."""
     tab = scoring.criterion_table(_cfg(), _Model()).set_index("criterion")
     assert abs(tab["weight"].sum() - 1) < 1e-12
     assert tab.loc["a", "weight"] == tab.loc["b", "weight"] > tab.loc["c", "weight"]
@@ -64,6 +71,8 @@ def test_rank_weights():
 
 
 def test_quality_and_loss_bookkeeping():
+    """The quality lost to the criteria adds up to 1 - Q, and a data criterion without data leaves Q to
+    the others."""
     cfg, times = _cfg(), np.arange(0, 51, 5.0)
     crit = scoring.criterion_table(cfg, _Model())
     rows = []
@@ -81,6 +90,7 @@ def test_quality_and_loss_bookkeeping():
 
 
 def test_episodes_merge_through_time():
+    """Issues closer than one window merge into one episode whose score is the integrated loss."""
     cfg = _cfg()
     base = dict(criterion="a", plate_a_id=101, plate_b_id=201, plate_a="A", plate_b="B", region="",
                 feature="ridge", value=3.0, unit="cm/yr", extent=100.0, extent_unit="km", lon=0.0,
@@ -96,14 +106,18 @@ class _StageModel:
     """Two plates with prescribed angular velocities (rad/Myr) before and after 10 Ma."""
 
     def __init__(self, old, new):
+        """`old` and `new` map plate ID to angular velocity before and after 10 Ma."""
         self.old, self.new = old, new
 
     def stage_omega(self, pid, t_old, t_young):
+        """Angular velocity of the stage: `old` for stages ending at or before 10 Ma, `new` after."""
         return (self.old if t_young >= 10 else self.new)[int(pid)]
 
 
 class _StageSnap:
+    """Stand-in for a snapshot at 10 Ma with a large and a small plate on a 4000-node grid."""
     def __init__(self, model):
+        """Build the grid and attach the stage model."""
         xyz = geo.fibonacci_sphere(4000)
         self.grid = pd.DataFrame({"x": xyz[:, 0], "y": xyz[:, 1], "z": xyz[:, 2],
                                   "pid": np.where(xyz[:, 2] >= -0.8, 1.0, 2.0), "network": False})
@@ -113,6 +127,7 @@ class _StageSnap:
 
 
 def test_continuity_ignores_a_jump_of_the_reference_frame():
+    """A change of rotation shared by all plates costs nothing and is reported as the frame jump."""
     p = {"ok_cm_yr": 5.0, "bad_cm_yr": 15.0}
     w = {1: np.array([0.0, 0.0, 0.004]), 2: np.array([0.003, 0.0, 0.0])}
     shift = np.array([0.0, 0.01, 0.0])                        # the same change for both plates
@@ -123,6 +138,7 @@ def test_continuity_ignores_a_jump_of_the_reference_frame():
 
 
 def test_continuity_finds_the_plate_that_jumps():
+    """A change of one small plate is attributed to that plate and the losses add up to 1 - score."""
     p = {"ok_cm_yr": 5.0, "bad_cm_yr": 15.0}
     w = {1: np.array([0.0, 0.0, 0.004]), 2: np.array([0.003, 0.0, 0.0])}
     new = {1: w[1], 2: w[2] + np.array([0.0, 0.03, 0.0])}     # 0.03 rad/Myr: up to 19 cm/yr
@@ -133,6 +149,7 @@ def test_continuity_finds_the_plate_that_jumps():
 
 
 def test_common_rotation_from_part_of_the_sphere():
+    """The common rotation is exact on part of the sphere and equals the net rotation on all of it."""
     xyz = geo.fibonacci_sphere(3000)
     part = xyz[(xyz[:, 2] > 0.2) & (xyz[:, 0] > 0)]          # one eighth of the sphere, as continents would be
     w = np.array([0.002, -0.004, 0.003])
@@ -145,6 +162,7 @@ class _OverlapSnap:
     """Ten continental nodes, four of them in an overlap of plates 1 and 2 at different depths."""
 
     def __init__(self):
+        """Ten continental nodes; the first four are covered by two plates."""
         xyz = geo.fibonacci_sphere(10)
         self.grid = pd.DataFrame({"x": xyz[:, 0], "y": xyz[:, 1], "z": xyz[:, 2], "cont_cover": 1})
         self.grid.loc[:3, "cont_cover"] = 2
@@ -152,12 +170,14 @@ class _OverlapSnap:
         self.model = type("M", (), {"plate_name": staticmethod(lambda p: f"plate {p}")})()
 
     def continental_overlaps(self):
+        """The overlap of plates 1 and 2 with depths of 50, 150, 225 and 400 km."""
         depth = np.full(10, np.nan)
         depth[:4] = [50.0, 150.0, 225.0, 400.0]
         return {(1, 2): [0, 1, 2, 3]}, depth
 
 
 def test_overlap_is_judged_by_depth():
+    """Shallow overlap is free; the score falls with the depth of the overlap."""
     row, issues = criteria_kinematic.continental_overlap(_OverlapSnap(), {"ok_km": 150, "bad_km": 300})
     assert abs(row["score"] - (1 - (0 + 0 + 0.5 + 1) / 10)) < 1e-12        # shallow overlap is free
     assert abs(row["overlap_pct"] - 40) < 1e-9 and abs(row["deep_overlap_pct"] - 20) < 1e-9
@@ -165,6 +185,7 @@ def test_overlap_is_judged_by_depth():
 
 
 def test_polar_mean_recovers_an_offset_axis_with_mixed_polarity():
+    """The global mean pole recovers an axis 15 degrees from the spin axis from poles of mixed polarity."""
     rng = np.random.default_rng(1)
     axis = geo.lonlat_to_xyz([40.0], [75.0])[0]               # 15 deg from the spin axis
     u = axis + 0.08 * rng.standard_normal((300, 3))
@@ -177,6 +198,7 @@ def test_polar_mean_recovers_an_offset_axis_with_mixed_polarity():
 
 
 def test_latitude_belts():
+    """Poleward and equatorward limits of the lithology belts ramp as specified."""
     arid = {"max_ok_deg": 45, "max_bad_deg": 60}
     cold = {"min_ok_deg": 40, "min_bad_deg": 20}
     assert np.allclose(criteria_data._belt_score(np.array([10.0, 45.0, 52.5, 60.0, 80.0]), arid),
