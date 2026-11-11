@@ -1,0 +1,22 @@
+# Mueller et al. (2025) 1.8 Ga model in a mantle reference frame, from the plate
+# model manager. It is the mantle-frame counterpart of Cao et al. (2024): the
+# relative plate motions are the same, and the Cao et al. rotation files supply
+# the paleomagnetic frame for the criteria that need latitudes relative to the
+# spin axis.
+model:
+  name: Muller2025
+  source: pmm
+  pmm_name: Muller2025
+  pmm_data_dir: ../GPlately-pyGMT-tutorials/gplately_data
+  pmm_helper_dir: ../GPlately-pyGMT-tutorials/Notebooks
+  anchor_plate_id: 0
+  frame: mantle
+  paleomag_rotation:
+    pmm_name: Cao2024
+    anchor_plate_id: 0
+  max_age: 1800
+
+time:
+  min: 0
+  max: 1800
+  step: 1

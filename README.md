@@ -92,9 +92,10 @@ evaluate a topological model without its plate boundaries. A model in a mantle
 frame gets its paleomagnetic frame from `paleomag_anchor_plate_id` or from the
 rotation file of its companion model (`paleomag_rotation`).
 
-Model files provided: `Cao2024` and `Muller2022` (plate boundaries;
-paleomagnetic and mantle frame), `ScoteseWright2018`, `TorsvikCocks2017` and
-`Li2008` (rotation only).
+Model files provided: `Cao2024` (plate boundaries, paleomagnetic frame),
+`Muller2025` (its counterpart in a mantle frame) and `Muller2022` (mantle
+frame, 0-1000 Ma); `ScoteseWright2018`, `TorsvikCocks2017` and `Li2008`
+(rotation only).
 
 ## Output of a run
 

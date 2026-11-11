@@ -302,6 +302,8 @@ Li, Z.X. et al. (2008). Assembly, configuration, and break-up history of Rodinia
 
 Merdith, A.S. et al. (2021). Extending full-plate tectonic models into deep time: Linking the Neoproterozoic and the Phanerozoic. *Earth-Science Reviews* 214, 103477. https://doi.org/10.1016/j.earscirev.2020.103477
 
+Müller, R.D. et al. (2025). Plate model in a mantle reference frame based on Cao et al. (2024). https://doi.org/10.5281/zenodo.15233548
+
 Müller, R.D. et al. (2022). A tectonic-rules-based mantle reference frame since 1 billion years ago: implications for supercontinent cycles and plate-mantle system evolution. *Solid Earth* 13, 1127-1159.
 
 Scotese, C.R. & Wright, N. (2018). PALEOMAP Paleodigital Elevation Models (PaleoDEMS) for the Phanerozoic. https://doi.org/10.5281/zenodo.5460860
