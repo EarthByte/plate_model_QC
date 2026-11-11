@@ -173,6 +173,10 @@ earlier results to `results/to_delete/`; nothing is deleted.
   motion and leaves out the chains known to record plume motion or a
   fracture zone. A chain that is flagged lies beyond that allowance; whether
   the frame or the plume is responsible is for you to decide.
+- **Ophiolites and detrital zircons test subduction zones only.** Both use
+  the part of their record that formed next to a trench: subduction-related
+  ophiolites, and sediments rich in zircons of their own age. A flagged entry
+  means that the model has no subduction zone within reach at that time.
 - **Sparse criteria speak quietly.** With one or two data in a window a
   criterion has almost no weight. Do not read a single ophiolite or a single
   metamorphic rock as a verdict on the model.

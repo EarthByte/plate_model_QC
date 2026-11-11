@@ -444,11 +444,46 @@ of their growth span: median 9 to 30° depending on the era, 95th percentile
 criterion scores 0.989 against 0.987 without them, and its reference level
 (mean raw score for 0-34 Ma) stays at 0.99.
 
+## Detrital zircon
+
+The three workbooks of accepted non-metamorphic cores hold 19,564 samples.
+5,139 of them have at least 60 grains and a stratigraphic age above zero: 1,681
+convergent, 1,961 collisional and 1,497 extensional. Distance to the nearest
+subduction zone of Cao2024 at the stratigraphic age:
+
+| Age (Ma) | Category | Samples | Median (km) | Within 500 km | Within 1000 km | Beyond 2000 km |
+|---|---|---|---|---|---|---|
+| 0-100 | convergent | 804 | 319 | 66% | 81% | 3% |
+| 0-100 | collisional | 578 | 769 | 36% | 62% | 5% |
+| 0-100 | extensional | 449 | 1209 | 15% | 34% | 28% |
+| 100-200 | convergent | 191 | 735 | 40% | 63% | 8% |
+| 200-300 | convergent | 224 | 1156 | 17% | 36% | 30% |
+| 300-410 | convergent | 57 | 601 | 46% | 67% | 12% |
+| 410-600 | convergent | 231 | 855 | 32% | 54% | 19% |
+| 600-1000 | convergent | 50 | 934 | 28% | 54% | 20% |
+
+For 0-100 Ma the convergent category behaves as Jian et al. (2022) found with
+another database release and another plate model (69% within 500 km, 82%
+within 1000 km), and the three categories are well apart. This sets the
+tolerance: 1000 km holds four fifths of the convergent samples where the
+plate boundaries are known best, and beyond 2000 km there are almost none.
+With the best-fitting time in the stratigraphic range and declustering, the
+mean raw score for 0-100 Ma is 0.93, the reference level. The criterion rests
+on 1,116 observations in Cao2024 and scores 0.906; the raw score is 0.79 for
+100-250 Ma and 0.83 before 250 Ma.
+
 ## Ophiolites
 
-37 of the 40 ophiolites of the table fall in 0-1800 Ma. 28 lie within 500 km of
-a convergent boundary of Cao2024 within 15 Myr of their age and two lie beyond
-1500 km; the mean score is 0.89.
+The catalogue holds the 119 entries of Table 1 of Furnes et al. (2014); 77 are
+subduction-related by their suggested setting. The eight ophiolites that also
+appear in the table of the tutorial suite lie 14 to 116 km (median 35 km) from
+the positions given there, and their ages agree within 8 Myr. In Cao2024, 74
+ophiolites can be scored: the median distance to the nearest convergent
+boundary is 439 km, 62% lie within 500 km and 3% beyond 1500 km. The raw score
+is 0.96 for 0-100 Ma, 0.85 for 100-250 Ma and 0.82 before, 0.865 overall. The
+largest misfits are Luobusa at 175 Ma (4550 km), Changning-Menglian at 267 Ma
+(2300 km), and Saga and the Norwegian ophiolites of 484-498 Ma (1000 to
+1100 km).
 
 ## Paleolatitude
 
@@ -523,12 +558,12 @@ checks of all figures pass in every run.
 
 | Model | Range (Ma) | Criteria scored | Run time | Mean Q |
 |---|---|---|---|---|
-| Cao2024 | 0-1800 | 13 | 123 s | 0.948 |
-| Muller2025 | 0-1800 | 16 | 122 s | 0.952 |
-| Muller2022 | 0-1000 | 16 | 92 s | 0.945 |
-| ScoteseWright2018, rotation only | 0-540 | 5 | 14 s | 0.973 |
-| TorsvikCocks2017, rotation only | 0-540 | 6 | 50 s | 0.956 |
-| Li2008, rotation only | 530-1100 | 5 | 10 s | 0.930 |
+| Cao2024 | 0-1800 | 14 | 127 s | 0.946 |
+| Muller2025 | 0-1800 | 17 | 130 s | 0.951 |
+| Muller2022 | 0-1000 | 17 | 98 s | 0.944 |
+| ScoteseWright2018, rotation only | 0-540 | 5 | 15 s | 0.973 |
+| TorsvikCocks2017, rotation only | 0-540 | 6 | 52 s | 0.956 |
+| Li2008, rotation only | 530-1100 | 5 | 11 s | 0.930 |
 
 Mean scores of the criteria shared by all six models:
 
@@ -574,7 +609,7 @@ at 135 Ma and the tomography test at 250 Ma; before that a mantle frame is
 judged by net rotation and trench migration alone. Thresholds are taken from the literature
 cited in `METHODS.md` and from the benchmarks above; they are set in
 `config/default.yaml`. The lithology atlas covers the Phanerozoic, so the
-climate criterion is silent before 539 Ma. The ophiolite criterion rests on 40
-data. The three topological models belong to one family of relative plate
+climate criterion is silent before 539 Ma. The ophiolite criterion rests on 77
+Phanerozoic ophiolites. The three topological models belong to one family of relative plate
 motions, and the reference levels of the distance tests have not yet been
 measured with independently drawn plate boundaries.

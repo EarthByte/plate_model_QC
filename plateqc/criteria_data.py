@@ -28,7 +28,7 @@ from scipy.spatial import cKDTree
 from . import geo
 from .geo import ramp
 
-DISTANCE_CRITERIA = ("arc_magmatism", "arc_zircon", "metamorphism", "ophiolites")
+DISTANCE_CRITERIA = ("arc_magmatism", "arc_zircon", "metamorphism", "ophiolites", "detrital_zircon")
 KM_MYR_PER_CM_YR = 10.0
 _TARGET_COLUMN = {"subduction": "d_sz", "convergent": "d_conv", "any": "d_any"}
 _TARGET_NAME = {"subduction": "trench", "convergent": "convergent boundary", "any": "plate boundary"}
@@ -568,7 +568,8 @@ def score_distance_criterion(model, crit, p, data, records, times):
     series = series.drop(columns="scale")
     bad = cl[(cl["p"] < 1) & nt.notna()]
     what = {"arc_magmatism": "arc-type magmatism", "arc_zircon": "igneous zircon",
-            "metamorphism": "metamorphism", "ophiolites": "ophiolite"}.get(crit, crit.replace("_", " "))
+            "metamorphism": "metamorphism", "ophiolites": "ophiolite",
+            "detrital_zircon": "sediment rich in zircons of its own age"}.get(crit, crit.replace("_", " "))
     issues = []
     for r, n_t in zip(bad.itertuples(), nt[bad.index]):
         if "target" in p:

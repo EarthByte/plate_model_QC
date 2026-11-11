@@ -215,3 +215,17 @@ changed here first and in the code second.
     a tectonic setting needs the depositional age of each sample. The zircon
     compilation at hand gives one age per grain and no depositional age, so no
     test was built on it.
+
+37. **Detrital zircons are used through the category that points to a plate
+    boundary.** Sediments rich in zircons of their own age were deposited near
+    an arc, and that category is 66% within 500 km of a trench for the last
+    100 Myr against 15% for the extensional one. Only this category is scored,
+    against the nearest subduction zone; the other two do not single out a
+    boundary type. This replaces decision 36: the databases of Puetz et al.
+    (2024) carry the stratigraphic ages that the test needs.
+
+38. **The ophiolite catalogue is kept in the repository.** It is built from one
+    published table, with positions and the reading of the tectonic setting
+    added here and explained in the header of the file, so that every entry
+    can be checked and corrected. Ophiolites that did not form above a
+    subduction zone are listed and not used.

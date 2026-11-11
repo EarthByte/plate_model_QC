@@ -32,8 +32,8 @@ model the stage [t, t - 1 Myr] is used.
 inside the reconstructed continental polygons carry the plate ID of their
 polygon and the velocity of that plate; there are no boundary points. The
 criteria that need plate boundaries (topology, boundary kinematics, boundary
-rates, arc magmatism, igneous zircon, metamorphism, ophiolites, net rotation,
-trench migration) are left out, and the quality factor is the weighted mean of
+rates, arc magmatism, igneous zircon, detrital zircon, metamorphism,
+ophiolites, net rotation, trench migration) are left out, and the quality factor is the weighted mean of
 the remaining ones: continental overlap, kinematic continuity, paleolatitude,
 plate speed, climate-sensitive lithologies and, in a mantle frame, hot-spot
 tracks. Seafloor spreading needs no plate boundaries either, but it needs the
@@ -263,22 +263,44 @@ near a trench (score 1 up to 400 km, 0 from 1200 km); intermediate T/P rocks
 boundary converging faster than 0.5 cm/yr (1 up to 500 km, 0 from 1500 km).
 The age tolerance is ± 10 Myr.
 
-**Ophiolites (rank 5).** Source: the table of 40 ophiolites distributed with
-the GPlately-pyGMT tutorials, selected from Furnes et al. (2014). An ophiolite
-forms above a subduction zone or is carried to one, and is emplaced where an
-ocean or a back-arc basin closes. At its age (± 15 Myr) it should therefore lie
-near a convergent boundary: score 1 up to 500 km, 0 from 1500 km, the same
-reach as for intermediate T/P metamorphism. With 40 data the criterion rarely
-has more than one or two in a window, and the evidence factor keeps its
-influence on Q small; any larger catalogue with position and age can replace
-the table through the `csv_points` dataset type.
+**Detrital zircon (rank 5).** Source: the global detrital zircon databases of
+Puetz et al. (2024), accepted non-metamorphic cores, condensed to one row per
+sample by `tools/build_detrital_zircon_samples.py`. A sediment deposited next
+to an active arc contains many zircons that are little older than the
+sediment itself; one deposited far from any arc does not. For every sample the
+lag of a grain is its crystallisation age minus the estimated stratigraphic
+age of the sample. Following Cawood et al. (2012) as applied by Jian et al.
+(2022), a sample is extensional where the youngest 5% of its grains have a lag
+above 150 Myr, convergent where it is not extensional and more than 30% of its
+grains have a lag below 100 Myr, and collisional otherwise. The criterion uses
+the convergent samples with at least 60 grains, the number from which the
+category is stable, and leaves out modern sediments, which sample a whole
+drainage basin. Each sample is reconstructed at the evaluated times within
+its stratigraphic age range (± 5 Myr) and judged at the time that fits best.
+It scores 1 up to 1000 km from the nearest subduction zone, which includes
+retro-arc basins, and 0 from 2000 km. The extensional and collisional
+categories are not scored: they do not single out one kind of plate boundary.
+
+**Ophiolites (rank 5).** Source: `config/ophiolites.csv`, the Phanerozoic
+ophiolites of Table 1 of Furnes et al. (2014) with their ages and suggested
+tectonic settings, at the positions of the localities they are named after.
+An ophiolite that formed above a subduction zone, in an arc, a forearc or a
+backarc basin, lay close to a convergent boundary when it formed. The
+criterion uses the 77 ophiolites whose suggested setting is of this kind and
+leaves out those attributed to mid-ocean ridges, plumes, oceanic plateaus and
+rifts, which formed away from trenches. At an evaluated time within its age
+range (± 15 Myr) an ophiolite should lie near a convergent boundary: score 1
+up to 500 km, 0 from 1500 km, the same reach as for intermediate T/P
+metamorphism. With one or two ophiolites in a window the evidence factor
+keeps the influence of the criterion on Q small.
 
 **Reference level of the distance tests.** The rock record never samples one
 tectonic setting only: even for a correct reconstruction a share of arc-type
 rocks lies far from any trench (flat-slab and post-collisional magmatism). The
 mean raw score of a distance test over 0-20 Ma, where plate boundaries are
 known best, is therefore taken as the reference level r (0.83 for arc
-magmatism, 0.75 for igneous zircon, 1.0 for metamorphism and ophiolites), and
+magmatism, 0.75 for igneous zircon, 1.0 for metamorphism and ophiolites; for
+detrital zircon 0.93, measured over 0-100 Ma), and
 the score of a time step is min(1, raw / r). The raw score is kept in
 `metrics.csv`. The latitude belts of the lithologies are treated in the same
 way, with the reference level 0.99 measured for 0-34 Ma.
@@ -427,7 +449,11 @@ Doubrovine, P.V., Steinberger, B. & Torsvik, T.H. (2012). Absolute plate motions
 
 Koppers, A.A.P. et al. (2012). Limited latitudinal mantle plume motion for the Louisville hotspot. *Nature Geoscience* 5, 911-917.
 
+Jian, D., Williams, S.E., Yu, S. & Zhao, G. (2022). Quantifying the link between the detrital zircon record and tectonic settings. *Journal of Geophysical Research: Solid Earth* 127, e2022JB024606.
+
 Johansson, L., Zahirovic, S. & Müller, R.D. (2018). The interplay between the eruption and weathering of Large Igneous Provinces and the deep-time carbon cycle. *Geophysical Research Letters* 45. https://doi.org/10.1029/2017GL076691
+
+Puetz, S.J., Spencer, C.J., Condie, K.C. & Roberts, N.M.W. (2024). Enhanced U-Pb detrital zircon, Lu-Hf zircon, δ18O zircon, and Sm-Nd whole rock global databases. *Scientific Data* 11, 56.
 
 Seton, M. et al. (2020). A global data set of present-day oceanic crustal age and seafloor spreading parameters. *Geochemistry, Geophysics, Geosystems* 21, e2020GC009214.
 
@@ -454,6 +480,8 @@ Torsvik, T.H. & Cocks, L.R.M. (2017). *Earth History and Palaeogeography*. Cambr
 Cao, X., Collins, A.S., Pisarevsky, S., Flament, N., Li, S., Hasterok, D. & Müller, R.D. (2024). Earth's tectonic and plate boundary evolution over 1.8 billion years. *Geoscience Frontiers* 15, 101922. https://doi.org/10.1016/j.gsf.2024.101922
 
 Cohen, K.M., Finney, S.C., Gibbard, P.L. & Fan, J.-X. (2013, updated). The ICS International Chronostratigraphic Chart. *Episodes* 36, 199-204.
+
+Cawood, P.A., Hawkesworth, C.J. & Dhuime, B. (2012). Detrital zircon record and tectonic setting. *Geology* 40, 875-878.
 
 Fisher, R.A. (1953). Dispersion on a sphere. *Proceedings of the Royal Society of London A* 217, 295-305. https://doi.org/10.1098/rspa.1953.0064
 

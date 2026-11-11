@@ -23,7 +23,8 @@ largest shortcomings of the model by time, plate and region.
 | 4 | Hot-spot tracks | volcanic chains and flood basalts lie near their hot spot at the time they erupted, hot-spot motion allowed for; scored for models in a mantle reference frame | volcanic provinces |
 | 5 | Igneous zircon | zircon crystallisation ages within reach of a trench | zircon U-Pb compilation |
 | 5 | Metamorphism | low T/P rocks near trenches, intermediate T/P rocks near convergent boundaries | thermobaric gradients |
-| 5 | Ophiolites | ophiolites near a convergent boundary at their age | ophiolite table |
+| 5 | Detrital zircon | sediments rich in zircons of their own age within reach of a trench at the time of deposition | detrital zircon databases |
+| 5 | Ophiolites | subduction-related ophiolites near a convergent boundary at their age | ophiolite catalogue |
 
 Further results are reported without entering the quality factor: subduction
 zones along continental margins that lack arc magmatism of the right age;
@@ -70,8 +71,10 @@ plate_model_QC/
 ├── config/
 │   ├── default.yaml    all criteria, ranks, thresholds and datasets
 │   ├── hotspot_provinces.csv   which volcanic province belongs to which hot spot
+│   ├── ophiolites.csv  ophiolite catalogue
 │   └── models/         one small file per plate model
 ├── docs/               COOKBOOK, METHODS, VALIDATION, DECISIONS, ARCHITECTURE, OUTPUTS
+├── tools/              scripts that prepare datasets
 ├── tests/              fast checks of the scoring machinery
 ├── data/               observational datasets that are not part of the tutorial suite
 ├── Papers/             background literature
@@ -80,11 +83,15 @@ plate_model_QC/
 
 The workflow expects the GPlately-pyGMT tutorial suite next to this folder
 (`../GPlately-pyGMT-tutorials`). It reads the Global Paleomagnetic Database
-snapshot, the zircon compilation, the lithology atlas, the ophiolite table,
-the volcanic provinces and the tomography slices
+snapshot, the zircon compilation, the lithology atlas, the carbonate platforms,
+the isochrons, the volcanic provinces and the tomography slices
 from the suite's `data/` folder and shares
 its plate-model cache (`gplately_data/`), so models already downloaded for the
-notebooks are not downloaded again. All paths can be changed in the YAML files.
+notebooks are not downloaded again. Two datasets live in this folder: the
+arc geochemistry and metamorphic data of Cao et al. (2024) and the detrital
+zircon databases of Puetz et al. (2024) under `data/` (not tracked; the zircon
+workbooks DB8 to DB10 are condensed once with
+`python tools/build_detrital_zircon_samples.py data/detrital_zircon data/detrital_zircon/puetz2024_samples.csv`). All paths can be changed in the YAML files.
 
 ## Requirements
 

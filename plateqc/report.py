@@ -41,6 +41,8 @@ DESCRIPTIONS = {
                          "platforms lie in the latitude belt of their climate at some time within their "
                          "stratigraphic interval.",
     "ophiolites": "Ophiolites lie within reach of a convergent boundary at their age.",
+    "detrital_zircon": "Sediments in which many zircons are little older than the sediment itself were "
+                       "deposited near a magmatic arc and lie within reach of a subduction zone at that time.",
     "seafloor_spreading": "Isochrons of the same age on the two plates of a spreading system coincide when "
                           "both are reconstructed to that age.",
     "hotspot_tracks": "Volcanic chains and flood basalts lie close to the hot spot that built them at the "

@@ -170,6 +170,18 @@ criteria:
     subducting_bad_km: 600
     reference_score: 0.75       # mean raw score for 0-20 Ma (docs/VALIDATION.md)
 
+  detrital_zircon:
+    enabled: true
+    needs: topology
+    rank: 5
+    datasets: [detrital_zircon]
+    age_tolerance_myr: 5        # added to each side of the stratigraphic age range of a sample
+    cell_deg: 1.0
+    target: subduction
+    ok_km: 1000                 # distance to the nearest trench at the time of deposition
+    bad_km: 2000
+    reference_score: 0.93       # mean raw score for 0-100 Ma (docs/VALIDATION.md)
+
   metamorphism:
     enabled: true
     needs: topology
@@ -279,6 +291,20 @@ datasets:
     kind: gpml_points
     path: ../GPlately-pyGMT-tutorials/data/zircons/zircons_metamorphic_Wu2023.gpmlz
     plate_ids: partition
+  # Detrital zircon samples of Puetz et al. (2024), condensed to one row per sample by
+  # tools/build_detrital_zircon_samples.py. Used are samples of the convergent
+  # category (more than 30% of the grains less than 100 Myr older than the sediment)
+  # with at least 60 grains; modern sediments (stratigraphic age 0) are left out.
+  detrital_zircon:
+    kind: csv_points
+    path: data/detrital_zircon/puetz2024_samples.csv
+    plate_ids: partition
+    columns: {id: key, label: sample_id, lon: lon, lat: lat, age: strat_est_ma, age_min: strat_min_ma, age_max: strat_max_ma}
+    keep_attributes: [n_grains, category, strat_est_ma, rock_class2]
+    filters:
+      - {attribute: category, in: [A]}
+      - {attribute: n_grains, min: 60}
+      - {attribute: strat_est_ma, min: 1}
   # Climate-sensitive lithologies of Boucot, Chen & Scotese (2013), 28 maps from
   # the Cambrian to the Miocene (tutorial notebook J01). Each map covers a
   # stratigraphic interval; the ages are those of the International
@@ -320,13 +346,16 @@ datasets:
       26: [47.8, 33.9]          # Middle and Upper Eocene
       27: [33.9, 23.03]         # Oligocene
       28: [23.03, 5.333]        # Miocene
-  # Ophiolites (tutorial notebook G10): a curated table of 40 examples.
+  # Ophiolites: the catalogue of this repository, built from Table 1 of Furnes et al.
+  # (2014); see the header of the file. Used are the subduction-related ones.
   ophiolites:
     kind: csv_points
-    path: ../GPlately-pyGMT-tutorials/data/ophiolites/ophiolites_furnes2014_curated.csv
+    path: config/ophiolites.csv
     plate_ids: partition
-    columns: {id: name, label: name, lon: lon_deg, lat: lat_deg, age: age_ma}
-    keep_attributes: [tectonic_setting]
+    columns: {id: name, label: name, lon: lon_deg, lat: lat_deg, age: age_ma, age_min: age_min_ma, age_max: age_max_ma}
+    keep_attributes: [tectonic_setting, subduction_related]
+    filters:
+      - {attribute: subduction_related, in: ["yes"]}
 
   # Active carbonate platforms of Zahirovic et al. (2022): polygons, each valid for
   # the time span in which the platform grew.

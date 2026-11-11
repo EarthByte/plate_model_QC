@@ -33,6 +33,7 @@ LABELS = {
     "kinematic_continuity": "Kinematic continuity", "climate_lithology": "Climate lithologies",
     "ophiolites": "Ophiolites", "continental_overlap": "Continental overlap",
     "hotspot_tracks": "Hot-spot tracks", "seafloor_spreading": "Seafloor spreading",
+    "detrital_zircon": "Detrital zircon",
 }
 # Okabe-Ito palette (colour-blind safe), one colour per criterion
 COLOURS = {
@@ -41,7 +42,7 @@ COLOURS = {
     "net_rotation": "#999999", "trench_migration": "#56B4E9", "arc_zircon": "#F0E442",
     "metamorphism": "#8C510A", "kinematic_continuity": "#7B3294", "climate_lithology": "#35978F",
     "ophiolites": "#C2A5CF", "continental_overlap": "#4D4D4D", "hotspot_tracks": "#B2182B",
-    "seafloor_spreading": "#2166AC",
+    "seafloor_spreading": "#2166AC", "detrital_zircon": "#B8860B",
 }
 
 
