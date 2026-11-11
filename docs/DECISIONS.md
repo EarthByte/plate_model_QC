@@ -147,3 +147,35 @@ changed here first and in the code second.
     sizes, boundary lengths and the balance of crust produced and consumed
     have no agreed limits in deep time. They are tabulated against their
     present-day values so that a departure is seen, and they stay outside Q.
+
+27. **Provinces are compared with their own hot spot.** A test against the
+    nearest hot spot needs no attribution, but with 68 hot spots on the globe
+    the nearest one is often the wrong one and a displaced frame still finds a
+    neighbour. The attribution is a short table in the repository
+    (`config/hotspot_provinces.csv`), restricted to chains with radiometric
+    ages and provinces with an undisputed source, so that a misfit points at
+    the model and not at the table.
+
+28. **Hot spots are held where they are today.** A moving-hot-spot frame
+    needs a mantle-flow model, which is itself computed from a plate model.
+    Fixed hot spots keep the test independent of any such model. The
+    tolerances (500 km for a chain, 1000 km for a plume head) are wider than
+    the motion published for most hot spots, and the report names the chains
+    that exceed them.
+
+29. **The tomography test takes its yardstick from the model.** The anomaly
+    beneath the trenches means nothing by itself. Turning the model about the
+    spin axis yields copies with the same trenches at the wrong longitude, and
+    the model is placed among them. No threshold has to be chosen, and a
+    different tomography model can be used without recalibration.
+
+30. **The tomography test is a diagnostic.** It gives one number for a model,
+    separates a mantle frame from a paleomagnetic one by about one standard
+    deviation, and is blind to errors of a few degrees. That is enough to
+    expose a frame that is far off, and too little to carry weight in Q.
+
+31. **A test that cannot tell a right frame from a wrong one is left out.**
+    Each candidate was measured on Muller2025 and Cao2024, the same plate
+    motions in a mantle and in a paleomagnetic frame. Large igneous provinces
+    against slow lowermost mantle scored the paleomagnetic frame higher, so
+    that test was not built (docs/VALIDATION.md).

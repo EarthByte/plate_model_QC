@@ -32,6 +32,7 @@ LABELS = {
     "arc_zircon": "Igneous zircon", "metamorphism": "Metamorphism",
     "kinematic_continuity": "Kinematic continuity", "climate_lithology": "Climate lithologies",
     "ophiolites": "Ophiolites", "continental_overlap": "Continental overlap",
+    "hotspot_tracks": "Hot-spot tracks",
 }
 # Okabe-Ito palette (colour-blind safe), one colour per criterion
 COLOURS = {
@@ -39,7 +40,7 @@ COLOURS = {
     "plate_speed": "#CC79A7", "boundary_rates": "#E69F00", "arc_magmatism": "#009E73",
     "net_rotation": "#999999", "trench_migration": "#56B4E9", "arc_zircon": "#F0E442",
     "metamorphism": "#8C510A", "kinematic_continuity": "#7B3294", "climate_lithology": "#35978F",
-    "ophiolites": "#C2A5CF", "continental_overlap": "#4D4D4D",
+    "ophiolites": "#C2A5CF", "continental_overlap": "#4D4D4D", "hotspot_tracks": "#B2182B",
 }
 
 
@@ -127,9 +128,10 @@ def _save(fig, outdir, name, cfg, log):
     return paths[0], problems
 
 
-def _letter(ax, k, extra="", **kw):
-    """Bold panel letter in the upper left corner of a panel, optionally followed by a short identifier."""
-    ax.text(0.008, 0.97, f"{string.ascii_lowercase[k]}{extra}", transform=ax.transAxes, va="top",
+def _letter(ax, k, extra="", x=0.008, **kw):
+    """Bold panel letter in the upper left corner of a panel, optionally followed by a short identifier.
+    `x` is its position in panel widths; narrow panels need more than the default."""
+    ax.text(x, 0.97, f"{string.ascii_lowercase[k]}{extra}", transform=ax.transAxes, va="top",
             ha="left", fontweight="bold", **kw)
 
 
@@ -457,6 +459,88 @@ def climate_lithology(res, cfg, outdir, log=print):
     return _save(fig, outdir, "climate_lithology", cfg, log)
 
 
+# ------------------------------------------------------------------ mantle reference frame
+def hotspot_tracks(res, cfg, outdir, log=print):
+    """Figure: distance of every volcanic province from its hot spot at the time it erupted, against
+    age, one panel per class, with the tolerated and the failing distance."""
+    tab = res["tables"].get("hotspot_tracks")
+    c = cfg["criteria"].get("hotspot_tracks")
+    if tab is None or not len(tab) or c is None:
+        return None, []
+    times = res["times"]
+    panels = [(k, v) for k, v in c["classes"].items() if (tab["cls"] == k).any()]
+    names = {"trail": "Volcanic chains (plume tail)", "lip": "Flood basalts and plateaus (plume head)"}
+    w = cfg["figures"]["width_mm"] * MM
+    fig, axes = plt.subplots(len(panels), 1, figsize=(w, 0.25 * w * len(panels) + 0.04 * w), sharex=True,
+                             squeeze=False, gridspec_kw=dict(hspace=0.1, left=0.085, right=0.985, top=0.985,
+                                                             bottom=0.075 / (0.25 * len(panels) + 0.04)))
+    axes = axes[:, 0]
+    for k, (cls, lim) in enumerate(panels):
+        ax = axes[k]
+        g = tab[tab["cls"] == cls]
+        good = g["p"] >= 1
+        top = max(1.25 * float(lim["bad_km"]), 1.3 * float(g["dist"].max()))
+        ax.axhspan(lim["ok_km"], top, color="#D55E00", alpha=0.08, lw=0)
+        ax.scatter(g.loc[good, "age"], g.loc[good, "dist"], s=5, color="0.55", lw=0, rasterized=True)
+        ax.scatter(g.loc[~good, "age"], g.loc[~good, "dist"], s=8, color="#D55E00", lw=0, rasterized=True)
+        ax.axhline(lim["ok_km"], color="k", lw=0.6, ls="--")
+        ax.axhline(lim["bad_km"], color="k", lw=0.6, ls=":")
+        ax.set_ylim(0, top)
+        ax.set_ylabel("Distance to hot spot (km)")
+        _letter(ax, k, f"  {names.get(cls, cls)}")
+    _time_axis(axes[-1], times)
+    hi = float(min(times.max(), np.ceil(tab["age"].max() / 10.0) * 10.0 + 5.0))
+    axes[-1].set_xlim(hi, times.min())
+    fig.align_ylabels(axes)
+    return _save(fig, outdir, "hotspot_tracks", cfg, log)
+
+
+def slab_tomography(res, cfg, outdir, log=print):
+    """Figure: seismic velocity anomaly beneath the trenches of the model, (a) against the angle by
+    which the model is turned about the spin axis, (b) per depth for the model and its turned copies."""
+    mt = res.get("mantle", {})
+    summ, curves = mt.get("slab_tomography"), mt.get("slab_tomography_shifts")
+    if summ is None or curves is None or not len(summ) or not len(curves):
+        return None, []
+    w = cfg["figures"]["width_mm"] * MM
+    fig, axes = plt.subplots(1, 2, figsize=(w, 0.38 * w),
+                             gridspec_kw=dict(wspace=0.24, left=0.085, right=0.985, top=0.97, bottom=0.16))
+    ax = axes[0]
+    for name, g in curves.groupby("slice", sort=False):
+        g = g.sort_values("shift_deg")
+        if name == "all":
+            ax.plot(g["shift_deg"], g["anomaly"], color="k", lw=1.6, zorder=3, label="All depths")
+            ax.plot(0, float(g.loc[g["shift_deg"] == 0, "anomaly"].iloc[0]), "o", ms=5, mfc="#D55E00",
+                    mec="k", mew=0.5, zorder=4, label="Model as it is")
+        else:
+            ax.plot(g["shift_deg"], g["anomaly"], color="0.7", lw=0.6, zorder=1)
+    ax.plot([], [], color="0.7", lw=0.6, label="Single depth")
+    ax.axvline(0, color="k", lw=0.5, ls=":")
+    ax.axhline(0, color="k", lw=0.4)
+    ax.set_xlim(-180, 180)
+    ax.set_xticks(np.arange(-180, 181, 60))
+    lo, hi = float(curves["anomaly"].min()), float(curves["anomaly"].max())
+    ax.set_ylim(lo - 0.08 * (hi - lo), hi + 0.42 * (hi - lo))
+    ax.set_xlabel("Model turned eastward by (deg)")
+    ax.set_ylabel("Anomaly beneath trenches (RMS)")
+    ax.legend(loc="upper right", ncol=1, frameon=False, handlelength=1.6)
+    _letter(ax, 0, x=0.02)
+    ax = axes[1]
+    s = summ[summ["slice"] != "all"]
+    ax.errorbar(s["depth_km"], s["shifted_mean"], yerr=s["shifted_sd"], fmt="s", ms=3.5, color="0.55",
+                ecolor="0.55", elinewidth=0.9, capsize=2, label="Turned copies (mean, s.d.)")
+    ax.plot(s["depth_km"], s["anomaly"], "o", ms=5, mfc="#D55E00", mec="k", mew=0.5, label="Model as it is")
+    ax.axhline(0, color="k", lw=0.4)
+    lo = float(min((s["shifted_mean"] - s["shifted_sd"]).min(), s["anomaly"].min()))
+    hi = float(max((s["shifted_mean"] + s["shifted_sd"]).max(), s["anomaly"].max()))
+    ax.set_ylim(lo - 0.08 * (hi - lo), hi + 0.42 * (hi - lo))
+    ax.set_xlabel("Depth (km)")
+    ax.set_ylabel("Anomaly beneath trenches (RMS)")
+    ax.legend(loc="upper right", ncol=1, frameon=False, handlelength=1.6)
+    _letter(ax, 1, x=0.02)
+    return _save(fig, outdir, "slab_tomography", cfg, log)
+
+
 # ------------------------------------------------------------------------ worst maps
 def worst_times(quality, n, min_sep):
     """Times of the n lowest quality factors, at least `min_sep` Myr apart."""
@@ -533,8 +617,9 @@ def make_all(res, cfg, outdir, log=print):
     out, checks = {}, {}
     for name, func in (("quality_timeline", quality_timeline), ("criteria_scores", criteria_panels),
                        ("paleolatitude", paleolatitude), ("paleomag_frame", paleomag_frame),
-                       ("climate_lithology", climate_lithology),
-                       ("kinematic_diagnostics", kinematic_summary), ("worst_times_maps", worst_maps)):
+                       ("climate_lithology", climate_lithology), ("hotspot_tracks", hotspot_tracks),
+                       ("kinematic_diagnostics", kinematic_summary), ("slab_tomography", slab_tomography),
+                       ("worst_times_maps", worst_maps)):
         try:
             path, problems = func(res, cfg, outdir, log)
             if path is not None:

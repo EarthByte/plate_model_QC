@@ -134,6 +134,18 @@ criteria:
     ok_cm_yr: 3.0
     bad_cm_yr: 10.0
 
+  hotspot_tracks:
+    enabled: true
+    rank: 4
+    frames: [mantle]
+    datasets: [volcanic_provinces]
+    associations: config/hotspot_provinces.csv   # which province belongs to which hot spot
+    min_age_myr: 1              # younger volcanism has not moved and tests nothing
+    # distance between a province at its eruption age and its hot spot
+    classes:
+      trail: {ok_km: 500, bad_km: 1500}     # chain built by the plume tail
+      lip:   {ok_km: 1000, bad_km: 2000}    # flood basalts and plateaus built by the plume head
+
   arc_zircon:
     enabled: true
     needs: topology
@@ -193,6 +205,18 @@ diagnostics:
     min_plates: 3               # ... from at least this many plates
     min_plate_poles: 2          # poles needed for a plate mean pole or a hemisphere entry
     min_abs_lat_deg: 10         # a hemisphere switch counts only this far from the equator
+  slab_tomography:              # trenches of the model against fast anomalies in the lower mantle
+    enabled: true
+    needs: topology
+    # REVEAL (Thrastarson et al., 2024): S-velocity anomaly in per cent at fixed depths,
+    # one file per depth, as shipped with the GPlately-pyGMT tutorials
+    path: ../GPlately-pyGMT-tutorials/data/reveal_tomography
+    pattern: "REVEAL_dvs_*km.nc"
+    variable: dvs_percent
+    min_depth_km: 650           # the lower mantle only
+    sinking_cm_yr: [1.0, 1.5]   # slab sinking rate: slowest and fastest considered
+    offset_km: 300              # sampled this far from the trench on the overriding side
+    shift_step_deg: 10          # spacing of the longitude shifts the model is compared with
   collisions:
     enabled: true
     needs: topology
@@ -292,6 +316,15 @@ datasets:
     plate_ids: partition
     columns: {id: name, label: name, lon: lon_deg, lat: lat_deg, age: age_ma}
     keep_attributes: [tectonic_setting]
+
+  # Volcanic provinces of Johansson et al. (2018): large igneous provinces and
+  # volcanic chains as polygons with their eruption age. An age of 0 marks an
+  # undated polygon and is left out by the criterion (min_age_myr).
+  volcanic_provinces:
+    kind: gpml_polygons
+    path: ../GPlately-pyGMT-tutorials/data/LIPS_volcanic_chains/Johansson_etal_2018_VolcanicProvinces_v2.gpmlz
+    plate_ids: partition
+    label_attributes: [NAME, DESCR]
 
 figures:
   format: [png, pdf]

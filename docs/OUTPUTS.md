@@ -15,6 +15,8 @@ velocities in cm/yr, angles and coordinates in degrees.
 | `figures/paleolatitude` | modelled against observed paleolatitude; misfit by time and plate |
 | `figures/paleomag_frame` | global mean pole through time |
 | `figures/climate_lithology` | paleolatitude of the climate-sensitive lithologies |
+| `figures/hotspot_tracks` | distance of volcanic provinces from their hot spot at the time of eruption |
+| `figures/slab_tomography` | seismic anomaly beneath the trenches, for the model and for the model turned about the spin axis |
 | `figures/kinematic_diagnostics` | speeds, net rotation, trench motion, boundary rates and lengths, coverage, velocity jumps |
 | `figures/worst_times_maps` | reconstructions at the weakest times with the issues |
 | `issues_overlay.gpmlz` | the largest issues of every time as point features; loaded into GPlates on top of the model, each feature shows only at its own time |
@@ -74,6 +76,7 @@ also have `raw_score`. The other metrics:
 | `paleolatitude` | `misfit_median_deg`; `n_undefined_total` (poles whose plate has no rotation at their age) |
 | `arc_magmatism`, `arc_zircon`, `metamorphism`, `ophiolites` | `distance_median_km` |
 | `climate_lithology` | `abs_lat_median_deg` |
+| `hotspot_tracks` | `distance_median_km` (over the hot spots with volcanism of that age) |
 | `subduction_support` (diagnostic) | `margin_trench_km` (trench length along continental margins); `supported_pct` (with arc rocks of the right age nearby); `n` (data available) |
 | `collisions` (diagnostic) | `collision_km`; `supported_pct`; `n` |
 | `global_budget` (diagnostic) | `n_plates`; `plates_above_1pct`; `largest_plate_pct`; `continental_area_pct`; `ridge_km`, `trench_km`, `transform_km`, `other_boundary_km`; `production_km2_yr`, `consumption_km2_yr` |
@@ -148,6 +151,28 @@ through time like the episodes, with `score` in km x Myr.
 `age_max` (interval of the map), `pid`, `region`, `cell`, `t_best`
 (best-fitting time), `abs_lat` (absolute paleolatitude at that time), `p`
 (score), `n_times` (evaluated times in the interval), `plon`, `plat`.
+
+**`data_hotspot_tracks.csv.gz`**, one row per polygon attributed to a hot
+spot: `ds`, `id`, `label`, `cls` (`trail` or `lip`), `hotspot`, `lon`, `lat` (a
+point inside the polygon, present day), `area_km2`, `age`, `t_near`, `pid`,
+`pid_embedded` (plate ID stored in the dataset), `region`, `dist` (distance
+from the hot spot to the polygon at its eruption age, 0 inside), `p` (score),
+`plon`, `plat` (position of the point at that age in the frame of the model).
+
+## Mantle frame
+
+**`slab_tomography.csv`**, one row per depth slice and one for all of them
+(`slice` = `all`): `slice`, `depth_km`, `age_old`, `age_young` (trench ages
+compared with the slice), `n_times`, `trench_length_km` (mean per time),
+`anomaly` (mean velocity anomaly beneath the trenches in units of the RMS
+anomaly of the depth, positive is fast), `shifted_mean`, `shifted_sd` (the
+same for the model turned about the spin axis), `z` ((anomaly - shifted_mean)
+/ shifted_sd), `n_better` of `n_shifts` (turned copies with a higher anomaly),
+`best_shift_deg` (best-fitting shift, east positive).
+
+**`slab_tomography_shifts.csv`**, one row per slice and shift: `slice`,
+`depth_km`, `shift_deg` (angle by which the model is turned east; 0 is the
+model as it is), `anomaly`.
 
 ## Paleomagnetic frame
 

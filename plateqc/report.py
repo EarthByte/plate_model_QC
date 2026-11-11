@@ -40,6 +40,8 @@ DESCRIPTIONS = {
     "climate_lithology": "Evaporites and calcretes, glacial deposits, and bauxites and laterites lie in the "
                          "latitude belt of their climate at some time within their stratigraphic interval.",
     "ophiolites": "Ophiolites lie within reach of a convergent boundary at their age.",
+    "hotspot_tracks": "Volcanic chains and flood basalts lie close to the hot spot that built them at the "
+                      "time they erupted, the hot spot staying where it is today in the frame of the model.",
     "continental_overlap": "Continental blocks of different plates do not occupy the same place, beyond the "
                            "overlap that tight fits of stretched margins produce; scored by continental area.",
 }
@@ -92,9 +94,13 @@ def write_tables(res, cfg, out):
     for name, tab in res.get("paleomag", {}).items():
         if len(tab):
             tab.round(3).to_csv(out / f"paleomag_{name}.csv", index=False)
+    for name, tab in res.get("mantle", {}).items():
+        if len(tab):
+            tab.round(4).to_csv(out / f"{name}.csv", index=False)
     for name, tab in res["tables"].items():
         if len(tab):
-            drop = [c for c in ("x", "y", "z", "in_range", "tol", "rsx", "rsy", "rsz", "rpx", "rpy", "rpz")
+            drop = [c for c in ("x", "y", "z", "in_range", "tol", "rsx", "rsy", "rsz", "rpx", "rpy", "rpz",
+                                "ring")
                     if c in tab]
             tab.drop(columns=drop).round(4).to_csv(out / f"data_{name}.csv.gz", index=False)
 
@@ -293,6 +299,8 @@ def build_blocks(res, cfg, figs, checks):
             B += _paleomag_blocks(res, cfg, figs)
         if r.criterion == "climate_lithology":
             B += _lithology_blocks(res, cfg, figs)
+        if r.criterion == "hotspot_tracks":
+            B += _hotspot_blocks(res, cfg, figs)
 
     # ---- diagnostics
     B.append(("h2", "Diagnostics (not scored)"))
@@ -307,6 +315,7 @@ def build_blocks(res, cfg, figs, checks):
                   "median and 95th percentile over the Earth's surface of the largest change within "
                   "each time step."))
     B += _budget_blocks(res, cfg)
+    B += _slab_blocks(res, cfg, figs)
     ev = res["event_episodes"]
     titles = {"unsupported_subduction": "Continental-margin subduction zones without arc magmatism of the "
                                         "right age within reach",
@@ -331,6 +340,10 @@ def build_blocks(res, cfg, figs, checks):
     B.append(("h2", "Observations used"))
     rows = [{"Dataset": k, "Data": v, "Source file": str(cfg["datasets"][k]["path"])}
             for k, v in res["info"]["dataset_sizes"].items()]
+    slab = res.get("mantle", {}).get("slab_tomography")
+    if slab is not None and len(slab):
+        rows.append({"Dataset": "tomography", "Data": f"{int((slab['slice'] != 'all').sum())} depth slices",
+                     "Source file": str(cfg["diagnostics"]["slab_tomography"]["path"])})
     B.append(("table", pd.DataFrame(rows)))
     msg = (f"{res['info']['n_unreconstructable']} data could not be reconstructed because their plate has "
            f"no rotation at their age.")
@@ -571,6 +584,86 @@ def _lithology_blocks(res, cfg, figs):
     return B
 
 
+def _hotspot_blocks(res, cfg, figs):
+    """Hot-spot tracks in detail: tolerances, one table row per hot spot and class, and the figure."""
+    tab = res["tables"].get("hotspot_tracks")
+    if tab is None or not len(tab):
+        return []
+    c = cfg["criteria"]["hotspot_tracks"]
+    kinds = {"trail": "Chain (plume tail)", "lip": "Flood basalts or plateau (plume head)"}
+    tol = "; ".join(f"{kinds.get(k, k).lower()}: tolerated to {v['ok_km']:g} km, no credit from {v['bad_km']:g} km"
+                    for k, v in c["classes"].items())
+    rows = []
+    for (spot, cls), g in tab.groupby(["hotspot", "cls"]):
+        rows.append({"Hot spot": spot, "Kind": kinds.get(cls, cls), "Polygons": len(g),
+                     "Ages (Ma)": f"{g['age'].max():.0f}-{g['age'].min():.0f}",
+                     "Median distance (km)": f"{g['dist'].median():.0f}",
+                     "Largest distance (km)": f"{g['dist'].max():.0f}",
+                     "Beyond tolerance (%)": f"{100 * (g['p'] < 1).mean():.0f}",
+                     "Mean score": f"{g['p'].mean():.2f}"})
+    B = [("p", f"{len(tab)} polygons of the volcanic provinces of Johansson et al. (2018) are attributed to "
+               f"{tab['hotspot'].nunique()} hot spots ({c['associations']}). Each is reconstructed to its "
+               f"eruption age in the frame of the model and its distance to the hot spot is measured, the "
+               f"hot spot being held at its present position. Tolerances: {tol}. Hot spots do move, by "
+               f"some hundreds of kilometres over 100 Myr; the tolerances leave room for that."),
+         ("table", pd.DataFrame(rows))]
+    if "hotspot_tracks" in figs:
+        B.append(("fig", figs["hotspot_tracks"],
+                  "Distance between volcanic provinces and their hot spot at the time of eruption, in the "
+                  "frame of the model. Dashed line: tolerated distance; dotted line: distance from which a "
+                  "province receives no credit; shading: beyond the tolerance. Provinces beyond the "
+                  "tolerance are drawn in colour."))
+    return B
+
+
+def _slab_blocks(res, cfg, figs):
+    """Subduction zones against tomography: the verdict in words, one table row per depth, the figure."""
+    mt = res.get("mantle", {})
+    summ = mt.get("slab_tomography")
+    if summ is None or not len(summ):
+        return []
+    d = cfg["diagnostics"]["slab_tomography"]
+    a = summ[summ["slice"] == "all"].iloc[0]
+    depths = summ[summ["slice"] != "all"]
+    slow, fast = sorted(float(x) for x in d["sinking_cm_yr"])
+    side = "east" if a["best_shift_deg"] > 0 else "west"
+    best = ("no turned copy fits better" if a["n_better"] == 0 else
+            f"{int(a['n_better'])} of {int(a['n_shifts'])} turned copies fit better, the best of them the "
+            f"model turned {abs(a['best_shift_deg']):g} deg to the {side}")
+    frame = res["model"].frame
+    verdict = ("A frame that is fixed to the mantle should fit better than nearly all of its turned copies."
+               if frame == "mantle" else
+               "The model is in a paleomagnetic frame, which does not fix longitude, so it is not expected "
+               "to pass this test.")
+    B = [("h3", "Subduction zones against mantle tomography"),
+         ("p", f"Fast seismic anomalies in the lower mantle mark where slabs have sunk. The trenches of the "
+               f"model between {a['age_old']:g} and {a['age_young']:g} Ma are compared with the tomography "
+               f"model at {len(depths)} depths from {depths['depth_km'].min():g} to "
+               f"{depths['depth_km'].max():g} km, each depth with the trenches of the times that sinking "
+               f"rates of {slow:g}-{fast:g} cm/yr assign to it, sampled {d.get('offset_km', 0):g} km from the "
+               f"trench on the overriding side. Beneath the trenches the S-velocity anomaly averages "
+               f"{a['anomaly']:+.2f} times the RMS anomaly of its depth. The same trenches turned about the "
+               f"spin axis in steps of {d['shift_step_deg']:g} deg average {a['shifted_mean']:+.2f} with a "
+               f"standard deviation of {a['shifted_sd']:.2f}: the model lies {a['z']:.1f} standard "
+               f"deviations above its turned copies, and {best}. {verdict} The test recognises a frame that "
+               f"is wrong in longitude by some tens of degrees; it does not resolve a few degrees, and it "
+               f"says nothing about times before {a['age_old']:g} Ma.")]
+    rows = [{"Depth (km)": f"{r.depth_km:g}", "Trench ages (Ma)": f"{r.age_old:g}-{r.age_young:g}",
+             "Anomaly (RMS)": f"{r.anomaly:+.2f}",
+             "Turned copies": f"{r.shifted_mean:+.2f} +/- {r.shifted_sd:.2f}", "z": f"{r.z:+.1f}",
+             "Copies that fit better": f"{int(r.n_better)} of {int(r.n_shifts)}",
+             "Best shift (deg east)": f"{r.best_shift_deg:g}"} for r in depths.itertuples()]
+    B.append(("table", pd.DataFrame(rows)))
+    if "slab_tomography" in figs:
+        B.append(("fig", figs["slab_tomography"],
+                  "S-velocity anomaly beneath the trenches of the model, in units of the RMS anomaly of each "
+                  "depth; positive is fast. (a) Against the angle by which the model is turned about the "
+                  "spin axis before the comparison: every depth slice (grey) and their mean (black). "
+                  "(b) Per depth: the model as it is and the mean and standard deviation of its turned "
+                  "copies."))
+    return B
+
+
 def _md_table(df):
     """A DataFrame as a Markdown table."""
     if not len(df):
@@ -701,6 +794,7 @@ def load_results(folder):
                event_episodes=rd("diagnostic_episodes.csv", text), failures=failures,
                tables={n: rd(f"data_{n}.csv.gz", text) for n in names},
                paleomag={n: rd(f"paleomag_{n}.csv", ("plate",)) for n in ("frame", "plates", "hemisphere")},
+               mantle={n: rd(f"{n}.csv", ("slice",)) for n in ("slab_tomography", "slab_tomography_shifts")},
                model=PlateModel(cfg),
                info=manifest["info"])
     return res, cfg, manifest

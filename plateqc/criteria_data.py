@@ -1,6 +1,6 @@
 """Criteria that confront the model with observations.
 
-Two kinds of test are implemented.
+Three kinds of test are implemented.
 
 * Paleolatitude: each paleomagnetic pole gives the paleolatitude of its
   sampling site; the model predicts that latitude by reconstructing the site
@@ -9,6 +9,10 @@ Two kinds of test are implemented.
 * Distance tests: arc magmatism and metamorphic rocks are reconstructed with
   the model and their distance to the plate boundary they should be close to
   (trench, any convergent boundary) is measured at the time they formed.
+* Hot spots: volcanic chains and flood basalts are reconstructed in the frame
+  of the model to the time they erupted and their distance to the hot spot
+  they are attributed to is measured (`score_hotspots`). This tests the
+  reference frame itself and is scored for mantle frames only.
 
 The distance tests run inside the time loop (`distance_step`), one call per
 reconstruction time, and are scored afterwards (`score_distance_criterion`) so
@@ -18,6 +22,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pygplates
 from scipy.spatial import cKDTree
 
 from . import geo
@@ -246,6 +251,115 @@ def score_lithologies(model, data, p, times):
             value=r.abs_lat, unit="deg absolute paleolatitude", extent=r.n, extent_unit="occurrences",
             detail=f"{names.get(r.cls, r.cls)} at {r.abs_lat:.0f} deg paleolatitude, {limit}"))
     return series, issues, tab
+
+
+# ---------------------------------------------------------------------------- hot spots
+def hotspot_table(path):
+    """Read the table that attributes volcanic provinces to hot spots.
+
+    Columns: hotspot, lon, lat, class (`trail` or `lip`), keyword, basis. Lines
+    starting with `#` are comments. A hot spot must have the same position in
+    all of its rows."""
+    tab = pd.read_csv(path, comment="#", skipinitialspace=True)
+    tab.columns = [c.strip() for c in tab.columns]
+    missing = {"hotspot", "lon", "lat", "class", "keyword"} - set(tab.columns)
+    if missing:
+        raise ValueError(f"{path}: column(s) missing: {', '.join(sorted(missing))}")
+    for c in ("hotspot", "class", "keyword"):
+        tab[c] = tab[c].astype(str).str.strip()
+    tab["keyword"] = tab["keyword"].str.upper()
+    moved = tab.groupby("hotspot")[["lon", "lat"]].nunique().max(axis=1)
+    if (moved > 1).any():
+        raise ValueError(f"{path}: more than one position given for {', '.join(moved[moved > 1].index)}")
+    return tab
+
+
+def _match_hotspots(labels, assoc):
+    """Row of the association table whose keyword each label contains (-1 for none; first row wins)."""
+    hit = {}
+    for lab in pd.unique(labels):
+        up = str(lab).upper()
+        hit[lab] = next((k for k, kw in enumerate(assoc["keyword"].values) if kw in up), -1)
+    return np.array([hit[lab] for lab in labels], dtype=int)
+
+
+def score_hotspots(model, data, p, times, assoc, shift_deg=0.0):
+    """Volcanic provinces against the hot spots that built them.
+
+    A hot spot is taken to stay where it is today in the frame of the model.
+    Every polygon attributed to a hot spot is reconstructed to its eruption age
+    and the distance from the hot spot to the polygon is measured (zero if the
+    hot spot lies inside). The distance is judged against the tolerance of the
+    class of the province: a chain built by a plume tail should pass over the
+    hot spot, a flood basalt province built by a plume head only within the
+    radius of the head. All polygons of one hot spot, class and time step count
+    as one observation.
+
+    `assoc` is the table of `hotspot_table`. `shift_deg` moves every hot spot
+    east by that angle about the spin axis before the comparison; it exists to
+    measure how the test responds to a frame that is wrong by a known amount
+    (docs/VALIDATION.md) and is 0 in a run.
+
+    Returns (series, issues, table of all polygons used)."""
+    empty = pd.DataFrame(columns=["time", "score", "n"])
+    parts = [data[ds] for ds in p["datasets"] if ds in data]
+    if not parts:
+        return empty, [], pd.DataFrame()
+    df = pd.concat(parts, ignore_index=True)
+    df = df[df["in_range"] & np.isfinite(df["pid"]) & (df["age"] >= float(p.get("min_age_myr", 0.0)))]
+    row = _match_hotspots(df["label"].values, assoc) if len(df) else np.array([], dtype=int)
+    df = df[row >= 0].reset_index(drop=True)
+    row = row[row >= 0]
+    if not len(df):
+        return empty, [], pd.DataFrame()
+    df["hotspot"] = assoc["hotspot"].values[row]
+    df["cls"] = assoc["class"].values[row]
+    spot = geo.lonlat_to_xyz(assoc["lon"].values[row] + shift_deg, assoc["lat"].values[row])
+    site = df[["x", "y", "z"]].values
+    dist = np.full(len(df), np.nan)
+    plon, plat = np.full(len(df), np.nan), np.full(len(df), np.nan)
+    for i, (age, pid, ring) in enumerate(zip(np.round(df["age"].values), df["pid"].values, df["ring"].values)):
+        R = model.rotation(age, int(pid), model.anchor)
+        if R is None:
+            continue
+        # the hot spot is carried back into the present-day position of the plate (R is orthogonal)
+        back = pygplates.PointOnSphere(*(R.T @ spot[i]))
+        dist[i] = geo.EARTH_RADIUS_KM * pygplates.GeometryOnSphere.distance(
+            pygplates.PolygonOnSphere([pygplates.PointOnSphere(*v) for v in ring]), back,
+            geometry1_is_solid=True)
+        lo, la = geo.xyz_to_lonlat(R @ site[i])
+        plon[i], plat[i] = lo[0], la[0]
+    df["dist"], df["plon"], df["plat"] = dist, plon, plat
+    df = df[np.isfinite(dist)]
+    if not len(df):
+        return empty, [], pd.DataFrame()
+    score = np.full(len(df), np.nan)
+    for cls, c in p["classes"].items():
+        m = df["cls"].values == cls
+        score[m] = ramp(df["dist"].values[m], c["ok_km"], c["bad_km"])
+    df["p"] = score
+    tab = df[np.isfinite(score)].drop(columns="ring")
+    # one observation per hot spot, class and time step; it is located where its worst polygon lies
+    tab = tab.sort_values("dist", ascending=False)
+    cl = tab.groupby(["t_near", "hotspot", "cls"], sort=True).agg(
+        p=("p", "mean"), dist=("dist", "median"), dist_max=("dist", "max"), n=("p", "size"),
+        pid=("pid", "first"), plon=("plon", "first"), plat=("plat", "first"),
+        region=("region", "first"), label=("label", "first")).reset_index()
+    series = cl.groupby("t_near").agg(score=("p", "mean"), n=("p", "size"),
+                                      distance_median_km=("dist", "median")).reset_index()
+    series = series.rename(columns={"t_near": "time"})
+    nt = cl.groupby("t_near")["p"].transform("size")
+    bad = cl[cl["p"] < 1]
+    kind = {"trail": "chain", "lip": "province"}
+    issues = []
+    for r, n_t in zip(bad.itertuples(), nt[bad.index]):
+        issues.append(dict(
+            time=r.t_near, criterion="hotspot_tracks", loss=(1 - r.p) / n_t, lon=r.plon, lat=r.plat,
+            plate_a_id=r.pid, plate_b_id=np.nan, plate_a=model.plate_name(r.pid), plate_b="",
+            feature=r.label, region=r.region, value=r.dist, unit="km",
+            extent=r.n, extent_unit="polygons",
+            detail=f"volcanic {kind.get(r.cls, r.cls)} erupts {r.dist:.0f} km from the {r.hotspot} hot spot"))
+    return series, issues, tab.sort_values(["hotspot", "cls", "age"]).reset_index(drop=True)
 
 
 # ------------------------------------------------------------------------ distance tests

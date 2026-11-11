@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from plateqc import criteria_data, criteria_kinematic, geo, paleomag, scoring  # noqa: E402
+from plateqc import criteria_data, criteria_kinematic, geo, mantle, paleomag, scoring  # noqa: E402
 
 
 class _Model:
@@ -205,6 +205,101 @@ def test_latitude_belts():
                        [1, 1, 0.5, 0, 0])
     assert np.allclose(criteria_data._belt_score(np.array([80.0, 40.0, 30.0, 20.0, 5.0]), cold),
                        [1, 1, 0.5, 0, 0])
+
+
+class _SpinModel:
+    """Stand-in for a plate model in which every plate turns about the spin axis at 1 deg/Myr, eastward
+    back in time."""
+    frame = "mantle"
+    anchor = 0
+
+    def rotation(self, t, pid, anchor=None):
+        """Rotation about the spin axis by t degrees."""
+        a = np.radians(t)
+        return np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
+
+    def plate_name(self, pid):
+        """Name of a plate."""
+        return f"plate {int(pid)}"
+
+
+def _square(lon, lat, half=1.0):
+    """Outline of a small square around a point, as unit vectors."""
+    return geo.lonlat_to_xyz([lon - half, lon + half, lon + half, lon - half],
+                             [lat - half, lat - half, lat + half, lat + half])
+
+
+def _provinces():
+    """Two volcanic provinces of one hot spot at (30 E, 0 N): a chain segment that the model carries
+    onto the hot spot at its age of 20 Ma, and one of 40 Ma that ends up 10 degrees short of it."""
+    rows = []
+    for label, age, lon in (("TEST CHAIN A", 20.0, 10.0), ("TEST CHAIN B", 40.0, -20.0)):
+        x, y, z = geo.lonlat_to_xyz([lon], [0.0])[0]
+        rows.append(dict(ds="vp", id=label, label=label, age=age, t_near=age, in_range=True, pid=1.0,
+                         lon=lon, lat=0.0, x=x, y=y, z=z, region="test", ring=_square(lon, 0.0)))
+    assoc = pd.DataFrame({"hotspot": ["Test"], "lon": [30.0], "lat": [0.0], "class": ["trail"],
+                          "keyword": ["TEST CHAIN"]})
+    p = {"datasets": ["vp"], "min_age_myr": 1, "classes": {"trail": {"ok_km": 500, "bad_km": 1500}}}
+    return {"vp": pd.DataFrame(rows)}, assoc, p
+
+
+def test_hotspot_distance_and_losses():
+    """A province carried onto its hot spot scores 1; one that misses is scored by its distance, and the
+    losses of the issues add up to 1 - score."""
+    data, assoc, p = _provinces()
+    series, issues, tab = criteria_data.score_hotspots(_SpinModel(), data, p, np.array([0.0, 20.0, 40.0]), assoc)
+    tab = tab.set_index("label")
+    assert tab.loc["TEST CHAIN A", "dist"] < 1.0 and tab.loc["TEST CHAIN A", "p"] == 1.0
+    deg = geo.EARTH_RADIUS_KM * np.radians(1.0)
+    assert abs(tab.loc["TEST CHAIN B", "dist"] - 9 * deg) < 2.0          # 10 deg less the half-width
+    s = series.set_index("time")["score"]
+    assert s[20.0] == 1.0 and abs(s[40.0] - (1500 - 9 * deg) / 1000) < 0.01
+    assert len(issues) == 1 and abs(issues[0]["loss"] - (1 - s[40.0])) < 1e-12
+
+
+def test_hotspot_test_sees_a_turned_frame():
+    """Turning the hot spots by 20 degrees takes the credit from a province that fitted."""
+    data, assoc, p = _provinces()
+    series, _, _ = criteria_data.score_hotspots(_SpinModel(), data, p, np.array([0.0, 20.0, 40.0]), assoc,
+                                                shift_deg=20.0)
+    assert series.set_index("time")["score"][20.0] < 0.1
+
+
+class _TrenchSnap:
+    """Stand-in for a snapshot with one trench along the meridian 40 E, overriding plate to the east."""
+    def __init__(self, t):
+        """Trench points every degree between 30 S and 30 N."""
+        lat = np.arange(-30.0, 31.0)
+        xyz = geo.lonlat_to_xyz(np.full(len(lat), 40.0), lat)
+        east = np.cross([0, 0, 1.0], xyz)
+        east /= np.linalg.norm(east, axis=1)[:, None]
+        self.t = float(t)
+        self.trenches = pd.DataFrame({"x": xyz[:, 0], "y": xyz[:, 1], "z": xyz[:, 2], "nx": east[:, 0],
+                                      "ny": east[:, 1], "nz": east[:, 2], "over_sign": 1,
+                                      "length_km": 111.0})
+
+
+def test_trenches_find_the_slab_beneath_them():
+    """With a fast band in the tomography model just east of the trench, the model as it is fits
+    better than every copy turned about the spin axis."""
+    import tempfile
+    import xarray as xr
+    lat, lon = np.arange(-90.0, 90.5, 1.0), np.arange(-180.0, 180.5, 1.0)
+    v = np.full((len(lat), len(lon)), -0.2)
+    v[:, (lon >= 40) & (lon <= 46)] = 2.0                       # the slab
+    with tempfile.TemporaryDirectory() as tmp:
+        xr.Dataset({"dvs": (("lat", "lon"), v)}, coords={"lat": lat, "lon": lon}).to_netcdf(
+            Path(tmp) / "model_1000km.nc")
+        d = {"path": tmp, "pattern": "*.nc", "variable": "dvs", "min_depth_km": 650,
+             "sinking_cm_yr": [1.0, 1.5], "offset_km": 300, "shift_step_deg": 10}
+        cfg = {"_project_root": tmp}
+        assert np.allclose(mantle.depth_window(1000.0, d), (100.0, 1000.0 / 15.0))
+        assert mantle.slab_step(_TrenchSnap(50.0), d, cfg) == []    # too young for this depth
+        steps = [(t, mantle.slab_step(_TrenchSnap(t), d, cfg)) for t in (70.0, 80.0, 90.0, 100.0)]
+    summary, curves = mantle.summarise(steps, d)
+    a = summary[summary["slice"] == "all"].iloc[0]
+    assert a["n_better"] == 0 and a["best_shift_deg"] == 0 and a["z"] > 3
+    assert a["n_times"] == 4 and len(curves) == 2 * 36
 
 
 if __name__ == "__main__":

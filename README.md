@@ -18,7 +18,8 @@ largest shortcomings of the model by time, plate and region.
 | 3 | Boundary rates | spreading and convergence rates below plausible maxima | model only |
 | 3 | Arc magmatism | arc-type rocks on the overriding plate within reach of a trench | whole-rock geochemistry |
 | 4 | Climate lithologies | evaporites and calcretes, glacial deposits, bauxites and laterites in the latitude belt of their climate | lithology atlas |
-| 4 | Net rotation, trench migration | scored for models in a mantle reference frame | model only |
+| 4 | Net rotation, trench migration | the lithosphere as a whole rotates little and trenches move slowly; scored for models in a mantle reference frame | model only |
+| 4 | Hot-spot tracks | volcanic chains and flood basalts lie at their hot spot at the time they erupted; scored for models in a mantle reference frame | volcanic provinces |
 | 5 | Igneous zircon | zircon crystallisation ages within reach of a trench | zircon U-Pb compilation |
 | 5 | Metamorphism | low T/P rocks near trenches, intermediate T/P rocks near convergent boundaries | thermobaric gradients |
 | 5 | Ophiolites | ophiolites near a convergent boundary at their age | ophiolite table |
@@ -31,12 +32,15 @@ a metamorphic record; the global mean pole of each time window, which
 separates a paleolatitude misfit shared by all plates from the misfit of a
 single plate; the hemisphere the model chooses for each plate, with every
 change of hemisphere between successive data windows; continental plates that
-stay above 15 cm/yr for more than 10 Myr; and the plate mosaic as a whole
-(plate count and sizes, boundary lengths, crust produced and consumed).
+stay above 15 cm/yr for more than 10 Myr; the plate mosaic as a whole
+(plate count and sizes, boundary lengths, crust produced and consumed); and
+the fit of the trenches to the fast seismic anomalies in the lower mantle,
+measured against the same model turned about the spin axis.
 
 A model that consists of rotations and continental polygons only is scored on
-the five criteria that need no plate boundaries: continental overlap,
-kinematic continuity, paleolatitude, plate speed and climate lithologies. `docs/METHODS.md` describes every criterion, threshold
+the criteria that need no plate boundaries: continental overlap, kinematic
+continuity, paleolatitude, plate speed, climate lithologies and, in a mantle
+frame, hot-spot tracks. `docs/METHODS.md` describes every criterion, threshold
 and formula; `docs/VALIDATION.md` records how the workflow was benchmarked.
 
 ## Documentation
@@ -61,6 +65,7 @@ plate_model_QC/
 ├── plateqc/            the Python package
 ├── config/
 │   ├── default.yaml    all criteria, ranks, thresholds and datasets
+│   ├── hotspot_provinces.csv   which volcanic province belongs to which hot spot
 │   └── models/         one small file per plate model
 ├── docs/               METHODS, VALIDATION, DECISIONS, ARCHITECTURE, OUTPUTS
 ├── tests/              fast checks of the scoring machinery
@@ -125,6 +130,7 @@ frame, 0-1000 Ma); `ScoteseWright2018`, `TorsvikCocks2017` and `Li2008`
 | `diagnostic_events.csv.gz`, `diagnostic_episodes.csv` | unsupported subduction and modelled collisions |
 | `data_<criterion>.csv.gz` | per-datum results of the data criteria (for example every pole with observed and modelled paleolatitude) |
 | `paleomag_frame.csv`, `paleomag_plates.csv`, `paleomag_hemisphere.csv` | global mean pole of each window; each plate's paleolatitude residual with and without the common offset; signed latitude of each plate and its changes of hemisphere |
+| `slab_tomography.csv`, `slab_tomography_shifts.csv` | seismic anomaly beneath the trenches per depth, for the model and for the model turned about the spin axis |
 | `issues_overlay.gpmlz` | the largest issues of every time as point features; load into GPlates on top of the model, each feature shows only at its own time |
 | `figures/` | figures of the report as PNG and PDF |
 | `run_config.yaml`, `run_manifest.json`, `run.log` | exact configuration, software versions, input files and log |

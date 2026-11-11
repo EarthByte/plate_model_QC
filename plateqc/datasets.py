@@ -5,7 +5,8 @@ Every loader returns a pandas DataFrame with one row per datum and the columns
     ds, id, label, lon, lat, age, age_min, age_max, pid, cls, region, x, y, z
 
 (present-day position, age in Ma, plate ID in the model being tested). Pole
-datasets add pole_lon, pole_lat, a95 and q.
+datasets add pole_lon, pole_lat, a95 and q; polygon datasets add area_km2 and
+ring, the outline of the polygon.
 """
 from __future__ import annotations
 
@@ -75,6 +76,38 @@ def _load_gpml_points(path, dcfg):
             for pt in geom.get_points():
                 lat, lon = pt.to_lat_lon()
                 rows.append(dict(base, lon=lon, lat=lat))
+    return _apply_filters(pd.DataFrame(rows), dcfg)
+
+
+def _load_gpml_polygons(path, dcfg):
+    """Polygon features of a GPML or GPMLZ file, one row per polygon.
+
+    The position is a point inside the polygon, the age the FROMAGE attribute
+    or else the begin of the valid time, and the label the first of
+    `label_attributes` that is not empty. `ring` keeps the outline as unit
+    vectors (n, 3) so that distances to the polygon itself can be measured;
+    `area_km2` is its area. `filters` can refer to `age` and `area_km2`."""
+    rows = []
+    label_attrs = dcfg.get("label_attributes", ["NAME", "DESCR"])
+    r2 = geo.EARTH_RADIUS_KM ** 2
+    for i, feat in enumerate(pygplates.FeatureCollection(str(path))):
+        attrs = feat.get_shapefile_attributes() or {}
+        begin, _ = feat.get_valid_time()
+        age = attrs.get("FROMAGE", begin)
+        if age is None or not np.isfinite(float(age)):
+            continue
+        label = next((str(attrs[a]).strip() for a in label_attrs if str(attrs.get(a) or "").strip()),
+                     feat.get_name() or "")
+        base = dict(label=label, age=float(age), age_min=float(age), age_max=float(age),
+                    pid_embedded=feat.get_reconstruction_plate_id())
+        for a in dcfg.get("keep_attributes", []):
+            base[a] = attrs.get(a)
+        for k, geom in enumerate(feat.get_geometries()):
+            if not isinstance(geom, pygplates.PolygonOnSphere):
+                continue
+            lat, lon = geom.get_interior_centroid().to_lat_lon()
+            rows.append(dict(base, id=f"{i}_{k}", lon=lon, lat=lat, area_km2=geom.get_area() * r2,
+                             ring=np.array([p.to_xyz() for p in geom.get_exterior_ring_points()])))
     return _apply_filters(pd.DataFrame(rows), dcfg)
 
 
@@ -198,8 +231,9 @@ def _load_vgp(path, dcfg):
     return pd.DataFrame(rows)
 
 
-_LOADERS = {"gpml_points": _load_gpml_points, "gpmdb_csv": _load_gpmdb, "vgp_gpml": _load_vgp,
-            "csv_points": _load_csv_points, "boucot_csv": _load_boucot}
+_LOADERS = {"gpml_points": _load_gpml_points, "gpml_polygons": _load_gpml_polygons,
+            "gpmdb_csv": _load_gpmdb, "vgp_gpml": _load_vgp, "csv_points": _load_csv_points,
+            "boucot_csv": _load_boucot}
 
 
 def dataset_path(cfg, name):
@@ -228,6 +262,22 @@ def needed_datasets(cfg, model=None):
             if c.get("enabled", True) and (model is None or applicable(c, model)):
                 names += c.get("datasets", [])
     return sorted(set(names))
+
+
+def auxiliary_inputs(cfg, model=None):
+    """Inputs other than the datasets that the enabled criteria and diagnostics need.
+
+    Returns a list of (what, path): the table that attributes volcanic provinces
+    to hot spots and the folder of the tomography slices."""
+    from .scoring import applicable
+    out = []
+    c = cfg.get("criteria", {}).get("hotspot_tracks", {})
+    if c.get("enabled", False) and (model is None or applicable(c, model)):
+        out.append(("hot-spot table", resolve_path(cfg, c["associations"])))
+    d = cfg.get("diagnostics", {}).get("slab_tomography", {})
+    if d.get("enabled", False) and (model is None or applicable(d, model)):
+        out.append(("tomography", resolve_path(cfg, d["path"])))
+    return out
 
 
 def load_all(cfg, model, log=print):

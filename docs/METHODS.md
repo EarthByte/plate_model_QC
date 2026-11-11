@@ -35,7 +35,8 @@ criteria that need plate boundaries (topology, boundary kinematics, boundary
 rates, arc magmatism, igneous zircon, metamorphism, ophiolites, net rotation,
 trench migration) are left out, and the quality factor is the weighted mean of
 the remaining ones: continental overlap, kinematic continuity, paleolatitude,
-plate speed and climate-sensitive lithologies. A model that has plate
+plate speed, climate-sensitive lithologies and, in a mantle frame, hot-spot
+tracks. A model that has plate
 boundaries can be evaluated without them (`topologies: false`), which puts it
 on the same footing as a rotation-only model.
 
@@ -114,7 +115,11 @@ speeds up to 3 cm/yr and 0 from 10 cm/yr, weighted by trench length.
 
 Net rotation and trench migration describe motion relative to the mantle. They
 enter the quality factor only for models whose reference frame is declared as
-`mantle`; for other models they are computed and reported as diagnostics.
+`mantle`; for other models they are computed and reported as diagnostics. The
+same holds for the hot-spot tracks described below. These three criteria are
+what a mantle frame is judged by in addition to everything else: the first two
+ask whether the frame is geodynamically plausible, the third whether it agrees
+with the volcanic record of the mantle beneath.
 
 ## Criteria that use observations
 
@@ -170,6 +175,37 @@ fits best; it then counts at each of these times with the weight 1/(number of
 times), so that its evidence is spread over the interval instead of being
 attached to one arbitrary time. Clusters use 2° cells. The test is independent
 of the paleomagnetic data: it reads latitude from the rock record.
+
+**Hot-spot tracks (rank 4, mantle frames).** Source: the volcanic provinces of
+Johansson et al. (2018), polygons of large igneous provinces and volcanic
+chains with their eruption ages, as distributed with the GPlately-pyGMT
+tutorials. A plume that rises from the deep mantle builds a flood basalt
+province or an oceanic plateau where its head arrives, and an age-progressive
+chain where a plate moves over its tail. In a frame fixed to the mantle a
+province reconstructed to the age at which it erupted therefore lies at its hot
+spot. The table `config/hotspot_provinces.csv` attributes the polygons to 14
+hot spots through 36 keywords that occur in their names: Hawaii, Louisville,
+Easter, Tristan da Cunha, Great Meteor, Samoa, Kerguelen, Réunion, Galápagos,
+Marquesas, Iceland, Afar, Yellowstone and Marion, at the present positions
+given by Whittaker et al. (2015). The table holds chains whose ages rest on
+radiometric dates and provinces whose hot spot is not in dispute. Chains with
+extrapolated or unsourced ages and provinces with a disputed source are left
+out, and so are polygons without an age, which the dataset stores with age 0.
+Each polygon older than 1 Ma is reconstructed to its age in the frame of the
+model, and the distance from the hot spot to the polygon is measured; it is
+zero where the hot spot lies inside. A chain scores 1 up to 500 km and 0 from
+1500 km. A flood basalt province or plateau scores 1 up to 1000 km and 0 from
+2000 km, because a plume head spreads to a radius of about 1000 km beneath the
+lithosphere (Campbell & Griffiths, 1990). All polygons of one hot spot, class
+and time step form one observation, so the evidence count of a time step is
+the number of hot spots with dated volcanism of that age; the record ends at
+135 Ma. The hot spots are held at their present positions. They do move, by a
+few hundred kilometres in 100 Myr and by more in the case of Hawaii before
+50 Ma (Tarduno et al., 2003; Doubrovine et al., 2012). The tolerances leave
+room for this, and a chain that misses its hot spot by 1000 km is beyond what
+hot-spot motion explains. In a rotation-only model only the provinces on
+continental crust can be reconstructed. That leaves flood basalts with their
+wide tolerance, and the criterion then detects gross errors only.
 
 **Igneous zircon (rank 5).** Source: igneous zircon U-Pb ages of Wu et al.
 (2023), tested like arc magmatism.
@@ -248,11 +284,38 @@ equator, the switch is listed with the latitudinal speed that the crossing
 requires according to the poles and with the latitudinal travel that the same
 hemisphere would have saved.
 
+**Subduction zones against mantle tomography.** Slabs sink through the lower
+mantle nearly vertically, at 1 to 1.5 cm/yr on average (van der Meer et al.,
+2010; Butterworth et al., 2014), so the seismically fast material at depth z
+marks where subduction took place a time z/v ago. The diagnostic uses the
+S-velocity anomalies of the tomography model REVEAL (Thrastarson et al., 2024)
+at nine depths from 650 to 2500 km, each depth slice divided by its
+area-weighted RMS. A slice is compared with the trenches of all evaluated
+times between z/(1.5 cm/yr) and z/(1.0 cm/yr). The anomaly is sampled 300 km
+from each trench point on the overriding side, where a dipping slab enters the
+lower mantle, and averaged with trench length as weight. The mean over the
+nine depths is the statistic of the model. On its own it has no scale: fast
+anomalies are not all slabs, and not every former trench has a slab left
+beneath it. The scale comes from the model itself. The same trenches are
+turned about the spin axis in steps of 10°, which keeps their lengths, shapes
+and latitudes, and the statistic is computed again for each of the 35 turned
+copies. The report gives the statistic of the model, the mean and standard
+deviation of the copies, the distance z of the model from that mean in
+standard deviations, the number of copies that fit better and the
+best-fitting shift. A frame fixed to the mantle should fit better than nearly
+all of its turned copies. The test reaches back 250 Myr, the age of the slabs
+at 2500 km for the slowest sinking rate, and it recognises a frame displaced
+in longitude by some tens of degrees, not by a few degrees. A model in a
+paleomagnetic frame is put through the same test for comparison; such a frame
+does not fix longitude and is not expected to pass.
+
 The lists of unsupported subduction and of collisions show where the model
 implies a rock record and none is found in the compilations. They do not enter
 the quality factor because an unpreserved or unsampled record is weak evidence
 against a reconstruction. The global mean pole and the hemispheres do not
 enter it because the paleolatitude criterion already scores the same poles.
+The tomography test does not enter it because it yields one number for the
+whole model instead of a score through time, and resolves large errors only.
 
 ## Quality factor
 
@@ -297,6 +360,22 @@ quality lost by the model.
 ## References
 
 Boucot, A.J., Chen, X. & Scotese, C.R. (2013). *Phanerozoic Paleoclimate: An Atlas of Lithologic Indicators of Climate*. SEPM Concepts in Sedimentology and Paleontology 11.
+
+Butterworth, N.P. et al. (2014). Geological, tomographic, kinematic and geodynamic constraints on the dynamics of sinking slabs. *Journal of Geodynamics* 73, 1-13.
+
+Campbell, I.H. & Griffiths, R.W. (1990). Implications of mantle plume structure for the evolution of flood basalts. *Earth and Planetary Science Letters* 99, 79-93.
+
+Doubrovine, P.V., Steinberger, B. & Torsvik, T.H. (2012). Absolute plate motions in a reference frame defined by moving hot spots in the Pacific, Atlantic, and Indian oceans. *Journal of Geophysical Research* 117, B09101.
+
+Johansson, L., Zahirovic, S. & Müller, R.D. (2018). The interplay between the eruption and weathering of Large Igneous Provinces and the deep-time carbon cycle. *Geophysical Research Letters* 45. https://doi.org/10.1029/2017GL076691
+
+Tarduno, J.A. et al. (2003). The Emperor Seamounts: southward motion of the Hawaiian hotspot plume in Earth's mantle. *Science* 301, 1064-1069.
+
+Thrastarson, S. et al. (2024). REVEAL: a global full-waveform inversion model. *Bulletin of the Seismological Society of America* 114, 1392-1406.
+
+van der Meer, D.G., Spakman, W., van Hinsbergen, D.J.J., Amaru, M.L. & Torsvik, T.H. (2010). Towards absolute plate motions constrained by lower-mantle slab remnants. *Nature Geoscience* 3, 36-40.
+
+Whittaker, J.M. et al. (2015). Long-term interaction between mid-ocean ridges and mantle plumes. *Nature Geoscience* 8, 479-483.
 
 Li, Z.X. et al. (2008). Assembly, configuration, and break-up history of Rodinia: A synthesis. *Precambrian Research* 160, 179-210.
 

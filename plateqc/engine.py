@@ -9,8 +9,8 @@ import numpy as np
 import pandas as pd
 
 from . import criteria_data as cd
-from . import datasets, paleomag, scoring
-from .config import times_from_config
+from . import datasets, mantle, paleomag, scoring
+from .config import resolve_path, times_from_config
 from .criteria_kinematic import KINEMATIC, global_budget
 from .model import PlateModel
 from .snapshot import Snap
@@ -29,7 +29,7 @@ def _init_worker(cfg, data):
 def _process_time(t):
     """All per-time work for one reconstruction time; never raises."""
     cfg, data, model = _W["cfg"], _W["data"], _W["model"]
-    out = dict(time=float(t), metrics=[], issues=[], dist=None, events=[], error=None)
+    out = dict(time=float(t), metrics=[], issues=[], dist=None, events=[], slab=[], error=None)
     try:
         snap = Snap(model, t, cfg)
         for name, func in KINEMATIC.items():
@@ -43,6 +43,9 @@ def _process_time(t):
             out["metrics"].append(("global_budget", global_budget(snap)))
         if model.has_topology:
             out["dist"] = cd.distance_step(snap, data, cfg)
+        d = cfg.get("diagnostics", {}).get("slab_tomography", {})
+        if d.get("enabled", False) and scoring.applicable(d, model):
+            out["slab"] = mantle.slab_step(snap, d, cfg)
         for name, func in (("subduction_support", cd.subduction_support), ("collisions", cd.collisions)):
             d = cfg.get("diagnostics", {}).get(name, {})
             if d.get("enabled", False) and scoring.applicable(d, model):
@@ -65,6 +68,10 @@ def run(cfg, nproc=1, log=print):
     skipped = scoring.not_applicable(cfg, model)
     if skipped:
         log("  model without plate boundaries: not evaluated: " + ", ".join(skipped))
+    for what, path in datasets.auxiliary_inputs(cfg, model):
+        if not path.exists():
+            raise FileNotFoundError(f"{what}: {path} does not exist (run 'python -m plateqc check' to list "
+                                    f"what a run needs)")
     data = cd.prepare(datasets.load_all(cfg, model, log), cfg, times)
     log(f"  datasets ready ({_time.time() - t0:.0f} s)")
 
@@ -127,6 +134,13 @@ def run(cfg, nproc=1, log=print):
             extra.append(s.assign(criterion="climate_lithology"))
             issues += iss
             tables["climate_lithology"] = tab
+    c = cfg["criteria"].get("hotspot_tracks", {})
+    if c.get("enabled", False) and scoring.applicable(c, model):
+        assoc = cd.hotspot_table(resolve_path(cfg, c["associations"]))
+        s, iss, tab = cd.score_hotspots(model, data, c, times, assoc)
+        extra.append(s.assign(criterion="hotspot_tracks"))
+        issues += iss
+        tables["hotspot_tracks"] = tab
     n_unrec = 0
     if len(records):
         n_unrec = int((~records.drop_duplicates(["ds", "i"])["ok"]).sum())
@@ -138,11 +152,19 @@ def run(cfg, nproc=1, log=print):
             issues += iss
             tables[name] = tab
     for s in extra:
+        if not len(s):                       # a criterion without data in the time range of the run
+            continue
         for col in s.columns:
             if col not in ("time", "criterion"):
                 metrics = pd.concat([metrics, pd.DataFrame({
                     "time": s["time"], "criterion": s["criterion"], "metric": col, "value": s[col]})])
         series = pd.concat([series, s[["time", "criterion", "score", "n"]]], ignore_index=True)
+
+    mt = {}
+    d = cfg.get("diagnostics", {}).get("slab_tomography", {})
+    if d.get("enabled", False) and scoring.applicable(d, model):
+        mt["slab_tomography"], mt["slab_tomography_shifts"] = mantle.summarise(
+            [(r["time"], r["slab"]) for r in results if r.get("slab")], d)
 
     issues = pd.DataFrame(issues)
     crit = scoring.criterion_table(cfg, model)
@@ -155,6 +177,6 @@ def run(cfg, nproc=1, log=print):
         f"{len(issues)} issues in {len(ep)} episodes")
     return dict(times=times, criteria=crit, series=series, metrics=metrics.reset_index(drop=True),
                 quality=quality, issues=issues, episodes=ep, events=events, event_episodes=ev_ep,
-                failures=failures, tables=tables, paleomag=pm, model=model, data=data,
+                failures=failures, tables=tables, paleomag=pm, mantle=mt, model=model, data=data,
                 info=dict(runtime_s=_time.time() - t0, n_unreconstructable=n_unrec, not_applicable=skipped,
                           dataset_sizes={k: int(len(v)) for k, v in data.items()}))

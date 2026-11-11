@@ -20,12 +20,14 @@ criterion. `METHODS.md` says what is computed and why; this file says where.
    `Snap` resolves the model once and exposes two tables, the boundary points
    and the grid. The model-only criteria (`criteria_kinematic.py`) and the
    distance measurements of the data criteria (`criteria_data.distance_step`)
-   are computed from them. Times are independent and are distributed over
+   are computed from them, and so is the tomography beneath the trenches
+   (`mantle.slab_step`). Times are independent and are distributed over
    worker processes with `--nproc`.
 5. **Scoring after the loop** (`criteria_data.py`, `paleomag.py`). The data
    criteria are scored once all times are known, so that each datum can be
-   judged at its best-fitting time: paleolatitude, lithologies and the
-   distance criteria. The diagnostics of the paleomagnetic frame follow.
+   judged at its best-fitting time: paleolatitude, lithologies, hot-spot
+   tracks and the distance criteria. The diagnostics of the paleomagnetic
+   frame and of the tomography test (`mantle.summarise`) follow.
 6. **Quality factor** (`scoring.py`). Ranks become weights, scores become
    moving-window means, the quality factor and the quality lost per criterion
    follow, every issue receives its share of the lost quality, and issues are
@@ -36,7 +38,8 @@ criterion. `METHODS.md` says what is computed and why; this file says where.
 
 `python -m plateqc report <folder>` repeats step 7 from the stored tables, and
 `python -m plateqc check <model.yaml>` runs steps 1 and 2 and lists what is
-missing.
+missing: datasets, the hot-spot table and the tomography slices
+(`datasets.auxiliary_inputs`).
 
 ## Modules
 
@@ -48,9 +51,10 @@ missing.
 | `snapshot.py` | `Snap`: boundary points and grid of one reconstruction time |
 | `geo.py` | spherical geometry, the scoring ramp, equal-area cells, region labels |
 | `criteria_kinematic.py` | criteria that need the model only; the plate-mosaic diagnostic |
-| `criteria_data.py` | criteria that use observations; subduction-support and collision diagnostics |
+| `criteria_data.py` | criteria that use observations, hot-spot tracks among them; subduction-support and collision diagnostics |
 | `paleomag.py` | global mean pole, plate residuals, hemisphere tracks |
-| `datasets.py` | loaders of the observational datasets |
+| `mantle.py` | subduction zones against tomography: loading of the depth slices, sampling beneath the trenches per time, comparison with the turned copies |
+| `datasets.py` | loaders of the observational datasets; list of the other inputs a run needs |
 | `scoring.py` | applicability, weights, quality factor, issue weighting, episodes |
 | `engine.py` | time loop and assembly of the results |
 | `figures.py` | all figures and the lettering check |
@@ -71,8 +75,10 @@ are unit vectors, and the boundary normal points to the left plate.
 `lon`, `lat` (present day), `age`, `age_min`, `age_max` (Ma), `pid` (plate ID
 in the model under test), `cls` (class within the dataset), `region`
 (present-day region, a label only) and `x`, `y`, `z`. Pole datasets add
-`pole_lon`, `pole_lat`, `a95`, `q` and `rocktype`. `criteria_data.prepare`
-adds `t_near` (the evaluated time nearest to the age), `in_range` and `tol`.
+`pole_lon`, `pole_lat`, `a95`, `q` and `rocktype`; polygon datasets add
+`area_km2` and `ring` (the outline as unit vectors), with `lon`, `lat` a point
+inside the polygon. `criteria_data.prepare` adds `t_near` (the evaluated time
+nearest to the age), `in_range` and `tol`.
 
 **Result of a criterion at one time.** Every model-only criterion is a
 function `f(snap, params)` that returns `(row, issues)`. `row` is a dictionary
@@ -103,6 +109,7 @@ frame of the model at that time), `plate_a_id`, `plate_b_id`, `plate_a`,
 | `arc_magmatism`, `arc_zircon`, `metamorphism`, `ophiolites` | distances per time, scored after the loop (`criteria_data`) | yes | any |
 | `climate_lithology` | after the loop, `criteria_data.score_lithologies` | no | paleomagnetic |
 | `net_rotation`, `trench_migration` | per time, `criteria_kinematic` | yes | scored in a mantle frame only |
+| `hotspot_tracks` | after the loop, `criteria_data.score_hotspots` | no | scored in a mantle frame only |
 
 ## Reference frames
 
@@ -110,10 +117,11 @@ Three settings of a model file decide how frames are handled.
 
 - `anchor_plate_id` is the frame in which the model is reconstructed. Plate
   speeds, net rotation, trench migration and all maps use it.
-- `frame` states what that frame is: `mantle` or `paleomag`. Net rotation and
-  trench migration carry `frames: [mantle]` in the configuration and are
-  scored only for a model that declares a mantle frame; for any other model
-  they are computed and reported with weight zero.
+- `frame` states what that frame is: `mantle` or `paleomag`. Net rotation,
+  trench migration and hot-spot tracks carry `frames: [mantle]` in the
+  configuration and are scored only for a model that declares a mantle frame;
+  for any other model they are computed and reported with weight zero. The
+  tomography diagnostic is computed for every model with plate boundaries.
 - The paleomagnetic frame gives latitudes relative to the spin axis, which
   paleolatitude, its diagnostics and the lithology belts need. It is either an
   anchor plate of the model's own rotation file (`paleomag_anchor_plate_id`)
@@ -122,9 +130,9 @@ Three settings of a model file decide how frames are handled.
   where this choice is resolved.
 
 A mantle-frame model is therefore scored on the same criteria as a
-paleomagnetic-frame model plus net rotation and trench migration. All criteria
-that describe relative plate motion or the fit to observations give the same
-result in both frames.
+paleomagnetic-frame model plus net rotation, trench migration and hot-spot
+tracks. All criteria that describe relative plate motion or the fit to
+observations of the lithosphere give the same result in both frames.
 
 ## Models without plate boundaries
 
@@ -142,8 +150,8 @@ plate-model-manager files, and set the name, the frame and the time range.
 Nothing else is needed.
 
 **A dataset.** Declare it under `datasets:` in `config/default.yaml` with a
-`kind`. Point data in GPML use `gpml_points`, any CSV table with position and
-age uses `csv_points`. A new file format needs a loader in `datasets.py` that
+`kind`. Point data in GPML use `gpml_points`, polygons with an age
+`gpml_polygons`, any CSV table with position and age `csv_points`. A new file format needs a loader in `datasets.py` that
 returns the columns `id`, `label`, `lon`, `lat`, `age`, `age_min`, `age_max`
 (and `cls` if the dataset has classes), registered in `_LOADERS`.
 

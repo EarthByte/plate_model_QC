@@ -37,7 +37,7 @@ the Caribbean, and Australia beneath Java.
 
 ## Scoring machinery
 
-`tests/test_core.py` (13 tests, a few seconds, no plate model needed) checks
+`tests/test_core.py` (16 tests, a few seconds, no plate model needed) checks
 that:
 
 - the grid is equal-area and the declustering cells have equal area;
@@ -59,7 +59,13 @@ that:
 - the latitude belts of the lithologies ramp as specified;
 - the common rotation is recovered exactly from velocities sampled on one
   eighth of the sphere and equals the net rotation on the whole sphere;
-- overlapping continental blocks are scored by the depth of the overlap.
+- overlapping continental blocks are scored by the depth of the overlap;
+- a volcanic province that the model carries onto its hot spot scores 1, one
+  that ends 10° away is scored by its distance, the losses add up to
+  1 - score, and turning the hot spots by 20° removes the credit;
+- trenches above a fast band in a synthetic tomography model fit better than
+  each of their 35 turned copies, and a time outside the age window of a depth
+  is not compared with it.
 
 For every criterion and time of the Cao2024 run the losses of the issues add
 up to 1 - score.
@@ -202,6 +208,133 @@ the paleomagnetic frame at half of them. Muller2022, evaluated over
 0-1000 Ma, has a median net rotation of 0.09°/Myr, a maximum of 0.41°/Myr and
 a trench-migration score of 0.88.
 
+## Hot-spot tracks
+
+543 polygons of the volcanic provinces of Johansson et al. (2018) are older
+than 1 Ma and attributed to one of 14 hot spots. They give 96 observations (one
+per hot spot, class and 5 Myr step) between 0 and 135 Ma.
+
+Median distance between a province at its eruption age and its hot spot, and
+mean score, in Muller2025 and in Cao2024. The two models have the same relative
+plate motions; Muller2025 is in a mantle frame, Cao2024 in a paleomagnetic
+frame.
+
+| Class | Age (Ma) | Polygons | Hot spots | Muller2025 (km) | Score | Cao2024 (km) | Score |
+|---|---|---|---|---|---|---|---|
+| Chains | 1-10 | 113 | 7 | 219 | 1.00 | 249 | 0.99 |
+| Chains | 10-30 | 89 | 7 | 358 | 0.97 | 577 | 0.88 |
+| Chains | 30-50 | 70 | 6 | 443 | 0.91 | 1034 | 0.46 |
+| Chains | 50-80 | 84 | 6 | 490 | 0.87 | 1442 | 0.27 |
+| Chains | 80-135 | 34 | 3 | 467 | 0.90 | 1116 | 0.38 |
+| Flood basalts, plateaus | 10-30 | 20 | 3 | 351 | 1.00 | 886 | 1.00 |
+| Flood basalts, plateaus | 30-50 | 13 | 2 | 664 | 0.99 | 638 | 1.00 |
+| Flood basalts, plateaus | 50-80 | 60 | 2 | 441 | 1.00 | 1578 | 0.47 |
+| Flood basalts, plateaus | 80-135 | 60 | 4 | 1038 | 0.88 | 848 | 0.86 |
+
+In the mantle frame the chains stay within 500 km of their hot spot in the
+median at all ages, which is what the tolerance of 500 km was set to. In the
+paleomagnetic frame they are 1000 to 1400 km away before 30 Ma. The criterion
+therefore tells the two frames apart on the chains: its mean score is 0.902
+for Muller2025, 0.907 for Muller2022 and 0.678 for Cao2024, where it is
+reported and not scored.
+
+Response to a frame that is wrong by a known amount, measured by turning the
+hot spots about the spin axis before the comparison (Muller2025; positive is
+east):
+
+| Shift (deg) | -30 | -20 | -10 | -5 | 0 | 5 | 10 | 20 | 30 |
+|---|---|---|---|---|---|---|---|---|---|
+| Mean score | 0.11 | 0.26 | 0.74 | 0.92 | 0.90 | 0.71 | 0.40 | 0.06 | 0.03 |
+
+An error of 10° in longitude costs between 0.16 and 0.50 of the score and one
+of 20° nearly all of it. Within 5° the test does not discriminate: the score
+at -5° equals the score of the model within its scatter.
+
+By hot spot, Muller2025 against Cao2024 (median distance in km, mean score):
+
+| Hot spot | Class | Polygons | Muller2025 | Score | Cao2024 | Score |
+|---|---|---|---|---|---|---|
+| Hawaii | chain | 56 | 756 | 0.77 | 1069 | 0.43 |
+| Louisville | chain | 40 | 431 | 0.99 | 1288 | 0.34 |
+| Tristan da Cunha | chain | 61 | 297 | 0.99 | 877 | 0.60 |
+| Great Meteor | chain | 62 | 428 | 0.98 | 1265 | 0.28 |
+| Easter | chain | 119 | 278 | 1.00 | 336 | 0.98 |
+| Samoa | chain | 11 | 262 | 0.98 | 329 | 0.95 |
+| Galápagos | chain | 17 | 173 | 1.00 | 120 | 1.00 |
+| Réunion | chain | 8 | 526 | 0.78 | 596 | 0.78 |
+| Kerguelen | chain | 13 | 946 | 0.56 | 390 | 0.99 |
+| Iceland | flood basalts | 68 | 378 | 1.00 | 1565 | 0.56 |
+| Kerguelen | plateau, flood basalts | 10 | 916 | 0.90 | 470 | 1.00 |
+| Marion | flood basalts | 42 | 1100 | 0.87 | 1016 | 0.83 |
+| Tristan da Cunha | flood basalts | 8 | 920 | 0.98 | 856 | 0.95 |
+| Réunion | flood basalts | 8 | 707 | 0.98 | 908 | 0.78 |
+| Afar | flood basalts | 14 | 695 | 0.99 | 655 | 1.00 |
+| Galápagos | flood basalts | 1 | 1140 | 0.86 | 2348 | 0.00 |
+
+Two chains do not fit the mantle frame of Muller2025. The Emperor seamounts and
+the older part of the Hawaiian ridge erupt 550 to 1240 km from Hawaii between
+76 and 20 Ma, and the Ninetyeast Ridge erupts 870 to 1120 km from Kerguelen
+between 91 and 50 Ma. Both are reported as shortcomings. Southward motion of
+the Hawaiian plume before 50 Ma accounts for part of the first.
+
+For the rotation-only models only the provinces on continents can be
+reconstructed: 8 observations for TorsvikCocks2017 (mean score 0.913), 29 for
+ScoteseWright2018 (0.942, not scored, the frame being paleomagnetic). With
+flood basalts and their tolerance of 1000 km alone, a paleomagnetic frame
+passes as well as a mantle frame; the criterion separates frames only where
+oceanic chains can be reconstructed.
+
+Attribution matters. With every province compared to the nearest of the 68 hot
+spots of Whittaker et al. (2015) instead of its own, 40% of the provinces of
+that compilation lie within 500 km of a hot spot in Muller2025 and 27% in
+Cao2024, against 10 ± 6% for the model turned about the spin axis: the nearest
+hot spot is often the wrong one, and the difference between the frames
+shrinks.
+
+## Subduction zones against mantle tomography
+
+Mean S-velocity anomaly of REVEAL beneath the trenches, in units of the RMS
+anomaly of each depth, nine depths from 650 to 2500 km, trenches of 250 to
+45 Ma, against the same trenches turned about the spin axis in steps of 10°:
+
+| Model | Frame | Model | Turned copies | z | Copies that fit better | Best shift |
+|---|---|---|---|---|---|---|
+| Muller2025 | mantle | +0.29 | +0.07 ± 0.09 | 2.4 | 0 of 35 | 0° |
+| Muller2022 | mantle | +0.29 | +0.07 ± 0.09 | 2.4 | 0 of 35 | 0° |
+| Cao2024 | paleomagnetic | +0.20 | +0.08 ± 0.09 | 1.3 | 3 of 35 | 10° west |
+
+The two mantle frames fit better than every turned copy of themselves; the
+paleomagnetic frame of the same plate motions does not. The separation is
+modest. A single depth slice gives z between -0.1 and 2.6 for Muller2025, so
+only the mean over the depths is interpreted, and the neighbouring shifts of
+±10° reach 0.16 to 0.21 against 0.29 for the model: the test recognises a
+frame that is tens of degrees off in longitude and no less.
+
+The two settings of the test were measured on this pair of models. Sampling at
+the trench itself gives z = 1.8 for both frames and does not separate them;
+sampling 300 km towards the overriding plate gives 2.4 for the mantle frame
+and 1.3 for the paleomagnetic frame, and 400 and 600 km give the same within
+0.3. A single sinking rate of 1.2 cm/yr in place of the range gives 2.5 to 2.7
+and 1.1 to 1.2 for offsets of 200 and 400 km.
+
+## A test that was measured and left out
+
+Large igneous provinces are said to erupt above the margins of the two large
+low-velocity provinces at the base of the mantle (Torsvik et al., 2006). The
+402 dated provinces of 15 to 300 Ma were reconstructed to their eruption age
+and the anomaly of REVEAL at 2500 km, its deepest slice in the tutorial data,
+was sampled beneath them. Muller2025 gives a mean of -0.29 RMS against
+-0.14 ± 0.19 for its turned copies (z = -0.8, six copies slower); Cao2024
+gives -0.44 against -0.18 ± 0.20 (z = -1.3). The provinces do lie above slow
+mantle more often than chance, but the paleomagnetic frame scores better than
+the mantle frame, so this statistic cannot tell a correct mantle frame from an
+incorrect one and is not part of plateqc.
+
+Torsvik, T.H., Smethurst, M.A., Burke, K. & Steinberger, B. (2006). Large
+igneous provinces generated from the margins of the large low-velocity
+provinces in the deep mantle. *Geophysical Journal International* 167,
+1447-1460.
+
 ## Climate-sensitive lithologies
 
 Absolute paleolatitude in Cao2024 of the occurrences of the atlas, at the
@@ -289,12 +422,12 @@ checks of all figures pass in every run.
 
 | Model | Range (Ma) | Criteria scored | Run time | Mean Q |
 |---|---|---|---|---|
-| Cao2024 | 0-1800 | 12 | 120 s | 0.947 |
-| Muller2025 | 0-1800 | 14 | 120 s | 0.952 |
-| Muller2022 | 0-1000 | 14 | 89 s | 0.944 |
-| ScoteseWright2018, rotation only | 0-540 | 5 | 13 s | 0.973 |
-| TorsvikCocks2017, rotation only | 0-540 | 5 | 48 s | 0.959 |
-| Li2008, rotation only | 530-1100 | 5 | 9 s | 0.930 |
+| Cao2024 | 0-1800 | 12 | 121 s | 0.947 |
+| Muller2025 | 0-1800 | 15 | 121 s | 0.952 |
+| Muller2022 | 0-1000 | 15 | 91 s | 0.944 |
+| ScoteseWright2018, rotation only | 0-540 | 5 | 14 s | 0.973 |
+| TorsvikCocks2017, rotation only | 0-540 | 6 | 49 s | 0.955 |
+| Li2008, rotation only | 530-1100 | 5 | 10 s | 0.930 |
 
 Mean scores of the criteria shared by all six models:
 
@@ -329,8 +462,10 @@ ratio: 0.93 to 1.21), the part taken up by boundaries of other types.
 
 ## Scope
 
-Net rotation and trench migration are scored for models in a mantle frame and
-reported as diagnostics otherwise. Thresholds are taken from the literature
+Net rotation, trench migration and hot-spot tracks are scored for models in a
+mantle frame and reported as diagnostics otherwise. The hot-spot record ends
+at 135 Ma and the tomography test at 250 Ma; before that a mantle frame is
+judged by net rotation and trench migration alone. Thresholds are taken from the literature
 cited in `METHODS.md` and from the benchmarks above; they are set in
 `config/default.yaml`. The lithology atlas covers the Phanerozoic, so the
 climate criterion is silent before 539 Ma. The ophiolite criterion rests on 40

@@ -1,0 +1,57 @@
+# Volcanic provinces and the hot spot each of them is attributed to.
+#
+# Used by the criterion `hotspot_tracks` (docs/METHODS.md). A polygon of the
+# volcanic-province dataset belongs to a hot spot if its name contains the
+# keyword (upper or lower case); the first matching row decides. Polygons that
+# match no row are not used.
+#
+#   hotspot   name of the hot spot
+#   lon, lat  its present position in degrees, as in the hot-spot compilation of
+#             Whittaker et al. (2015, Nature Geoscience 8, 479-483)
+#   class     trail = volcanic chain or ridge built by the plume tail
+#             lip   = flood basalts or plateau built by the plume head
+#   keyword   text that identifies the polygons in the dataset
+#   basis     source of the ages in the dataset, or of the attribution
+#
+# The list is deliberately short. It holds age-progressive chains whose ages
+# rest on published radiometric dates and large igneous provinces whose hot
+# spot is not in dispute. Chains with extrapolated or unsourced ages
+# (Tasmantid, Lord Howe, Caroline, Line Islands, Cook-Austral) and provinces
+# with a disputed source (Ontong Java, Karoo, Shatsky, Hess) are left out.
+hotspot,lon,lat,class,keyword,basis
+Hawaii,-155,19,trail,HAWAII,Duncan & Keller 2004; Sharp & Clague 2006
+Louisville,-141,-54,trail,LOUISVILLE,Koppers et al. 2004 2011 2012
+Easter,-108,-27,trail,SALA Y GOMEZ,O'Connor et al. 1995; Clouard & Bonneville 2005
+Tristan da Cunha,-12,-37,trail,TRISTAN DA CUNHA,O'Connor & le Roex 1992
+Tristan da Cunha,-12,-37,trail,WALVIS,O'Connor & Duncan 1990
+Great Meteor,-32,28,trail,NEW ENGLAND SEAMOUNTS,Duncan 1984
+Great Meteor,-32,28,trail,CORNER SEAMOUNTS,Tucholke & Smoot 1990
+Great Meteor,-32,28,trail,GREAT METEOR,Tucholke & Smoot 1990
+Great Meteor,-32,28,trail,CRUISER SEAMOUNT,Tucholke & Smoot 1990
+Great Meteor,-32,28,trail,PLATO SEAMOUNT,Tucholke & Smoot 1990
+Great Meteor,-32,28,trail,ATLANTIS SEAMOUNT,Tucholke & Smoot 1990
+Samoa,-168,-15,trail,SAMOA,Clouard & Bonneville 2005
+Kerguelen,69,-50,trail,NINETYEAST,Duncan 1978
+Kerguelen,69,-50,trail,90 RIDGE,Duncan 1978
+Reunion,56,-21,trail,CHAGOS-LACCADIVE,Duncan & Hargraves 1990
+Reunion,56,-21,trail,SEYCHELLS LIP,Duncan & Hargraves 1990 (Mascarene Plateau)
+Galapagos,-92,0,trail,GALAPAGOS,Sinton et al. 1996
+Galapagos,-92,0,trail,COCOS RIDGE,Werner et al. 1999
+Galapagos,-92,0,trail,CARNEGIE RIDGE,Meschede & Barckhausen 2001
+Galapagos,-92,0,trail,MALPELO RIDGE,Meschede & Barckhausen 2001
+Marquesas,-138,-10,trail,MARQUESAS,Clouard & Bonneville 2005
+Tristan da Cunha,-12,-37,lip,PARANA,Renne et al. 1992
+Tristan da Cunha,-12,-37,lip,ETENDEKA,Renne et al. 1996
+Reunion,56,-21,lip,DECCAN,Courtillot & Renne 2003
+Kerguelen,69,-50,lip,KERGUELEN,Coffin et al. 2002
+Kerguelen,69,-50,lip,BROKEN RIDGE,Coffin et al. 2002
+Kerguelen,69,-50,lip,RAJMAHAL,Kent et al. 2002
+Afar,39,7,lip,ETHIOPIAN FLOOD,Hofmann et al. 1997
+Afar,39,7,lip,YEMEN FLOOD,Baker et al. 1996
+Yellowstone,-111,44,lip,COLUMBIA RIVER,Hooper et al. 2002
+Galapagos,-92,0,lip,CARIBBEAN FLOOD,Loewen et al. 2013
+Iceland,-17,64,lip,E-GREEN,Storey et al. 2007
+Iceland,-17,64,lip,FAEROE RIDGE,Storey et al. 2007
+Iceland,-17,64,lip,N. ATLANTIC VOLCANIC PROVINCE,Storey et al. 2007
+Marion,38,-47,lip,CRETACEOUS VOLCANICS,Storey et al. 1995 (Madagascar)
+Marion,38,-47,lip,MADAGASCAR RIDGE,Storey et al. 1995

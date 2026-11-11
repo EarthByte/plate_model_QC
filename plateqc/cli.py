@@ -42,6 +42,10 @@ def check(a):
         good = p is not None and Path(p).exists()
         ok &= good
         print(f"  dataset {name:20s} {'ok     ' if good else 'MISSING'} {p}")
+    for what, p in datasets.auxiliary_inputs(cfg):
+        good = Path(p).exists()
+        ok &= good
+        print(f"  {what:28s} {'ok     ' if good else 'MISSING'} {p}")
     m = cfg["model"]
     if m.get("source", "files") == "files":
         for key in ("rotation_files", "topology_files", "static_polygons", "continental_polygons"):
