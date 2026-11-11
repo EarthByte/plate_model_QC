@@ -84,15 +84,15 @@ continental area, and depth of the grid nodes inside an overlap:
 
 | Model | Overlap at the youngest time | Median | Largest (Ma) | 95th pct. of depth | Deepest overlap |
 |---|---|---|---|---|---|
-| Cao2024 | 0.3% | 2.8% | 8.5% (240) | 67-135 km | 215 km |
-| Muller2025 | 0.3% | 2.8% | 8.5% (240) | polygons and relative motions of Cao2024 | |
+| Cao2024 | 0.3% | 2.8% | 8.5% (230) | 67-135 km | 215 km |
+| Muller2025 | 0.3% | 2.8% | 8.4% (230) | polygons and relative motions of Cao2024 | |
 | Muller2022 | 0.2% | 3.4% | 8.2% (240) | | |
 | ScoteseWright2018 | 0.0% | 4.9% | 6.4% (240) | 95-105 km | 189 km |
 | TorsvikCocks2017 | 0.2% | 1.3% | 2.3% | 46-63 km | 190 km |
 | Li2008 | 2.0% (530 Ma) | 3.3% | 4.1% (610) | 289-302 km | 387 km |
 
 The 95th percentile of depth is given for reconstructed times. Three models
-overlap most at 240 Ma, in the Pangea fit, by 6-8% of the continental area,
+overlap most at 230-240 Ma, in the Pangea fit, by 6-8% of the continental area,
 and their overlaps are shallow: 95% of the
 overlapping nodes lie within 135 km of the edge and none deeper than 215 km
 (South America and Africa, Australia and Antarctica, North America and
