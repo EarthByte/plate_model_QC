@@ -371,6 +371,40 @@ def test_trenches_find_the_slab_beneath_them():
     assert a["n_times"] == 4 and len(curves) == 2 * 36
 
 
+def test_videos_have_one_frame_size():
+    """Images of different sizes end on the same canvas, unscaled."""
+    import io
+    import shutil
+    import subprocess
+    import tempfile
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from plateqc import video
+    w, h = video.canvas()
+    assert w % 2 == 0 and h % 2 == 0 and w >= 20.0 / 2.54 * 110 and (w, h) == video.canvas(20.0, 110)
+    if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
+        return
+    images = []
+    for px in ((w - 16, h - 8), (w - 12, h - 8), (w - 16, h - 12)):
+        fig = plt.figure(figsize=(px[0] / 100.0, px[1] / 100.0), dpi=100)
+        buf = io.BytesIO()
+        fig.savefig(buf, format="png")
+        plt.close(fig)
+        images.append(buf.getvalue())
+    with tempfile.TemporaryDirectory() as tmp:
+        target = Path(tmp) / "test.mp4"
+        enc = video._encoder(target, 8)
+        for im in images:
+            enc.stdin.write(im)
+        enc.stdin.close()
+        assert enc.wait() == 0
+        out = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries",
+                              "stream=width,height,nb_read_frames", "-of", "csv=p=0", str(target)],
+                             capture_output=True, text=True).stdout.strip()
+    assert out == f"{w},{h},{len(images)}", out
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:

@@ -37,7 +37,7 @@ the Caribbean, and Australia beneath Java.
 
 ## Scoring machinery
 
-`tests/test_core.py` (19 tests, a few seconds, no plate model needed) checks
+`tests/test_core.py` (20 tests, a few seconds, no plate model needed) checks
 that:
 
 - the grid is equal-area and the declustering cells have equal area;
@@ -614,9 +614,17 @@ ratio: 0.93 to 1.21), the part taken up by boundaries of other types.
 
 The frames of the videos were drawn with PyGMT 0.19 and GMT 6.5 from frame
 data of Muller2025 (plate polygons) and TorsvikCocks2017 (continental polygons
-only), and encoded with ffmpeg: a frame takes 0.7 to 0.9 s per criterion at
-872 x 512 pixels. The signed latitude offset behind the paleolatitude videos
-and figures has a median size of 7° in Muller2025 over 2,936 plate-times.
+only), and encoded with ffmpeg: drawing a frame takes 0.7 to 0.9 s per
+criterion. The complete command was run on a workstation (macOS) for
+Muller2025, 0-1800 Ma at 5 Myr steps: the paleolatitude and arc-magmatism
+videos, 361 frames each at 8 frames per second, took about eight minutes on
+four processes, resolving the model included. The images of the two criteria
+differ by a few pixels in width (872 and 876 x 516, from the annotation of
+the colour bar); the encoder places every image on a canvas of 888 x 526
+pixels, and a test feeds it images of three sizes and checks the size and
+the number of frames of the result. The signed latitude offset behind the
+paleolatitude videos and figures has a median size of 7° in Muller2025 over
+2,936 plate-times.
 
 ## Scope
 

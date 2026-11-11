@@ -247,4 +247,7 @@ changed here first and in the code second.
 41. **A video run writes one file per criterion.** Frames are drawn into one
     temporary file per worker and streamed into the encoder; they are not kept.
     Thousands of image files would be slow to handle and are mistaken for
-    malicious activity by some endpoint protection software.
+    malicious activity by some endpoint protection software. The encoder
+    places every image on a canvas of fixed size, derived from the map width:
+    the size of a drawn image depends on its labels, and a video cannot change
+    size between frames.

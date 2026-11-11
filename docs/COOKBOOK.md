@@ -131,7 +131,9 @@ loses on them, continental crust, plate boundaries, velocity arrows and the
 issues. The paleolatitude and climate videos colour a plate by how far it is
 too far north (red) or south (blue). `--criteria paleolatitude,arc_magmatism`
 restricts the run, `--step 10` thins the frames. PyGMT and ffmpeg must be
-installed; a frame takes about a second per criterion.
+installed. Two criteria over 361 times take about eight minutes on four
+processes; all videos have the same frame size, so they can be shown side by
+side.
 
 ## 7. Run at full resolution
 

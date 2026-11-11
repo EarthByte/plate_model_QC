@@ -17,10 +17,14 @@ resolves the model again at every frame time and writes
 `videos/<criterion>.mp4` into the results folder. PyGMT (with GMT) and ffmpeg
 must be installed. Frames are not kept: each worker draws into one temporary
 file that it overwrites, and the images are streamed straight into ffmpeg, so
-a video run writes one file per criterion and nothing else.
+a video run writes one file per criterion and nothing else. All videos of
+one frame width have the same pixel size: every image is placed on a white
+canvas of fixed size, so that neither a wider label nor a longer legend can
+change the size of a frame.
 """
 from __future__ import annotations
 
+import math
 import multiprocessing as mp
 import os
 import shutil
@@ -36,7 +40,19 @@ from .snapshot import Snap
 
 BOUNDARY_STYLE = (("SubductionZone", "#0072B2", "Subduction zone"), ("MidOceanRidge", "#D55E00", "Ridge"),
                   (None, "gray35", "Other boundary"))
+FRAME_WIDTH_CM, FRAME_DPI = 20.0, 110
 _W = {}
+
+
+def canvas(width_cm=FRAME_WIDTH_CM, dpi=FRAME_DPI):
+    """Pixel size (width, height) of a video for maps `width_cm` wide.
+
+    The map (twice as wide as high) leaves 0.5 cm for annotation beside it and
+    2.1 cm for the heading, legend and colour bar; both numbers are even, as
+    the video encoding requires."""
+    def even(cm):
+        return 2 * math.ceil(cm / 2.54 * dpi / 2.0 - 1e-9)
+    return even(width_cm + 0.5), even(0.5 * width_cm + 2.1)
 
 
 def plate_loss(issues_t):
@@ -147,7 +163,7 @@ def _write_segments(path, polys, values=None, top=None):
     return len(polys)
 
 
-def render_frame(d, crit, score, path, vmax=0.2, width_cm=20.0, dpi=110, max_deg=20.0):
+def render_frame(d, crit, score, path, vmax=0.2, width_cm=FRAME_WIDTH_CM, dpi=FRAME_DPI, max_deg=20.0):
     """Draw one frame for one criterion with PyGMT and save it as PNG.
 
     Plates are filled by the score lost on them (white for none, saturating at
@@ -229,12 +245,17 @@ def _frames(t):
     return float(t), out
 
 
-def _encoder(target, fps):
-    """An ffmpeg process that turns PNG images on its standard input into an MP4 file."""
+def _encoder(target, fps, size=None):
+    """An ffmpeg process that turns PNG images on its standard input into an MP4 file.
+
+    Every image is placed near the top left of a white canvas of `size`
+    (width, height) pixels; an image larger than the canvas is reduced to fit."""
+    w, h = size or canvas()
+    fit = (f"scale={w}:{h}:force_original_aspect_ratio=decrease,"
+           f"pad={w}:{h}:min(8\\,ow-iw):min(4\\,oh-ih):color=white")
     return subprocess.Popen(
         ["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(fps), "-c:v", "png", "-i", "-",
-         "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2:color=white", "-c:v", "libx264", "-pix_fmt", "yuv420p",
-         "-crf", "20", str(target)], stdin=subprocess.PIPE)
+         "-vf", fit, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", str(target)], stdin=subprocess.PIPE)
 
 
 def make_videos(folder, criteria=None, step=None, fps=8, nproc=1, vmax=0.2, log=print, source=None):
