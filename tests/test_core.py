@@ -257,6 +257,20 @@ def test_hotspot_distance_and_losses():
     assert len(issues) == 1 and abs(issues[0]["loss"] - (1 - s[40.0])) < 1e-12
 
 
+def test_hotspot_drift_allowance_and_age_limit():
+    """The allowance for hot-spot motion is taken off the distance before it is judged, and a polygon
+    older than the age limit of its chain is not used."""
+    data, assoc, p = _provinces()
+    deg = geo.EARTH_RADIUS_KM * np.radians(1.0)
+    series, _, tab = criteria_data.score_hotspots(_SpinModel(), data, dict(p, drift_cm_yr=1.0),
+                                                  np.array([0.0, 20.0, 40.0]), assoc)
+    assert abs(series.set_index("time")["score"][40.0] - (1500 - (9 * deg - 400)) / 1000) < 0.01
+    assert abs(tab.set_index("label").loc["TEST CHAIN B", "tol_km"] - 900) < 1e-9
+    series, _, tab = criteria_data.score_hotspots(_SpinModel(), data, p, np.array([0.0, 20.0, 40.0]),
+                                                  assoc.assign(max_age=30.0))
+    assert list(tab["label"]) == ["TEST CHAIN A"] and list(series["time"]) == [20.0]
+
+
 def test_hotspot_test_sees_a_turned_frame():
     """Turning the hot spots by 20 degrees takes the credit from a province that fitted."""
     data, assoc, p = _provinces()

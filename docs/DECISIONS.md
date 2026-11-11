@@ -154,14 +154,21 @@ changed here first and in the code second.
     neighbour. The attribution is a short table in the repository
     (`config/hotspot_provinces.csv`), restricted to chains with radiometric
     ages and provinces with an undisputed source, so that a misfit points at
-    the model and not at the table.
+    the model and not at the table. For the same reason volcanism whose
+    position was not set by a plate moving over a plume alone stays out: the
+    Ninetyeast Ridge, which follows a fracture zone, and the Emperor
+    seamounts, which record the motion of the Hawaiian plume.
 
-28. **Hot spots are held where they are today.** A moving-hot-spot frame
-    needs a mantle-flow model, which is itself computed from a plate model.
-    Fixed hot spots keep the test independent of any such model. The
-    tolerances (500 km for a chain, 1000 km for a plume head) are wider than
-    the motion published for most hot spots, and the report names the chains
-    that exceed them.
+28. **Hot spots stand at their present position, with an allowance for their
+    motion.** Plumes are not stationary, and a correct mantle frame does not
+    put every province back on the present position of its hot spot. A
+    moving-hot-spot frame would account for this, but it needs a mantle-flow
+    model that is itself computed from a plate model, and the test would lose
+    its independence. Instead the distance a hot spot may have moved
+    (0.5 cm/yr times the age) is taken off before a misfit is judged. The
+    rate was fixed by measurement: it is the largest allowance at which a
+    mantle frame and a paleomagnetic frame of the same plate motions remain
+    clearly apart (docs/VALIDATION.md).
 
 29. **The tomography test takes its yardstick from the model.** The anomaly
     beneath the trenches means nothing by itself. Turning the model about the

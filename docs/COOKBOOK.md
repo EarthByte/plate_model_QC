@@ -1,0 +1,199 @@
+# Cookbook
+
+How to assess a plate model with `plateqc`, from the first check to a result
+that can be quoted. Follow the steps in order. All commands are run from the
+`plate_model_QC` folder.
+
+## 1. Get the pieces in place
+
+You need a Python environment with `pygplates`, `gplately`, `numpy`, `pandas`,
+`scipy`, `matplotlib` and `pyyaml`, and the GPlately-pyGMT tutorial suite next
+to this folder (`../GPlately-pyGMT-tutorials`): it holds the observational
+datasets and the cache of published plate models. Confirm that the workflow
+itself is sound before you look at any model:
+
+```
+python tests/test_core.py
+```
+
+Every test must be listed as `ok`.
+
+## 2. Describe the model
+
+A model is described by one small file in `config/models/`.
+
+- A published model that the plate model manager knows: copy `Cao2024.yaml`
+  and change `name` and `pmm_name`.
+- Your own model, or one under construction: copy
+  `_template_local_files.yaml` and enter the paths of the rotation files, the
+  plate-boundary files, the static polygons and the continental polygons.
+
+Four entries decide what the assessment means. Get them right before running
+anything.
+
+| Entry | What to enter | What it decides |
+|---|---|---|
+| `anchor_plate_id` | the plate ID the model is reconstructed relative to | the frame of all maps, plate speeds, net rotation and trench motion |
+| `frame` | `mantle` if that frame is meant to be fixed to the mantle, `paleomag` if it is fixed to the spin axis | whether net rotation, trench migration and hot-spot tracks are scored |
+| `paleomag_anchor_plate_id` or `paleomag_rotation` | where latitudes relative to the spin axis come from: an anchor plate of the same rotation file, or the rotation file of the companion model with the same relative motions | paleolatitude and climate lithologies; without it they are skipped |
+| `max_age` and `time` | the oldest time with rotations, and the range to assess | no rotation is extrapolated beyond the model |
+
+Declare the frame the model was built in, not the one you would like it to
+pass. A paleomagnetic frame declared as `mantle` is charged for net rotation
+it was never meant to avoid, and a mantle frame declared as `paleomag` escapes
+the three tests that are specific to it.
+
+For a model without plate boundaries, leave out `topology_files`. To put a
+topological model on the same footing as a rotation-only one, set
+`topologies: false`.
+
+## 3. Check before you run
+
+```
+python -m plateqc check config/models/MyModel.yaml
+```
+
+The last line must read `READY`. Anything marked `MISSING` is a file the run
+would stop on. The lines about the plate-model server only matter if the
+model has to be downloaded; a model already in the cache loads without it.
+
+## 4. Run a pilot
+
+Never start with the full run. A pilot at coarse steps takes a minute or two
+and shows whether the set-up is right:
+
+```
+python -m plateqc run config/models/MyModel.yaml --step 5 --nproc 4 --tag pilot
+```
+
+Read the log on the screen (it is also kept as `run.log`) before the report:
+
+- `frame:` is what you declared.
+- Each `dataset` line gives the number of data and how many fall `outside the
+  static polygons`. A large number there means the static polygons do not
+  cover the continents, and the data criteria rest on fewer data than you
+  think.
+- `not evaluated:` lists the criteria that were left out because the model
+  has no plate boundaries. Check that this is what you expect.
+- A `WARNING ... failed` line names a reconstruction time that could not be
+  resolved. That is a defect of the model at that time; open it in GPlates.
+
+## 5. Read the report in this order
+
+Open `results/MyModel/pilot/report.html`.
+
+1. **The criteria table.** It says which criteria were scored, with what
+   weight, and which were computed but not scored and why. Everything that
+   follows depends on this list.
+2. **Quality through time.** `Q` is the weighted mean of the criterion scores
+   in a moving window of 10 Myr. Read it together with `Weight in use`: where
+   that curve is low, few observations exist and Q rests on the internal
+   consistency of the model alone. A high Q in such a window says that the
+   model is self-consistent, not that it is confirmed.
+3. **The weakest times and the largest shortcomings.** Each row names a time
+   range, the plates or region, the criterion, and the share of all lost
+   quality. This list is the product of the assessment: it tells you where to
+   look.
+4. **Shortcomings by plate and by region**, to see whether the problems
+   cluster.
+5. **Criteria in detail**, for the criterion you are working on.
+6. **Diagnostics.** They are not part of Q. Use them as pointers: a missing
+   rock record is weak evidence, and the frame tests there give one number
+   for the whole model.
+
+## 6. Look at the shortcomings in GPlates
+
+Load the model in GPlates and add `issues_overlay.gpmlz` from the results
+folder. Each issue appears as a point at its own time only, with the
+criterion, the plates and the magnitude as attributes. Step to the times of
+the largest shortcomings and judge each one: an error of the model, a
+questionable datum, or a place where the criterion does not apply. Record
+which it was. The workflow finds candidates; the decision is geological.
+
+## 7. Run at full resolution
+
+When the pilot is clean, run the model at the steps of its rotation file,
+normally 1 Myr:
+
+```
+python -m plateqc run config/models/MyModel.yaml --nproc 8
+```
+
+One reconstruction time takes about two seconds per core. Some defects exist
+only at this resolution: a velocity jump between two stage poles, or a
+boundary that breaks for a single time step, is invisible at 5 Myr steps.
+
+## 8. Improve the model and run again
+
+Change the model, not the settings, and give every run its own tag:
+
+```
+python -m plateqc run config/models/MyModel.yaml --nproc 8 --tag after_fix_1
+```
+
+Compare `quality.csv` and `episodes.csv` of the two runs. An improvement
+shows as an episode that has disappeared or shrunk; check also that no new
+one has appeared elsewhere, because moving a plate to satisfy one datum often
+breaks a boundary next to it. A run with a tag that already exists moves the
+earlier results to `results/to_delete/`; nothing is deleted.
+
+## 9. Rules for reading the numbers
+
+- **Q measures one model against the criteria. It is not a ranking of
+  models.** Two values of Q are comparable only if the same criteria were
+  scored over the same time range with the same settings. To compare a
+  topological model with a rotation-only one, run both with
+  `topologies: false`, or compare criterion by criterion.
+- **A criterion tests a model only against data the model was not built
+  from.** A model fitted to the paleomagnetic poles of the database will pass
+  the paleolatitude criterion, and a mantle frame optimised against hot-spot
+  trails will pass the hot-spot criterion. The score is then a check that the
+  fit was carried through, and should be reported as such.
+- **Scores of the rock-record criteria are relative to a reference level.**
+  Arc rocks, zircons and lithologies never sample one setting only, so the
+  score is expressed against what a well-constrained recent reconstruction
+  achieves. A score below 1 means worse than that level.
+- **The frame criteria reach only as far back as their record.** Hot-spot
+  tracks end at 135 Ma and the tomography test at 250 Ma. Before that a
+  mantle frame is judged by net rotation and trench migration.
+- **Hot spots move.** The hot-spot criterion allows for 0.5 cm/yr of plume
+  motion and leaves out the chains known to record plume motion or a
+  fracture zone. A chain that is flagged lies beyond that allowance; whether
+  the frame or the plume is responsible is for you to decide.
+- **Sparse criteria speak quietly.** With one or two data in a window a
+  criterion has almost no weight. Do not read a single ophiolite or a single
+  metamorphic rock as a verdict on the model.
+
+## 10. Changing thresholds, ranks and data
+
+Every rank and threshold is in `config/default.yaml`, and
+`docs/METHODS.md` and `docs/VALIDATION.md` give the reason for each value. If
+your question needs different settings, put them in the model file, which
+overrides the defaults, and leave `default.yaml` alone, so that the change
+travels with the run. Do not loosen a threshold to make a model pass: a
+threshold is changed when the measurement behind it changes.
+
+To add your own observations, declare the file under `datasets:` (a GPML
+point file, a GPML polygon file with ages, or any CSV table with longitude,
+latitude and age) and name it in the `datasets` list of the criterion it
+belongs to. `docs/ARCHITECTURE.md` explains how to add a criterion.
+
+## 11. Quoting a result
+
+State the version of `plateqc`, the model and its files, the time range and
+step, and any setting that departs from the defaults. All of this is written
+into `run_manifest.json` and `run_config.yaml` in the results folder; keep
+that folder with the result. Quote Q together with the number of criteria
+scored, and name the largest shortcomings: a quality factor without its list
+of shortcomings says little.
+
+## If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| `NOT READY: fix the entries marked MISSING` | a dataset, a model file, the hot-spot table or the tomography folder is not where the configuration says; correct the path in the YAML file |
+| `Plate-model server not reachable` | the model is loaded from the local cache; this only matters for a model that has never been downloaded on this machine |
+| `WARNING <time> Ma failed` | the model cannot be resolved at that time; the error text is in `failed_times.csv`, and the time is missing from the scores |
+| paleolatitude and climate lithologies `not evaluated` | the model file gives no paleomagnetic frame (step 2) |
+| a criterion without a curve in part of the time range | no observations of that kind exist there; Q is computed from the others |
+| `FIGURE CHECK` lines in the log | lettering of a figure overlaps or is clipped; the figure is still written, and `python -m plateqc report results/MyModel/<tag>` redraws it |

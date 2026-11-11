@@ -156,8 +156,10 @@ through time like the episodes, with `score` in km x Myr.
 spot: `ds`, `id`, `label`, `cls` (`trail` or `lip`), `hotspot`, `lon`, `lat` (a
 point inside the polygon, present day), `area_km2`, `age`, `t_near`, `pid`,
 `pid_embedded` (plate ID stored in the dataset), `region`, `dist` (distance
-from the hot spot to the polygon at its eruption age, 0 inside), `p` (score),
-`plon`, `plat` (position of the point at that age in the frame of the model).
+from the present position of the hot spot to the polygon at its eruption age,
+0 inside), `drift_km` (allowance for hot-spot motion at that age), `tol_km`
+(tolerated distance including the allowance), `p` (score), `plon`, `plat`
+(position of the point at that age in the frame of the model).
 
 ## Mantle frame
 

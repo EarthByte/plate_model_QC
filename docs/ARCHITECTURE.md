@@ -149,6 +149,10 @@ manifest (`info.not_applicable`) and the report names them.
 plate-model-manager files, and set the name, the frame and the time range.
 Nothing else is needed.
 
+**A hot spot or a volcanic chain.** Add a row to
+`config/hotspot_provinces.csv`: hot spot, position, class, the keyword that
+identifies the polygons, and optionally the oldest age to be used.
+
 **A dataset.** Declare it under `datasets:` in `config/default.yaml` with a
 `kind`. Point data in GPML use `gpml_points`, polygons with an age
 `gpml_polygons`, any CSV table with position and age `csv_points`. A new file format needs a loader in `datasets.py` that

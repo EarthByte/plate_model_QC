@@ -41,7 +41,7 @@ DESCRIPTIONS = {
                          "latitude belt of their climate at some time within their stratigraphic interval.",
     "ophiolites": "Ophiolites lie within reach of a convergent boundary at their age.",
     "hotspot_tracks": "Volcanic chains and flood basalts lie close to the hot spot that built them at the "
-                      "time they erupted, the hot spot staying where it is today in the frame of the model.",
+                      "time they erupted, within the distance the hot spot itself may have moved since.",
     "continental_overlap": "Continental blocks of different plates do not occupy the same place, beyond the "
                            "overlap that tight fits of stretched margins produce; scored by continental area.",
 }
@@ -593,6 +593,7 @@ def _hotspot_blocks(res, cfg, figs):
     kinds = {"trail": "Chain (plume tail)", "lip": "Flood basalts or plateau (plume head)"}
     tol = "; ".join(f"{kinds.get(k, k).lower()}: tolerated to {v['ok_km']:g} km, no credit from {v['bad_km']:g} km"
                     for k, v in c["classes"].items())
+    drift = float(c.get("drift_cm_yr", 0.0))
     rows = []
     for (spot, cls), g in tab.groupby(["hotspot", "cls"]):
         rows.append({"Hot spot": spot, "Kind": kinds.get(cls, cls), "Polygons": len(g),
@@ -603,14 +604,17 @@ def _hotspot_blocks(res, cfg, figs):
                      "Mean score": f"{g['p'].mean():.2f}"})
     B = [("p", f"{len(tab)} polygons of the volcanic provinces of Johansson et al. (2018) are attributed to "
                f"{tab['hotspot'].nunique()} hot spots ({c['associations']}). Each is reconstructed to its "
-               f"eruption age in the frame of the model and its distance to the hot spot is measured, the "
-               f"hot spot being held at its present position. Tolerances: {tol}. Hot spots do move, by "
-               f"some hundreds of kilometres over 100 Myr; the tolerances leave room for that."),
+               f"eruption age in the frame of the model and its distance to the present position of the "
+               f"hot spot is measured. Plumes are not stationary, so {drift:g} cm/yr of hot-spot motion is "
+               f"allowed for: {10 * drift:g} km per Myr of age are taken off the distance before it is "
+               f"judged. For what remains: {tol}. Chain segments known to record plume motion more than "
+               f"plate motion are not used."),
          ("table", pd.DataFrame(rows))]
     if "hotspot_tracks" in figs:
         B.append(("fig", figs["hotspot_tracks"],
-                  "Distance between volcanic provinces and their hot spot at the time of eruption, in the "
-                  "frame of the model. Dashed line: tolerated distance; dotted line: distance from which a "
+                  "Distance between volcanic provinces and the present position of their hot spot at the "
+                  "time of eruption, in the frame of the model. Dashed line: tolerated distance, which "
+                  "grows with age by the allowance for hot-spot motion; dotted line: distance from which a "
                   "province receives no credit; shading: beyond the tolerance. Provinces beyond the "
                   "tolerance are drawn in colour."))
     return B

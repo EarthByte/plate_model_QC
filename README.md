@@ -19,7 +19,7 @@ largest shortcomings of the model by time, plate and region.
 | 3 | Arc magmatism | arc-type rocks on the overriding plate within reach of a trench | whole-rock geochemistry |
 | 4 | Climate lithologies | evaporites and calcretes, glacial deposits, bauxites and laterites in the latitude belt of their climate | lithology atlas |
 | 4 | Net rotation, trench migration | the lithosphere as a whole rotates little and trenches move slowly; scored for models in a mantle reference frame | model only |
-| 4 | Hot-spot tracks | volcanic chains and flood basalts lie at their hot spot at the time they erupted; scored for models in a mantle reference frame | volcanic provinces |
+| 4 | Hot-spot tracks | volcanic chains and flood basalts lie near their hot spot at the time they erupted, hot-spot motion allowed for; scored for models in a mantle reference frame | volcanic provinces |
 | 5 | Igneous zircon | zircon crystallisation ages within reach of a trench | zircon U-Pb compilation |
 | 5 | Metamorphism | low T/P rocks near trenches, intermediate T/P rocks near convergent boundaries | thermobaric gradients |
 | 5 | Ophiolites | ophiolites near a convergent boundary at their age | ophiolite table |
@@ -47,6 +47,7 @@ and formula; `docs/VALIDATION.md` records how the workflow was benchmarked.
 
 | File | Content |
 |---|---|
+| `docs/COOKBOOK.md` | step by step: how to set up a model, run it, read the report and quote the result |
 | `docs/METHODS.md` | every criterion and diagnostic: what is tested, formulas, thresholds, references |
 | `docs/VALIDATION.md` | how the workflow was benchmarked and what the thresholds rest on |
 | `docs/DECISIONS.md` | design decisions and their reasons |
@@ -67,7 +68,7 @@ plate_model_QC/
 │   ├── default.yaml    all criteria, ranks, thresholds and datasets
 │   ├── hotspot_provinces.csv   which volcanic province belongs to which hot spot
 │   └── models/         one small file per plate model
-├── docs/               METHODS, VALIDATION, DECISIONS, ARCHITECTURE, OUTPUTS
+├── docs/               COOKBOOK, METHODS, VALIDATION, DECISIONS, ARCHITECTURE, OUTPUTS
 ├── tests/              fast checks of the scoring machinery
 ├── data/               observational datasets that are not part of the tutorial suite
 ├── Papers/             background literature
@@ -76,7 +77,8 @@ plate_model_QC/
 
 The workflow expects the GPlately-pyGMT tutorial suite next to this folder
 (`../GPlately-pyGMT-tutorials`). It reads the Global Paleomagnetic Database
-snapshot, the zircon compilation, the lithology atlas and the ophiolite table
+snapshot, the zircon compilation, the lithology atlas, the ophiolite table,
+the volcanic provinces and the tomography slices
 from the suite's `data/` folder and shares
 its plate-model cache (`gplately_data/`), so models already downloaded for the
 notebooks are not downloaded again. All paths can be changed in the YAML files.
@@ -89,7 +91,8 @@ tutorial suite has all of them.
 
 ## Use
 
-Run from the `plate_model_QC` folder.
+Run from the `plate_model_QC` folder. `docs/COOKBOOK.md` is the recipe to
+follow for a new model; in short:
 
 ```
 python -m plateqc check config/models/Cao2024.yaml
@@ -113,7 +116,7 @@ frame gets its paleomagnetic frame from `paleomag_anchor_plate_id` or from the
 rotation file of its companion model (`paleomag_rotation`).
 
 Model files provided: `Cao2024` (plate boundaries, paleomagnetic frame),
-`Muller2025` (its counterpart in a mantle frame) and `Muller2022` (mantle
+`Muller2025` (its counterpart in a mantle frame, with revised plate boundaries) and `Muller2022` (mantle
 frame, 0-1000 Ma); `ScoteseWright2018`, `TorsvikCocks2017` and `Li2008`
 (rotation only).
 

@@ -462,7 +462,8 @@ def climate_lithology(res, cfg, outdir, log=print):
 # ------------------------------------------------------------------ mantle reference frame
 def hotspot_tracks(res, cfg, outdir, log=print):
     """Figure: distance of every volcanic province from its hot spot at the time it erupted, against
-    age, one panel per class, with the tolerated and the failing distance."""
+    age, one panel per class, with the tolerated and the failing distance; both grow with age by the
+    allowance for hot-spot motion."""
     tab = res["tables"].get("hotspot_tracks")
     c = cfg["criteria"].get("hotspot_tracks")
     if tab is None or not len(tab) or c is None:
@@ -475,21 +476,23 @@ def hotspot_tracks(res, cfg, outdir, log=print):
                              squeeze=False, gridspec_kw=dict(hspace=0.1, left=0.085, right=0.985, top=0.985,
                                                              bottom=0.075 / (0.25 * len(panels) + 0.04)))
     axes = axes[:, 0]
+    hi = float(min(times.max(), np.ceil(tab["age"].max() / 10.0) * 10.0 + 5.0))
+    age = np.array([0.0, hi])
+    drift = 10.0 * float(c.get("drift_cm_yr", 0.0)) * age            # km a hot spot may have moved
     for k, (cls, lim) in enumerate(panels):
         ax = axes[k]
         g = tab[tab["cls"] == cls]
         good = g["p"] >= 1
-        top = max(1.25 * float(lim["bad_km"]), 1.3 * float(g["dist"].max()))
-        ax.axhspan(lim["ok_km"], top, color="#D55E00", alpha=0.08, lw=0)
+        top = max(1.25 * float(lim["bad_km"] + drift[-1]), 1.3 * float(g["dist"].max()))
+        ax.fill_between(age, lim["ok_km"] + drift, top, color="#D55E00", alpha=0.08, lw=0)
         ax.scatter(g.loc[good, "age"], g.loc[good, "dist"], s=5, color="0.55", lw=0, rasterized=True)
         ax.scatter(g.loc[~good, "age"], g.loc[~good, "dist"], s=8, color="#D55E00", lw=0, rasterized=True)
-        ax.axhline(lim["ok_km"], color="k", lw=0.6, ls="--")
-        ax.axhline(lim["bad_km"], color="k", lw=0.6, ls=":")
+        ax.plot(age, lim["ok_km"] + drift, color="k", lw=0.6, ls="--")
+        ax.plot(age, lim["bad_km"] + drift, color="k", lw=0.6, ls=":")
         ax.set_ylim(0, top)
         ax.set_ylabel("Distance to hot spot (km)")
         _letter(ax, k, f"  {names.get(cls, cls)}")
     _time_axis(axes[-1], times)
-    hi = float(min(times.max(), np.ceil(tab["age"].max() / 10.0) * 10.0 + 5.0))
     axes[-1].set_xlim(hi, times.min())
     fig.align_ylabels(axes)
     return _save(fig, outdir, "hotspot_tracks", cfg, log)

@@ -141,7 +141,9 @@ criteria:
     datasets: [volcanic_provinces]
     associations: config/hotspot_provinces.csv   # which province belongs to which hot spot
     min_age_myr: 1              # younger volcanism has not moved and tests nothing
-    # distance between a province at its eruption age and its hot spot
+    drift_cm_yr: 0.5            # hot-spot motion allowed for: this rate x age is taken off the
+                                # distance before it is judged (docs/VALIDATION.md)
+    # distance between a province at its eruption age and its hot spot, less the drift allowance
     classes:
       trail: {ok_km: 500, bad_km: 1500}     # chain built by the plume tail
       lip:   {ok_km: 1000, bad_km: 2000}    # flood basalts and plateaus built by the plume head

@@ -182,28 +182,41 @@ chains with their eruption ages, as distributed with the GPlately-pyGMT
 tutorials. A plume that rises from the deep mantle builds a flood basalt
 province or an oceanic plateau where its head arrives, and an age-progressive
 chain where a plate moves over its tail. In a frame fixed to the mantle a
-province reconstructed to the age at which it erupted therefore lies at its hot
-spot. The table `config/hotspot_provinces.csv` attributes the polygons to 14
-hot spots through 36 keywords that occur in their names: Hawaii, Louisville,
-Easter, Tristan da Cunha, Great Meteor, Samoa, Kerguelen, Réunion, Galápagos,
-Marquesas, Iceland, Afar, Yellowstone and Marion, at the present positions
-given by Whittaker et al. (2015). The table holds chains whose ages rest on
-radiometric dates and provinces whose hot spot is not in dispute. Chains with
-extrapolated or unsourced ages and provinces with a disputed source are left
-out, and so are polygons without an age, which the dataset stores with age 0.
+province reconstructed to the age at which it erupted therefore lies near its
+hot spot. The table `config/hotspot_provinces.csv` attributes the polygons to
+14 hot spots through 34 keywords that occur in their names: Hawaii,
+Louisville, Easter, Tristan da Cunha, Great Meteor, Samoa, Kerguelen, Réunion,
+Galápagos, Marquesas, Iceland, Afar, Yellowstone and Marion, at the present
+positions given by Whittaker et al. (2015). The table holds chains whose ages
+rest on radiometric dates and provinces whose hot spot is not in dispute. It
+leaves out chains with extrapolated or unsourced ages, provinces with a
+disputed source, and polygons without an age, which the dataset stores with
+age 0. It also leaves out volcanism whose position was not set by a plate
+moving over a plume alone. The Ninetyeast Ridge follows a fracture zone, so
+the plate boundary decided where its volcanism reached the surface. The
+Emperor seamounts, the part of the Hawaiian-Emperor chain older than the bend
+at 47 Ma, record the southward motion of the Hawaiian plume as much as the
+motion of the Pacific plate (Tarduno et al., 2003); the column `max_age` of
+the table ends the Hawaiian record at the bend.
+
 Each polygon older than 1 Ma is reconstructed to its age in the frame of the
-model, and the distance from the hot spot to the polygon is measured; it is
-zero where the hot spot lies inside. A chain scores 1 up to 500 km and 0 from
-1500 km. A flood basalt province or plateau scores 1 up to 1000 km and 0 from
-2000 km, because a plume head spreads to a radius of about 1000 km beneath the
-lithosphere (Campbell & Griffiths, 1990). All polygons of one hot spot, class
-and time step form one observation, so the evidence count of a time step is
-the number of hot spots with dated volcanism of that age; the record ends at
-135 Ma. The hot spots are held at their present positions. They do move, by a
-few hundred kilometres in 100 Myr and by more in the case of Hawaii before
-50 Ma (Tarduno et al., 2003; Doubrovine et al., 2012). The tolerances leave
-room for this, and a chain that misses its hot spot by 1000 km is beyond what
-hot-spot motion explains. In a rotation-only model only the provinces on
+model, and the distance from the present position of its hot spot to the
+polygon is measured; it is zero where the hot spot lies inside. Plumes are
+not stationary, so a model in a correct mantle frame does not return every
+province exactly to the present position of its hot spot. The distance that a
+hot spot may have moved since the eruption, 0.5 cm/yr times the age, is
+therefore taken off before the rest is judged. This rate is of the size of
+the motion documented for the Louisville plume, which stayed within 3 to 5°
+of its present latitude over 70 Myr (Koppers et al., 2012), and of the
+motions computed for the Indo-Atlantic plumes (Doubrovine et al., 2012). For
+what remains, a chain scores 1 up to 500 km and 0 from 1500 km, and a flood
+basalt province or plateau scores 1 up to 1000 km and 0 from 2000 km, because
+a plume head spreads to a radius of about 1000 km beneath the lithosphere
+(Campbell & Griffiths, 1990). A chain segment of 60 Ma is thus tolerated up to
+800 km from its hot spot and receives no credit from 1800 km. All polygons of
+one hot spot, class and time step form one observation, so the evidence count
+of a time step is the number of hot spots with dated volcanism of that age;
+the record ends at 135 Ma. In a rotation-only model only the provinces on
 continental crust can be reconstructed. That leaves flood basalts with their
 wide tolerance, and the criterion then detects gross errors only.
 
@@ -366,6 +379,8 @@ Butterworth, N.P. et al. (2014). Geological, tomographic, kinematic and geodynam
 Campbell, I.H. & Griffiths, R.W. (1990). Implications of mantle plume structure for the evolution of flood basalts. *Earth and Planetary Science Letters* 99, 79-93.
 
 Doubrovine, P.V., Steinberger, B. & Torsvik, T.H. (2012). Absolute plate motions in a reference frame defined by moving hot spots in the Pacific, Atlantic, and Indian oceans. *Journal of Geophysical Research* 117, B09101.
+
+Koppers, A.A.P. et al. (2012). Limited latitudinal mantle plume motion for the Louisville hotspot. *Nature Geoscience* 5, 911-917.
 
 Johansson, L., Zahirovic, S. & Müller, R.D. (2018). The interplay between the eruption and weathering of Large Igneous Provinces and the deep-time carbon cycle. *Geophysical Research Letters* 45. https://doi.org/10.1029/2017GL076691
 

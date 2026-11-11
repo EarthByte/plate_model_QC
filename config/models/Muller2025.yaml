@@ -1,8 +1,8 @@
 # Mueller et al. (2025) 1.8 Ga model in a mantle reference frame, from the plate
 # model manager. It is the mantle-frame counterpart of Cao et al. (2024): the
-# relative plate motions are the same, and the Cao et al. rotation files supply
-# the paleomagnetic frame for the criteria that need latitudes relative to the
-# spin axis.
+# relative plate motions are the same and the plate boundaries were revised in
+# places. The Cao et al. rotation files supply the paleomagnetic frame for the
+# criteria that need latitudes relative to the spin axis.
 model:
   name: Muller2025
   source: pmm

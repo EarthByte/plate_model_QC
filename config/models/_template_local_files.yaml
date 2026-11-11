@@ -5,8 +5,8 @@ model:
   name: MyModel
   source: files
   anchor_plate_id: 0
-  frame: mantle                 # mantle | paleomag ; decides whether net rotation and trench
-                                # migration are scored
+  frame: mantle                 # mantle | paleomag ; decides whether net rotation, trench
+                                # migration and hot-spot tracks are scored
   paleomag_anchor_plate_id:     # plate ID that anchors the paleomagnetic frame of the model;
                                 # leave empty if the model has none
   # paleomag_rotation:          # alternative for a mantle-frame model: rotation file(s) of the

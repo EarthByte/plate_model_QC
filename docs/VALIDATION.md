@@ -37,7 +37,7 @@ the Caribbean, and Australia beneath Java.
 
 ## Scoring machinery
 
-`tests/test_core.py` (16 tests, a few seconds, no plate model needed) checks
+`tests/test_core.py` (17 tests, a few seconds, no plate model needed) checks
 that:
 
 - the grid is equal-area and the declustering cells have equal area;
@@ -62,7 +62,9 @@ that:
 - overlapping continental blocks are scored by the depth of the overlap;
 - a volcanic province that the model carries onto its hot spot scores 1, one
   that ends 10° away is scored by its distance, the losses add up to
-  1 - score, and turning the hot spots by 20° removes the credit;
+  1 - score, turning the hot spots by 20° removes the credit, the allowance
+  for hot-spot motion is taken off the distance, and a polygon older than the
+  age limit of its chain is not used;
 - trenches above a fast band in a synthetic tomography model fit better than
   each of their 35 turned copies, and a time outside the age window of a depth
   is not compared with it.
@@ -186,7 +188,9 @@ model with independently drawn boundaries remains to be measured.
 Muller2025 is the mantle-frame counterpart of Cao2024: its relative rotations
 are identical to those of Cao2024 for ten plate pairs at fourteen times
 between 5 and 1790 Ma, its static and continental polygons are the same files,
-and Africa's absolute rotation differs by up to 225°. The Cao2024 rotation
+and Africa's absolute rotation differs by up to 225°. Its plate boundaries
+were revised in places, so criteria that use boundaries differ slightly
+between the two for reasons other than the frame. The Cao2024 rotation
 files supply its paleomagnetic frame, so the paleolatitude test uses the same
 6,454 poles and returns the same score (0.825) for both.
 
@@ -210,33 +214,47 @@ a trench-migration score of 0.88.
 
 ## Hot-spot tracks
 
-543 polygons of the volcanic provinces of Johansson et al. (2018) are older
-than 1 Ma and attributed to one of 14 hot spots. They give 96 observations (one
+511 polygons of the volcanic provinces of Johansson et al. (2018) are older
+than 1 Ma and attributed to one of 14 hot spots. They give 82 observations (one
 per hot spot, class and 5 Myr step) between 0 and 135 Ma.
 
-Median distance between a province at its eruption age and its hot spot, and
-mean score, in Muller2025 and in Cao2024. The two models have the same relative
-plate motions; Muller2025 is in a mantle frame, Cao2024 in a paleomagnetic
-frame.
+Median distance between a province at its eruption age and the present
+position of its hot spot, the median tolerated distance (500 or 1000 km plus
+0.5 cm/yr of hot-spot motion), and the mean score, in Muller2025 and in
+Cao2024. The two models have the same relative plate motions; Muller2025 is
+in a mantle frame, Cao2024 in a paleomagnetic frame.
 
-| Class | Age (Ma) | Polygons | Hot spots | Muller2025 (km) | Score | Cao2024 (km) | Score |
-|---|---|---|---|---|---|---|---|
-| Chains | 1-10 | 113 | 7 | 219 | 1.00 | 249 | 0.99 |
-| Chains | 10-30 | 89 | 7 | 358 | 0.97 | 577 | 0.88 |
-| Chains | 30-50 | 70 | 6 | 443 | 0.91 | 1034 | 0.46 |
-| Chains | 50-80 | 84 | 6 | 490 | 0.87 | 1442 | 0.27 |
-| Chains | 80-135 | 34 | 3 | 467 | 0.90 | 1116 | 0.38 |
-| Flood basalts, plateaus | 10-30 | 20 | 3 | 351 | 1.00 | 886 | 1.00 |
-| Flood basalts, plateaus | 30-50 | 13 | 2 | 664 | 0.99 | 638 | 1.00 |
-| Flood basalts, plateaus | 50-80 | 60 | 2 | 441 | 1.00 | 1578 | 0.47 |
-| Flood basalts, plateaus | 80-135 | 60 | 4 | 1038 | 0.88 | 848 | 0.86 |
+| Class | Age (Ma) | Polygons | Hot spots | Tolerated (km) | Muller2025 (km) | Score | Cao2024 (km) | Score |
+|---|---|---|---|---|---|---|---|---|
+| Chains | 1-10 | 113 | 7 | 515 | 219 | 1.00 | 249 | 0.99 |
+| Chains | 10-30 | 89 | 7 | 594 | 358 | 0.99 | 577 | 0.94 |
+| Chains | 30-50 | 66 | 5 | 700 | 443 | 0.97 | 1034 | 0.65 |
+| Chains | 50-80 | 60 | 4 | 850 | 415 | 0.99 | 1351 | 0.54 |
+| Chains | 80-135 | 30 | 2 | 919 | 442 | 1.00 | 1159 | 0.71 |
+| Flood basalts, plateaus | 10-30 | 20 | 3 | 1075 | 351 | 1.00 | 886 | 1.00 |
+| Flood basalts, plateaus | 30-50 | 13 | 2 | 1155 | 664 | 1.00 | 638 | 1.00 |
+| Flood basalts, plateaus | 50-80 | 60 | 2 | 1310 | 441 | 1.00 | 1578 | 0.75 |
+| Flood basalts, plateaus | 80-135 | 60 | 4 | 1455 | 1038 | 1.00 | 848 | 0.97 |
 
-In the mantle frame the chains stay within 500 km of their hot spot in the
-median at all ages, which is what the tolerance of 500 km was set to. In the
-paleomagnetic frame they are 1000 to 1400 km away before 30 Ma. The criterion
-therefore tells the two frames apart on the chains: its mean score is 0.902
-for Muller2025, 0.907 for Muller2022 and 0.678 for Cao2024, where it is
-reported and not scored.
+In the mantle frame the chains stay within 450 km of their hot spot in the
+median at all ages, inside the 500 km that a chain is allowed before any
+hot-spot motion is counted. In the paleomagnetic frame they are 1000 to
+1350 km away before 30 Ma. The mean score is 0.991 for Muller2025, 0.992 for
+Muller2022 and 0.816 for Cao2024, where it is reported and not scored.
+
+The allowance for hot-spot motion trades tolerance of real plume motion
+against the power to recognise a wrong frame. Measured for three rates:
+
+| Allowance (cm/yr) | Muller2025 | Cao2024 | Chains older than 30 Ma: Muller2025 | Cao2024 |
+|---|---|---|---|---|
+| 0 | 0.955 | 0.671 | 0.95 | 0.35 |
+| 0.5 | 0.991 | 0.816 | 0.99 | 0.62 |
+| 1.0 | 0.998 | 0.926 | 1.00 | 0.84 |
+
+Without an allowance a mantle frame is charged for plume motion; at 1 cm/yr
+the paleomagnetic frame passes nearly as well as the mantle frame. The
+adopted 0.5 cm/yr keeps the two apart by 0.18 overall and by 0.37 on the
+chains older than 30 Ma.
 
 Response to a frame that is wrong by a known amount, measured by turning the
 hot spots about the spin axis before the comparison (Muller2025; positive is
@@ -244,45 +262,54 @@ east):
 
 | Shift (deg) | -30 | -20 | -10 | -5 | 0 | 5 | 10 | 20 | 30 |
 |---|---|---|---|---|---|---|---|---|---|
-| Mean score | 0.11 | 0.26 | 0.74 | 0.92 | 0.90 | 0.71 | 0.40 | 0.06 | 0.03 |
+| Mean score | 0.11 | 0.30 | 0.84 | 0.97 | 0.99 | 0.91 | 0.65 | 0.13 | 0.04 |
 
-An error of 10° in longitude costs between 0.16 and 0.50 of the score and one
-of 20° nearly all of it. Within 5° the test does not discriminate: the score
-at -5° equals the score of the model within its scatter.
+An error of 10° in longitude costs between 0.15 and 0.34 of the score and one
+of 20° most of it. An error of 5° costs 0.02 to 0.08, which is the resolution
+of the test.
 
 By hot spot, Muller2025 against Cao2024 (median distance in km, mean score):
 
-| Hot spot | Class | Polygons | Muller2025 | Score | Cao2024 | Score |
-|---|---|---|---|---|---|---|
-| Hawaii | chain | 56 | 756 | 0.77 | 1069 | 0.43 |
-| Louisville | chain | 40 | 431 | 0.99 | 1288 | 0.34 |
-| Tristan da Cunha | chain | 61 | 297 | 0.99 | 877 | 0.60 |
-| Great Meteor | chain | 62 | 428 | 0.98 | 1265 | 0.28 |
-| Easter | chain | 119 | 278 | 1.00 | 336 | 0.98 |
-| Samoa | chain | 11 | 262 | 0.98 | 329 | 0.95 |
-| Galápagos | chain | 17 | 173 | 1.00 | 120 | 1.00 |
-| Réunion | chain | 8 | 526 | 0.78 | 596 | 0.78 |
-| Kerguelen | chain | 13 | 946 | 0.56 | 390 | 0.99 |
-| Iceland | flood basalts | 68 | 378 | 1.00 | 1565 | 0.56 |
-| Kerguelen | plateau, flood basalts | 10 | 916 | 0.90 | 470 | 1.00 |
-| Marion | flood basalts | 42 | 1100 | 0.87 | 1016 | 0.83 |
-| Tristan da Cunha | flood basalts | 8 | 920 | 0.98 | 856 | 0.95 |
-| Réunion | flood basalts | 8 | 707 | 0.98 | 908 | 0.78 |
-| Afar | flood basalts | 14 | 695 | 0.99 | 655 | 1.00 |
-| Galápagos | flood basalts | 1 | 1140 | 0.86 | 2348 | 0.00 |
+| Hot spot | Class | Polygons | Ages (Ma) | Muller2025 | Score | Cao2024 | Score |
+|---|---|---|---|---|---|---|---|
+| Hawaii | chain | 37 | 47-1 | 722 | 0.94 | 846 | 0.76 |
+| Louisville | chain | 40 | 79-1 | 431 | 1.00 | 1288 | 0.56 |
+| Tristan da Cunha | chain | 61 | 115-8 | 297 | 1.00 | 877 | 0.78 |
+| Great Meteor | chain | 62 | 100-16 | 428 | 1.00 | 1265 | 0.61 |
+| Easter | chain | 119 | 22-1 | 278 | 1.00 | 336 | 0.99 |
+| Samoa | chain | 11 | 23-1 | 262 | 0.99 | 329 | 0.96 |
+| Galápagos | chain | 17 | 17-3 | 173 | 1.00 | 120 | 1.00 |
+| Réunion | chain | 8 | 65-32 | 526 | 0.91 | 596 | 0.88 |
+| Marquesas | chain | 3 | 5-1 | 0 | 1.00 | 46 | 1.00 |
+| Iceland | flood basalts | 68 | 62-15 | 378 | 1.00 | 1565 | 0.79 |
+| Kerguelen | plateau, flood basalts | 10 | 117-40 | 916 | 1.00 | 470 | 1.00 |
+| Marion | flood basalts | 42 | 91-90 | 1100 | 1.00 | 1016 | 0.98 |
+| Tristan da Cunha | flood basalts | 8 | 135-132 | 920 | 1.00 | 856 | 1.00 |
+| Réunion | flood basalts | 8 | 65 | 707 | 1.00 | 908 | 0.89 |
+| Afar | flood basalts | 14 | 31-30 | 695 | 1.00 | 655 | 1.00 |
+| Yellowstone | flood basalts | 2 | 17 | 579 | 1.00 | 364 | 1.00 |
+| Galápagos | flood basalts | 1 | 88 | 1140 | 1.00 | 2348 | 0.09 |
 
-Two chains do not fit the mantle frame of Muller2025. The Emperor seamounts and
-the older part of the Hawaiian ridge erupt 550 to 1240 km from Hawaii between
-76 and 20 Ma, and the Ninetyeast Ridge erupts 870 to 1120 km from Kerguelen
-between 91 and 50 Ma. Both are reported as shortcomings. Southward motion of
-the Hawaiian plume before 50 Ma accounts for part of the first.
+The four long chains (Louisville, Tristan da Cunha, Great Meteor with the New
+England and Corner seamounts, and Hawaii after the bend) carry the test. The
+largest remaining misfit of the mantle frame is the Hawaiian ridge of 20 to
+47 Ma, 540 to 890 km from Hawaii.
 
-For the rotation-only models only the provinces on continents can be
-reconstructed: 8 observations for TorsvikCocks2017 (mean score 0.913), 29 for
-ScoteseWright2018 (0.942, not scored, the frame being paleomagnetic). With
-flood basalts and their tolerance of 1000 km alone, a paleomagnetic frame
-passes as well as a mantle frame; the criterion separates frames only where
-oceanic chains can be reconstructed.
+Two dated chains are not in the table, and the measurement shows why they
+would mislead. The Emperor seamounts (76 to 47 Ma) reconstruct 650 to 1240 km
+from Hawaii in Muller2025, which is the southward motion of the Hawaiian
+plume before the bend and not a fault of the frame. The Ninetyeast Ridge (91
+to 50 Ma) reconstructs 870 to 1120 km from Kerguelen in the mantle frame and
+only 90 to 520 km in the paleomagnetic frame; it follows a fracture zone and
+is not a pure hot-spot track.
+
+For the rotation-only models only the provinces on polygons of the model can
+be reconstructed, which are mostly flood basalts on continents: 8
+observations for TorsvikCocks2017 (mean score 0.999) and 19 for
+ScoteseWright2018 (0.990, not scored, the frame being paleomagnetic). With
+flood basalts and their wide tolerance alone a paleomagnetic frame passes as
+well as a mantle frame; the criterion separates frames only where oceanic
+chains can be reconstructed.
 
 Attribution matters. With every province compared to the nearest of the 68 hot
 spots of Whittaker et al. (2015) instead of its own, 40% of the provinces of
@@ -304,7 +331,8 @@ anomaly of each depth, nine depths from 650 to 2500 km, trenches of 250 to
 | Cao2024 | paleomagnetic | +0.20 | +0.08 ± 0.09 | 1.3 | 3 of 35 | 10° west |
 
 The two mantle frames fit better than every turned copy of themselves; the
-paleomagnetic frame of the same plate motions does not. The separation is
+paleomagnetic frame of the same plate motions does not (the trenches of
+Cao2024 and Muller2025 differ slightly, their total length by about 1%). The separation is
 modest. A single depth slice gives z between -0.1 and 2.6 for Muller2025, so
 only the mean over the depths is interpreted, and the neighbouring shifts of
 ±10° reach 0.16 to 0.21 against 0.29 for the model: the test recognises a
@@ -424,9 +452,9 @@ checks of all figures pass in every run.
 |---|---|---|---|---|
 | Cao2024 | 0-1800 | 12 | 121 s | 0.947 |
 | Muller2025 | 0-1800 | 15 | 121 s | 0.952 |
-| Muller2022 | 0-1000 | 15 | 91 s | 0.944 |
+| Muller2022 | 0-1000 | 15 | 90 s | 0.945 |
 | ScoteseWright2018, rotation only | 0-540 | 5 | 14 s | 0.973 |
-| TorsvikCocks2017, rotation only | 0-540 | 6 | 49 s | 0.955 |
+| TorsvikCocks2017, rotation only | 0-540 | 6 | 49 s | 0.956 |
 | Li2008, rotation only | 530-1100 | 5 | 10 s | 0.930 |
 
 Mean scores of the criteria shared by all six models:

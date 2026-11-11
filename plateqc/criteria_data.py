@@ -29,6 +29,7 @@ from . import geo
 from .geo import ramp
 
 DISTANCE_CRITERIA = ("arc_magmatism", "arc_zircon", "metamorphism", "ophiolites")
+KM_MYR_PER_CM_YR = 10.0
 _TARGET_COLUMN = {"subduction": "d_sz", "convergent": "d_conv", "any": "d_any"}
 _TARGET_NAME = {"subduction": "trench", "convergent": "convergent boundary", "any": "plate boundary"}
 
@@ -257,9 +258,10 @@ def score_lithologies(model, data, p, times):
 def hotspot_table(path):
     """Read the table that attributes volcanic provinces to hot spots.
 
-    Columns: hotspot, lon, lat, class (`trail` or `lip`), keyword, basis. Lines
-    starting with `#` are comments. A hot spot must have the same position in
-    all of its rows."""
+    Columns: hotspot, lon, lat, class (`trail` or `lip`), keyword, max_age
+    (optional: polygons older than this are not used), basis. Lines starting
+    with `#` are comments. A hot spot must have the same position in all of its
+    rows."""
     tab = pd.read_csv(path, comment="#", skipinitialspace=True)
     tab.columns = [c.strip() for c in tab.columns]
     missing = {"hotspot", "lon", "lat", "class", "keyword"} - set(tab.columns)
@@ -268,6 +270,7 @@ def hotspot_table(path):
     for c in ("hotspot", "class", "keyword"):
         tab[c] = tab[c].astype(str).str.strip()
     tab["keyword"] = tab["keyword"].str.upper()
+    tab["max_age"] = pd.to_numeric(tab["max_age"], errors="coerce") if "max_age" in tab else np.nan
     moved = tab.groupby("hotspot")[["lon", "lat"]].nunique().max(axis=1)
     if (moved > 1).any():
         raise ValueError(f"{path}: more than one position given for {', '.join(moved[moved > 1].index)}")
@@ -286,14 +289,15 @@ def _match_hotspots(labels, assoc):
 def score_hotspots(model, data, p, times, assoc, shift_deg=0.0):
     """Volcanic provinces against the hot spots that built them.
 
-    A hot spot is taken to stay where it is today in the frame of the model.
     Every polygon attributed to a hot spot is reconstructed to its eruption age
-    and the distance from the hot spot to the polygon is measured (zero if the
-    hot spot lies inside). The distance is judged against the tolerance of the
-    class of the province: a chain built by a plume tail should pass over the
-    hot spot, a flood basalt province built by a plume head only within the
-    radius of the head. All polygons of one hot spot, class and time step count
-    as one observation.
+    in the frame of the model, and the distance from the present position of
+    the hot spot to the polygon is measured (zero if the hot spot lies inside).
+    Plumes move, so the distance a hot spot may have drifted since the eruption
+    (`drift_cm_yr` x age) is taken off before the rest is judged against the
+    tolerance of the class of the province: a chain built by a plume tail
+    should pass over the hot spot, a flood basalt province built by a plume
+    head only within the radius of the head. All polygons of one hot spot,
+    class and time step count as one observation.
 
     `assoc` is the table of `hotspot_table`. `shift_deg` moves every hot spot
     east by that angle about the spin axis before the comparison; it exists to
@@ -308,8 +312,10 @@ def score_hotspots(model, data, p, times, assoc, shift_deg=0.0):
     df = pd.concat(parts, ignore_index=True)
     df = df[df["in_range"] & np.isfinite(df["pid"]) & (df["age"] >= float(p.get("min_age_myr", 0.0)))]
     row = _match_hotspots(df["label"].values, assoc) if len(df) else np.array([], dtype=int)
-    df = df[row >= 0].reset_index(drop=True)
-    row = row[row >= 0]
+    # the first matching row decides; a polygon older than its `max_age` is not used
+    limit = assoc["max_age"].values.astype(float) if "max_age" in assoc else np.full(len(assoc), np.nan)
+    keep = (row >= 0) & ~(df["age"].values > limit[np.maximum(row, 0)])
+    df, row = df[keep].reset_index(drop=True), row[keep]
     if not len(df):
         return empty, [], pd.DataFrame()
     df["hotspot"] = assoc["hotspot"].values[row]
@@ -333,16 +339,22 @@ def score_hotspots(model, data, p, times, assoc, shift_deg=0.0):
     df = df[np.isfinite(dist)]
     if not len(df):
         return empty, [], pd.DataFrame()
+    # a plume moves; the distance it may have covered since the eruption is not held against the model
+    df["drift_km"] = float(p.get("drift_cm_yr", 0.0)) * KM_MYR_PER_CM_YR * df["age"].values
+    df["tol_km"] = np.nan
     score = np.full(len(df), np.nan)
     for cls, c in p["classes"].items():
         m = df["cls"].values == cls
-        score[m] = ramp(df["dist"].values[m], c["ok_km"], c["bad_km"])
+        score[m] = ramp(df["dist"].values[m] - df["drift_km"].values[m], c["ok_km"], c["bad_km"])
+        df.loc[m, "tol_km"] = c["ok_km"] + df["drift_km"].values[m]
     df["p"] = score
     tab = df[np.isfinite(score)].drop(columns="ring")
-    # one observation per hot spot, class and time step; it is located where its worst polygon lies
-    tab = tab.sort_values("dist", ascending=False)
+    # one observation per hot spot, class and time step; an issue is located at, and described by,
+    # the polygon of the observation that lies farthest beyond its tolerance
+    tab = tab.assign(_over=tab["dist"] - tab["tol_km"]).sort_values("_over", ascending=False).drop(columns="_over")
     cl = tab.groupby(["t_near", "hotspot", "cls"], sort=True).agg(
-        p=("p", "mean"), dist=("dist", "median"), dist_max=("dist", "max"), n=("p", "size"),
+        p=("p", "mean"), dist=("dist", "median"), worst=("dist", "first"), tol=("tol_km", "first"),
+        n=("p", "size"),
         pid=("pid", "first"), plon=("plon", "first"), plat=("plat", "first"),
         region=("region", "first"), label=("label", "first")).reset_index()
     series = cl.groupby("t_near").agg(score=("p", "mean"), n=("p", "size"),
@@ -356,9 +368,10 @@ def score_hotspots(model, data, p, times, assoc, shift_deg=0.0):
         issues.append(dict(
             time=r.t_near, criterion="hotspot_tracks", loss=(1 - r.p) / n_t, lon=r.plon, lat=r.plat,
             plate_a_id=r.pid, plate_b_id=np.nan, plate_a=model.plate_name(r.pid), plate_b="",
-            feature=r.label, region=r.region, value=r.dist, unit="km",
+            feature=r.label, region=r.region, value=r.worst, unit="km",
             extent=r.n, extent_unit="polygons",
-            detail=f"volcanic {kind.get(r.cls, r.cls)} erupts {r.dist:.0f} km from the {r.hotspot} hot spot"))
+            detail=f"volcanic {kind.get(r.cls, r.cls)} erupts up to {r.worst:.0f} km from the {r.hotspot} hot "
+                   f"spot (tolerated at that age: {r.tol:.0f} km)"))
     return series, issues, tab.sort_values(["hotspot", "cls", "age"]).reset_index(drop=True)
 
 
