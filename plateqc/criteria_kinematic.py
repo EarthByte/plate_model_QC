@@ -1,0 +1,278 @@
+"""Criteria that need only the plate model itself.
+
+Every function takes a `Snap` and the criterion's parameters and returns
+`(row, issues)`: `row` holds the score (0-1), the evidence count `n` and a few
+diagnostics; `issues` is a list of records whose `loss` values sum to
+`1 - score`, so that each issue is directly the share of quality it costs.
+"""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pandas as pd
+
+from . import geo
+from .geo import ramp
+
+
+def _issue(snap, criterion, loss, lon, lat, **kw):
+    rec = dict(time=snap.t, criterion=criterion, loss=float(loss), lon=float(lon), lat=float(lat),
+               plate_a_id=np.nan, plate_b_id=np.nan, plate_a="", plate_b="", feature="",
+               region="", value=np.nan, unit="", extent=np.nan, extent_unit="", detail="")
+    rec.update(kw)
+    return rec
+
+
+def _centroid(df, w=None):
+    xyz = df[["x", "y", "z"]].values
+    w = np.ones(len(df)) if w is None else np.asarray(w, dtype=float)
+    c = (xyz * w[:, None]).sum(axis=0)
+    lon, lat = geo.xyz_to_lonlat(c)
+    return float(lon[0]), float(lat[0])
+
+
+def _boundary_issues(snap, criterion, pts, deficit, total_weight, value, unit, detail):
+    """Aggregate per-point deficits (length-weighted) into one issue per boundary feature and plate pair."""
+    out = []
+    pts = pts.assign(_def=deficit * pts["length_km"].values, _val=value)
+    pts = pts[pts["_def"] > 0]
+    if not len(pts) or total_weight <= 0:
+        return out
+    a = np.fmin(pts["left_pid"].values, pts["right_pid"].values)
+    b = np.fmax(pts["left_pid"].values, pts["right_pid"].values)
+    pts = pts.assign(_a=a, _b=b)
+    for (fid, pa, pb), g in pts.groupby(["fid", "_a", "_b"], dropna=False):
+        lon, lat = _centroid(g, g["_def"].values)
+        first = g.iloc[0]
+        left_is_a = first["left_pid"] == pa
+        out.append(_issue(
+            snap, criterion, g["_def"].sum() / total_weight, lon, lat,
+            plate_a_id=pa, plate_b_id=pb,
+            plate_a=first["left_name"] if left_is_a else first["right_name"],
+            plate_b=first["right_name"] if left_is_a else first["left_name"],
+            feature=first["fname"] or first["ftype"],
+            value=float(g["_val"].iloc[np.argmax(np.abs(g["_val"].values))]), unit=unit,
+            extent=float(g["length_km"].sum()), extent_unit="km", detail=detail))
+    return out
+
+
+# --------------------------------------------------------------------------- topology
+def topology(snap, p):
+    """Global coverage by exactly one plate, subduction polarity, and two-sided boundaries."""
+    g, b = snap.grid, snap.boundaries
+    gap = float((~g["located"]).mean())
+    overlap = float((g["cover"] > 1).mean())
+    s_cov = float(ramp(gap + overlap, p["gap_overlap_ok"], p["gap_overlap_bad"]))
+
+    tr = snap.trenches
+    sz_len = tr["length_km"].sum()
+    nopol = tr[tr["over_sign"] == 0]
+    f_pol = float(nopol["length_km"].sum() / sz_len) if sz_len > 0 else 0.0
+    total_len = b["length_km"].sum()
+    oneside = b[b["left_pid"].isna() | b["right_pid"].isna()]
+    f_side = float(oneside["length_km"].sum() / total_len) if total_len > 0 else 0.0
+
+    score = s_cov * (1 - f_pol) * (1 - f_side)
+    deficits = {"cov": 1 - s_cov, "pol": f_pol, "side": f_side}
+    dsum = sum(deficits.values())
+    issues = []
+    if dsum > 0 and score < 1:
+        loss = {k: (1 - score) * v / dsum for k, v in deficits.items()}
+        # coverage: gaps as one issue per connected plate-less region is overkill; use
+        # one issue for all gaps and one per overlapping plate set.
+        n_bad = int((~g["located"]).sum() + (g["cover"] > 1).sum())
+        if loss["cov"] > 0 and n_bad:
+            node_area = 4 * math.pi * geo.EARTH_RADIUS_KM ** 2 / len(g)
+            gaps = g[~g["located"]]
+            if len(gaps):
+                lon, lat = _centroid(gaps)
+                issues.append(_issue(snap, "topology", loss["cov"] * len(gaps) / n_bad, lon, lat,
+                                     feature="gap in plate coverage", value=gap * 100, unit="% of surface",
+                                     extent=len(gaps) * node_area, extent_unit="km2",
+                                     detail="area covered by no plate polygon"))
+            for key, idx in snap.overlap_pairs().items():
+                tps = [snap.plates[k].get_feature() for k in key]
+                sub = g.iloc[idx]
+                lon, lat = _centroid(sub)
+                issues.append(_issue(
+                    snap, "topology", loss["cov"] * len(idx) / n_bad, lon, lat,
+                    plate_a_id=tps[0].get_reconstruction_plate_id(),
+                    plate_b_id=tps[1].get_reconstruction_plate_id(),
+                    plate_a=tps[0].get_name() or "", plate_b=tps[1].get_name() or "",
+                    feature="overlapping plate polygons", value=len(idx) / len(g) * 100,
+                    unit="% of surface", extent=len(idx) * node_area, extent_unit="km2",
+                    detail="area covered by more than one plate polygon"))
+        if loss["pol"] > 0:
+            issues += _boundary_issues(snap, "topology", nopol, np.ones(len(nopol)),
+                                       nopol["length_km"].sum() / loss["pol"], np.nan, "",
+                                       "subduction zone without Left/Right polarity")
+        if loss["side"] > 0:
+            issues += _boundary_issues(snap, "topology", oneside, np.ones(len(oneside)),
+                                       oneside["length_km"].sum() / loss["side"], np.nan, "",
+                                       "boundary with a plate on one side only")
+    row = dict(score=score, n=len(snap.plates), gap_pct=gap * 100, overlap_pct=overlap * 100,
+               sz_no_polarity_pct=f_pol * 100, one_sided_boundary_pct=f_side * 100,
+               n_plates=len(snap.plates), n_networks=len(snap.networks))
+    return row, issues
+
+
+# ---------------------------------------------------------------- boundary kinematics
+def boundary_kinematics(snap, p):
+    """Ridges must diverge, trenches converge, transforms slip along strike."""
+    b = snap.boundaries
+    b = b[np.isfinite(b["conv_orth"])]
+    ok, bad = p["wrong_sign_ok_cm_yr"], p["wrong_sign_bad_cm_yr"]
+    parts = []
+    div = b[b["ftype"].isin(p["divergent_types"])]
+    parts.append(("div", div, 1 - ramp(div["conv_orth"].values, ok, bad), div["conv_orth"].values,
+                  "divergent boundary that converges"))
+    con = b[b["ftype"].isin(p["convergent_types"])]
+    parts.append(("con", con, 1 - ramp(-con["conv_orth"].values, ok, bad), con["conv_orth"].values,
+                  "subduction zone that diverges"))
+    trf = b[b["ftype"].isin(p["transform_types"])]
+    excess = np.abs(trf["conv_orth"].values) - math.tan(math.radians(p["transform_max_obliquity_deg"])) * np.abs(
+        trf["conv_par"].values)
+    parts.append(("trf", trf, 1 - ramp(excess, ok, bad), trf["conv_orth"].values,
+                  "transform with a large boundary-normal velocity"))
+    total = sum(part[1]["length_km"].sum() for part in parts)
+    issues, row = [], {}
+    lost = 0.0
+    for tag, pts, deficit, val, detail in parts:
+        L = pts["length_km"].sum()
+        d = float((deficit * pts["length_km"].values).sum())
+        row[f"{tag}_ok_pct"] = 100 * (1 - d / L) if L > 0 else np.nan
+        row[f"{tag}_length_km"] = L
+        lost += d
+        issues += _boundary_issues(snap, "boundary_kinematics", pts, deficit, total, val,
+                                   "cm/yr convergence", detail)
+    row.update(score=1 - lost / total if total > 0 else np.nan, n=len(b))
+    return row, issues
+
+
+# --------------------------------------------------------------------- boundary rates
+def boundary_rates(snap, p):
+    """Spreading and convergence rates within plausible bounds."""
+    b = snap.boundaries
+    b = b[np.isfinite(b["conv_orth"])]
+    mor = b[b["ftype"].isin(p["spreading_types"]) & (b["conv_orth"] < 0)]
+    rate_m = np.hypot(mor["conv_orth"].values, mor["conv_par"].values)
+    sz = b[b["ftype"].isin(p["convergent_types"]) & (b["conv_orth"] > 0)]
+    rate_s = sz["conv_orth"].values
+    d_m = 1 - ramp(rate_m, p["spreading_ok_cm_yr"], p["spreading_bad_cm_yr"])
+    d_s = 1 - ramp(rate_s, p["convergence_ok_cm_yr"], p["convergence_bad_cm_yr"])
+    total = mor["length_km"].sum() + sz["length_km"].sum()
+    lost = float((d_m * mor["length_km"].values).sum() + (d_s * sz["length_km"].values).sum())
+    issues = _boundary_issues(snap, "boundary_rates", mor, d_m, total, rate_m, "cm/yr full spreading rate",
+                              "spreading faster than the plausible maximum")
+    issues += _boundary_issues(snap, "boundary_rates", sz, d_s, total, rate_s, "cm/yr convergence",
+                               "convergence faster than the plausible maximum")
+
+    def q(x, w, f):
+        if len(x) == 0:
+            return np.nan
+        o = np.argsort(x)
+        c = np.cumsum(w[o]) / w.sum()
+        return float(x[o][np.searchsorted(c, f)])
+
+    row = dict(score=1 - lost / total if total > 0 else np.nan, n=len(mor) + len(sz),
+               spreading_median=q(rate_m, mor["length_km"].values, 0.5),
+               spreading_p95=q(rate_m, mor["length_km"].values, 0.95),
+               convergence_median=q(rate_s, sz["length_km"].values, 0.5),
+               convergence_p95=q(rate_s, sz["length_km"].values, 0.95),
+               ridge_length_km=mor["length_km"].sum(), trench_length_km=snap.trenches["length_km"].sum())
+    return row, issues
+
+
+# ------------------------------------------------------------------------ plate speed
+def plate_speed(snap, p):
+    """RMS plate speeds against the tectonic speed limits of Zahirovic et al. (2015)."""
+    g = snap.grid
+    g = g[np.isfinite(g["speed"]) & ~g["network"]]
+    issues, lost, total = [], 0.0, 0
+    rms_all = math.sqrt(float((g["speed"] ** 2).mean())) if len(g) else np.nan
+    cont = g[g["continental"]]
+    rms_cont = math.sqrt(float((cont["speed"] ** 2).mean())) if len(cont) else np.nan
+    worst = (0.0, "")
+    for (pid, name), sub in g.groupby(["pid", "plate"]):
+        if len(sub) < p["min_nodes"]:
+            continue
+        rms = math.sqrt(float((sub["speed"] ** 2).mean()))
+        cf = float(sub["continental"].mean())
+        continental = cf >= p["continental_fraction_split"]
+        ok, bad = ((p["continental_ok_cm_yr"], p["continental_bad_cm_yr"]) if continental
+                   else (p["oceanic_ok_cm_yr"], p["oceanic_bad_cm_yr"]))
+        d = 1 - float(ramp(rms, ok, bad))
+        total += len(sub)
+        lost += d * len(sub)
+        if rms > worst[0]:
+            worst = (rms, name or str(int(pid)))
+        if d > 0:
+            lon, lat = _centroid(sub)
+            issues.append(dict(_pid=pid, _name=name, _d=d * len(sub), lon=lon, lat=lat, rms=rms, cf=cf,
+                               kind="continental" if continental else "oceanic", lim=ok,
+                               area=len(sub) / len(snap.grid)))
+    out = []
+    for i in issues:
+        out.append(_issue(
+            snap, "plate_speed", i["_d"] / total, i["lon"], i["lat"], plate_a_id=i["_pid"],
+            plate_a=i["_name"], feature="plate speed", value=i["rms"], unit="cm/yr RMS",
+            extent=i["area"] * 100, extent_unit="% of surface",
+            detail=f"{i['kind']} plate ({100 * i['cf']:.0f}% continental) above the {i['lim']:g} cm/yr limit"))
+    row = dict(score=1 - lost / total if total else np.nan, n=total, rms_global=rms_all,
+               rms_continental=rms_cont, fastest_plate_rms=worst[0], fastest_plate=worst[1])
+    return row, out
+
+
+# ----------------------------------------------------------------------- net rotation
+def net_rotation(snap, p):
+    """Net lithospheric rotation (deg/Myr) from the global velocity grid."""
+    g = snap.grid
+    g = g[np.isfinite(g["speed"])]
+    if not len(g):
+        return dict(score=np.nan, n=0, net_rotation_deg_myr=np.nan), []
+    r = g[["x", "y", "z"]].values
+    v = g[["vx", "vy", "vz"]].values * 10.0 / geo.EARTH_RADIUS_KM       # rad/Myr on the unit sphere
+    omega = 1.5 * np.cross(r, v).mean(axis=0)
+    nr = float(np.degrees(np.linalg.norm(omega)))
+    score = float(ramp(nr, p["ok_deg_myr"], p["bad_deg_myr"]))
+    issues = []
+    if score < 1:
+        lon, lat = geo.xyz_to_lonlat(omega)
+        issues.append(_issue(snap, "net_rotation", 1 - score, lon[0], lat[0],
+                             feature="net lithospheric rotation", value=nr, unit="deg/Myr",
+                             detail=f"above {p['ok_deg_myr']:g} deg/Myr (location is the net-rotation pole)"))
+    return dict(score=score, n=len(g), net_rotation_deg_myr=nr), issues
+
+
+# ------------------------------------------------------------------- trench migration
+def trench_migration(snap, p):
+    """Trench-normal velocity of subduction zones (advance positive)."""
+    tr = snap.trenches
+    tr = tr[np.isfinite(tr["trench_advance"])]
+    if not len(tr):
+        return dict(score=np.nan, n=0), []
+    v = tr["trench_advance"].values
+    d = 1 - ramp(np.abs(v), p["ok_cm_yr"], p["bad_cm_yr"])
+    w = tr["length_km"].values
+    total = w.sum()
+    issues = _boundary_issues(snap, "trench_migration", tr, d, total, v, "cm/yr trench advance",
+                              "trench moving faster than the plausible range")
+    o = np.argsort(v)
+    c = np.cumsum(w[o]) / total
+    row = dict(score=1 - float((d * w).sum() / total), n=len(tr),
+               trench_median=float(v[o][np.searchsorted(c, 0.5)]),
+               trench_p05=float(v[o][np.searchsorted(c, 0.05)]),
+               trench_p95=float(v[o][np.searchsorted(c, 0.95)]),
+               advancing_pct=float(100 * w[v > 0].sum() / total))
+    return row, issues
+
+
+KINEMATIC = {
+    "topology": topology,
+    "boundary_kinematics": boundary_kinematics,
+    "boundary_rates": boundary_rates,
+    "plate_speed": plate_speed,
+    "net_rotation": net_rotation,
+    "trench_migration": trench_migration,
+}

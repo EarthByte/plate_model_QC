@@ -1,0 +1,198 @@
+# plateqc default configuration.
+# A model file (config/models/<model>.yaml) is merged on top of this one, so a
+# model file only needs to state what differs. Every threshold used by a
+# criterion lives here; docs/METHODS.md explains each of them.
+
+time:
+  min: 0          # Ma
+  max: 1000       # Ma
+  step: 1         # Myr between evaluated reconstruction times
+
+window_myr: 10    # width of the centred moving window of the quality factor
+
+sampling:
+  boundary_spacing_deg: 0.5     # spacing of points along plate boundaries
+  grid_points: 20000            # nodes of the equal-area global grid (~25,500 km2 each)
+  velocity_delta_myr: 1.0       # stage length for velocities
+
+scoring:
+  # Rank 1 is the most important. Weights follow from the ranks as
+  # rank-order-centroid weights; criteria that share a rank share a weight.
+  # A criterion can carry an explicit `weight:` instead, which overrides its rank.
+  evidence_half_count: 5        # a data criterion reaches half its weight with this
+                                # many independent data in a window
+  worst_windows: 10             # number of worst windows listed in the report
+  top_episodes: 40              # number of ranked shortcomings listed in the report
+
+criteria:
+  topology:
+    enabled: true
+    rank: 1
+    gap_overlap_ok: 0.0005      # fraction of the Earth's surface in gaps + overlaps
+    gap_overlap_bad: 0.02
+
+  boundary_kinematics:
+    enabled: true
+    rank: 1
+    divergent_types: [MidOceanRidge, ContinentalRift]
+    convergent_types: [SubductionZone]
+    transform_types: [Transform]
+    wrong_sign_ok_cm_yr: 0.5    # boundary-normal velocity of the wrong sign tolerated
+    wrong_sign_bad_cm_yr: 2.0   # ... and counted as a full failure
+    transform_max_obliquity_deg: 30
+
+  paleolatitude:
+    enabled: true
+    rank: 2
+    datasets: [gpmdb]
+    q_min: 3                    # Van der Voo quality (GPMDB QSUM)
+    a95_max: 16
+    max_age_span_myr: 40        # larger of this and max_age_span_fraction * age
+    max_age_span_fraction: 0.1
+    exclude_rocktype_keywords: []   # e.g. [redbeds] to guard against inclination shallowing
+    cell_deg: 2.0               # poles in one cell, plate and time step count once
+    excess_ok_deg: 5            # misfit beyond A95 tolerated
+    excess_bad_deg: 25
+
+  plate_speed:
+    enabled: true
+    rank: 3
+    continental_fraction_split: 0.5
+    continental_ok_cm_yr: 10
+    continental_bad_cm_yr: 15
+    oceanic_ok_cm_yr: 20
+    oceanic_bad_cm_yr: 30
+    min_nodes: 3
+
+  boundary_rates:
+    enabled: true
+    rank: 3
+    spreading_types: [MidOceanRidge]
+    convergent_types: [SubductionZone]
+    spreading_ok_cm_yr: 20
+    spreading_bad_cm_yr: 30
+    convergence_ok_cm_yr: 20
+    convergence_bad_cm_yr: 30
+
+  arc_magmatism:
+    enabled: true
+    rank: 3
+    datasets: [geochem_arc]
+    age_tolerance_myr: 5        # added to each side of a sample's age range
+    cell_deg: 1.0
+    overriding_ok_km: 600       # distance from the trench on the overriding plate
+    overriding_bad_km: 1500
+    subducting_ok_km: 150       # ... and on the subducting plate
+    subducting_bad_km: 600
+    reference_score: 0.83       # mean raw score for 0-20 Ma (docs/VALIDATION.md)
+
+  net_rotation:
+    enabled: true
+    rank: 4
+    frames: [mantle]            # scored only for models in a mantle reference frame
+    ok_deg_myr: 0.25
+    bad_deg_myr: 0.6
+
+  trench_migration:
+    enabled: true
+    rank: 4
+    frames: [mantle]
+    ok_cm_yr: 3.0
+    bad_cm_yr: 10.0
+
+  arc_zircon:
+    enabled: true
+    rank: 5
+    datasets: [zircon_igneous]
+    age_tolerance_myr: 5
+    cell_deg: 1.0
+    overriding_ok_km: 600
+    overriding_bad_km: 1500
+    subducting_ok_km: 150
+    subducting_bad_km: 600
+    reference_score: 0.75       # mean raw score for 0-20 Ma (docs/VALIDATION.md)
+
+  metamorphism:
+    enabled: true
+    rank: 5
+    datasets: [meta_low, meta_mid]
+    age_tolerance_myr: 10
+    cell_deg: 1.0
+    # thermobaric class -> boundary it should be close to
+    low:  {target: subduction, ok_km: 400, bad_km: 1200}     # < 375 C/GPa
+    mid:  {target: convergent, ok_km: 500, bad_km: 1500}     # 375-775 C/GPa
+    high: {target: any,        ok_km: 700, bad_km: 2000}     # > 775 C/GPa (diagnostic)
+    convergent_min_cm_yr: 0.5
+    reference_score: 1.0
+
+# Diagnostics are computed, tabulated and mapped but never enter the quality
+# factor: the absence of a preserved record is weak evidence against a model.
+diagnostics:
+  subduction_support:
+    enabled: true
+    datasets: [geochem_arc, zircon_igneous]
+    age_window_myr: 15
+    distance_km: 800
+    continental_offset_km: 150
+  collisions:
+    enabled: true
+    datasets: [meta_low, meta_mid, zircon_metamorphic]
+    age_window_myr: 20
+    distance_km: 600
+    continental_offset_km: 100
+    convergent_min_cm_yr: 0.5
+
+# Point datasets. `plate_ids: partition` assigns plate IDs from the model's own
+# static polygons (required for any model other than the one a file was built
+# for); `embedded` uses the IDs stored in the file.
+datasets:
+  # Global Paleomagnetic Database (https://gpmdb.net/), the snapshot shipped with
+  # the GPlately-pyGMT tutorials and used by notebooks F01, F02 and F06.
+  gpmdb:
+    kind: gpmdb_csv
+    path: ../GPlately-pyGMT-tutorials/data/paleomag/gpmdb_2022.csv
+  geochem_arc:
+    kind: gpml_points
+    path: data/Cao_2024_1.8Ga_model_GSF_zenodo/point_data/global_geochemistry_SIA-I_and-magnesian-type.gpmlz
+    plate_ids: partition
+    keep_attributes: [sio2, nb_anomaly, prov_type]
+    # Arc affinity: intermediate to felsic rocks with a pronounced negative Nb
+    # anomaly (Nb/Nb* <= 0.5). Samples without Nb data are left out.
+    filters:
+      - {attribute: sio2, min: 56}
+      - {attribute: nb_anomaly, max: 0.5}
+  meta_low:
+    kind: gpml_points
+    path: data/Cao_2024_1.8Ga_model_GSF_zenodo/point_data/global_metamorphic_gradient_smaller_than_375_SZ.gpml
+    class: low
+    plate_ids: partition
+  meta_mid:
+    kind: gpml_points
+    path: data/Cao_2024_1.8Ga_model_GSF_zenodo/point_data/global_metamorphic_gradient_375_775_Orogen.gpml
+    class: mid
+    plate_ids: partition
+  meta_high:
+    kind: gpml_points
+    path: data/Cao_2024_1.8Ga_model_GSF_zenodo/point_data/global_metamorphic_gradient_larger_than_775_rift.gpml
+    class: high
+    plate_ids: partition
+  zircon_igneous:
+    kind: gpml_points
+    path: ../GPlately-pyGMT-tutorials/data/zircons/zircons_igneous_Wu2023.gpmlz
+    plate_ids: partition
+  zircon_metamorphic:
+    kind: gpml_points
+    path: ../GPlately-pyGMT-tutorials/data/zircons/zircons_metamorphic_Wu2023.gpmlz
+    plate_ids: partition
+
+figures:
+  format: [png, pdf]
+  dpi: 300
+  width_mm: 180               # full page width
+  min_font_pt: 7              # smallest lettering allowed at final size
+  font_pt: 8
+  worst_time_maps: 6          # paleo-maps of the worst reconstruction times
+  paleolatitude_plates: 14    # plates shown in the paleolatitude misfit panel
+
+output:
+  root: results

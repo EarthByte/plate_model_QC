@@ -1,0 +1,27 @@
+# Template for a model that is not in the plate model manager, e.g. one under
+# construction. Copy, rename, and point the entries at your files. Paths are
+# absolute or relative to the plate_model_QC folder.
+model:
+  name: MyModel
+  source: files
+  anchor_plate_id: 0
+  frame: mantle                 # mantle | paleomag ; decides whether net rotation and trench
+                                # migration are scored
+  paleomag_anchor_plate_id:     # plate ID that anchors the paleomagnetic frame of the model;
+                                # leave empty if the model has none (paleolatitude is then skipped)
+  max_age: 410                  # oldest time of the rotation model (Ma)
+  rotation_files:
+    - /path/to/model.rot
+  topology_files:
+    - /path/to/plate_boundaries.gpml
+  static_polygons:
+    - /path/to/static_polygons.gpmlz
+  continental_polygons:
+    - /path/to/continental_polygons.gpmlz
+  coastlines:
+    - /path/to/coastlines.gpmlz
+
+time:
+  min: 0
+  max: 410
+  step: 1

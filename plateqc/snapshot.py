@@ -1,0 +1,189 @@
+"""Everything the criteria need from one reconstruction time, computed once.
+
+`Snap` resolves the topologies at time t and exposes two tables:
+
+* `boundaries` - points every `boundary_spacing_deg` along all plate boundaries
+  with boundary type, the plates on either side, the convergence velocity and
+  the velocity of the boundary itself;
+* `grid` - an equal-area global grid with the plate containing each node, its
+  velocity, a continental flag and the number of plate polygons covering it.
+"""
+from __future__ import annotations
+
+import functools
+
+import numpy as np
+import pandas as pd
+import pygplates
+from gplately.ptt.utils import points_in_polygons
+
+from . import geo
+
+_CMS = pygplates.VelocityUnits.cms_per_yr
+_SZ = pygplates.FeatureType.gpml_subduction_zone
+_GRID_CACHE = {}
+
+
+def _grid_points(n):
+    if n not in _GRID_CACHE:
+        xyz = geo.fibonacci_sphere(n)
+        _GRID_CACHE[n] = (xyz, [pygplates.PointOnSphere(*p) for p in xyz])
+    return _GRID_CACHE[n]
+
+
+def _plate_of(loc):
+    """(plate id, name, is_network) of a TopologyPointLocation."""
+    b = loc.located_in_resolved_boundary()
+    if b is not None:
+        f = b.get_feature()
+        return f.get_reconstruction_plate_id(), f.get_name() or "", False
+    n = loc.located_in_resolved_network()
+    if n is not None:
+        f = n.get_feature()
+        return f.get_reconstruction_plate_id(), f.get_name() or "", True
+    return np.nan, "", False
+
+
+class Snap:
+    def __init__(self, model, t, cfg):
+        self.model = model
+        self.t = float(t)
+        self.cfg = cfg
+        s = cfg["sampling"]
+        self.dt = float(s.get("velocity_delta_myr", 1.0))
+        max_age = cfg["model"].get("max_age")
+        # Velocities over [t+dt, t]; at the oldest time of the model the stage
+        # [t, t-dt] is used so that no rotation is extrapolated.
+        if max_age is not None and self.t + self.dt > float(max_age):
+            self.dt_type = pygplates.VelocityDeltaTimeType.t_to_t_minus_delta_t
+        else:
+            self.dt_type = pygplates.VelocityDeltaTimeType.t_plus_delta_t_to_t
+        self.snapshot = model.topological_model.topological_snapshot(self.t)
+        self.topologies = self.snapshot.get_resolved_topologies()
+        self.plates = [tp for tp in self.topologies
+                       if isinstance(tp, pygplates.ResolvedTopologicalBoundary)]
+        self.networks = [tp for tp in self.topologies
+                         if isinstance(tp, pygplates.ResolvedTopologicalNetwork)]
+
+    # ------------------------------------------------------------ boundaries
+    @functools.cached_property
+    def boundaries(self):
+        spacing = np.radians(float(self.cfg["sampling"]["boundary_spacing_deg"]))
+        stats = self.snapshot.calculate_plate_boundary_statistics(
+            spacing, velocity_delta_time=self.dt, velocity_delta_time_type=self.dt_type,
+            velocity_units=_CMS)
+        rows = []
+        feat_cache = {}
+        for s in stats:
+            feat = s.boundary_feature
+            # keyed by feature ID: Python wrappers are temporaries, so id() is not unique
+            key = feat.get_feature_id().get_string()
+            if key not in feat_cache:
+                ftype = feat.get_feature_type().get_name()
+                pol = ""
+                if feat.get_feature_type() == _SZ:
+                    pol = feat.get_enumeration(
+                        pygplates.PropertyName.gpml_subduction_polarity) or "Missing"
+                feat_cache[key] = (ftype, feat.get_name() or "", key, pol)
+            ftype, fname, fid, pol = feat_cache[key]
+            lp, ln, lnet = _plate_of(s.left_plate)
+            rp, rn, rnet = _plate_of(s.right_plate)
+            x, y, z = s.boundary_point.to_xyz()
+            nx, ny, nz = s.boundary_normal.to_xyz()
+            rows.append((x, y, z, nx, ny, nz, s.boundary_length * geo.EARTH_RADIUS_KM,
+                         ftype, fname, fid, pol,
+                         s.convergence_velocity_orthogonal, s.convergence_velocity_parallel,
+                         s.boundary_velocity_orthogonal, lp, rp, ln, rn, lnet or rnet))
+        df = pd.DataFrame(rows, columns=[
+            "x", "y", "z", "nx", "ny", "nz", "length_km", "ftype", "fname", "fid", "polarity",
+            "conv_orth", "conv_par", "bvel_orth", "left_pid", "right_pid",
+            "left_name", "right_name", "network"])
+        if len(df):
+            df["lon"], df["lat"] = geo.xyz_to_lonlat(df[["x", "y", "z"]].values)
+        else:
+            df["lon"], df["lat"] = [], []
+        return df
+
+    @functools.cached_property
+    def trenches(self):
+        """Subduction-zone boundary points with overriding/subducting plates.
+
+        `over_sign` is +1 where the overriding plate is on the left of the
+        boundary (the side the normal points to), -1 on the right, 0 if the
+        polarity is missing or unknown. `trench_advance` is the velocity of the
+        trench orthogonal to itself, positive towards the overriding plate.
+        """
+        b = self.boundaries
+        tr = b[b["ftype"] == "SubductionZone"].copy()
+        sign = np.where(tr["polarity"] == "Left", 1, np.where(tr["polarity"] == "Right", -1, 0))
+        tr["over_sign"] = sign
+        left = sign >= 0
+        tr["over_pid"] = np.where(left, tr["left_pid"], tr["right_pid"])
+        tr["sub_pid"] = np.where(left, tr["right_pid"], tr["left_pid"])
+        tr["over_name"] = np.where(left, tr["left_name"], tr["right_name"])
+        tr["sub_name"] = np.where(left, tr["right_name"], tr["left_name"])
+        tr["trench_advance"] = np.where(sign == 0, np.nan, tr["bvel_orth"] * sign)
+        return tr.reset_index(drop=True)
+
+    def side_is_continental(self, pts, sign, offset_km):
+        """Is the crust `offset_km` to the given side of boundary points continental?
+
+        `pts` is a boundary table (x, y, z and the boundary normal), `sign` +1
+        for the left side and -1 for the right side (scalar or per-point array).
+        """
+        if len(pts) == 0:
+            return np.zeros(0, dtype=bool)
+        p = pts[["x", "y", "z"]].values
+        n = pts[["nx", "ny", "nz"]].values
+        d = offset_km / geo.EARTH_RADIUS_KM
+        q = p * np.cos(d) + n * (np.asarray(sign, dtype=float).reshape(-1, 1) * np.sin(d))
+        q /= np.linalg.norm(q, axis=1)[:, None]
+        return self.model.in_continent(q, self.t)
+
+    # ------------------------------------------------------------------ grid
+    @functools.cached_property
+    def grid(self):
+        n = int(self.cfg["sampling"]["grid_points"])
+        xyz, pts = _grid_points(n)
+        vels, locs = self.snapshot.get_point_velocities(
+            pts, velocity_delta_time=self.dt, velocity_delta_time_type=self.dt_type,
+            velocity_units=_CMS, return_point_locations=True)
+        v = np.array([vel.to_xyz() if vel is not None else (np.nan, np.nan, np.nan) for vel in vels])
+        # rigid-plate polygons covering each node (exactly one in a clean model)
+        polys = [tp.get_resolved_boundary() for tp in self.plates]
+        found = points_in_polygons.find_polygons(pts, polys, list(range(len(polys))),
+                                                 all_polygons=True)
+        cover = np.array([0 if f is None else len(f) for f in found])
+        first = np.array([-1 if f is None else f[0] for f in found])
+        ppid = np.array([tp.get_feature().get_reconstruction_plate_id() for tp in self.plates] + [np.nan],
+                        dtype=float)
+        pname = np.array([tp.get_feature().get_name() or "" for tp in self.plates] + [""], dtype=object)
+        pid, name = ppid[first], pname[first]
+        net = np.zeros(n, dtype=bool)
+        if self.networks:
+            for i, loc in enumerate(locs):
+                nw = loc.located_in_resolved_network()
+                if nw is not None:
+                    net[i] = True
+                    if first[i] < 0:
+                        f = nw.get_feature()
+                        pid[i], name[i] = f.get_reconstruction_plate_id(), f.get_name() or ""
+        df = pd.DataFrame({"x": xyz[:, 0], "y": xyz[:, 1], "z": xyz[:, 2],
+                           "pid": pid, "plate": name, "network": net,
+                           "vx": v[:, 0], "vy": v[:, 1], "vz": v[:, 2],
+                           "speed": np.linalg.norm(v, axis=1), "cover": cover})
+        df["located"] = np.isfinite(pid) | net
+        df["continental"] = self.model.in_continent(xyz, self.t)
+        df["lon"], df["lat"] = geo.xyz_to_lonlat(xyz)
+        self._cover_sets = found
+        return df
+
+    def overlap_pairs(self):
+        """Plate pairs whose polygons overlap, with the number of grid nodes in each overlap."""
+        _ = self.grid
+        pairs = {}
+        for i, f in enumerate(self._cover_sets):
+            if f is not None and len(f) > 1:
+                key = tuple(sorted(set(f)))
+                pairs.setdefault(key, []).append(i)
+        return pairs

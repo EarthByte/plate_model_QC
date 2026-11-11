@@ -1,0 +1,508 @@
+"""Write the results of a run: tables, GPlates overlay, and the QC report."""
+from __future__ import annotations
+
+import base64
+import datetime as _dt
+import html
+import json
+import platform
+import shutil
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pygplates
+import yaml
+
+from . import __version__, figures, scoring
+from .config import public_config, resolve_path
+
+DESCRIPTIONS = {
+    "topology": "Every point of the globe lies in exactly one plate polygon, every subduction zone has "
+                "a polarity and every boundary has a plate on both sides.",
+    "boundary_kinematics": "Ridges and rifts diverge, subduction zones converge, and transforms move "
+                           "along strike; scored by boundary length.",
+    "paleolatitude": "Paleolatitude of paleomagnetic sampling sites predicted by the model against the "
+                     "paleolatitude given by the pole, beyond the pole's A95.",
+    "plate_speed": "RMS plate speeds against the tectonic speed limits of Zahirovic et al. (2015) for "
+                   "continental and oceanic plates; scored by plate area.",
+    "boundary_rates": "Spreading and convergence rates below a plausible maximum; scored by boundary length.",
+    "arc_magmatism": "Arc-type magmatic rocks lie on the overriding plate within reach of a subduction "
+                     "zone at the time they crystallised.",
+    "net_rotation": "Net rotation of the lithosphere relative to the mantle stays small.",
+    "trench_migration": "Trenches advance or retreat slowly.",
+    "arc_zircon": "Igneous zircon ages lie within reach of a subduction zone at the time of crystallisation.",
+    "metamorphism": "Low T/P metamorphic rocks lie near a subduction zone and intermediate T/P rocks near "
+                    "a convergent boundary at the time of metamorphism.",
+}
+
+
+# ------------------------------------------------------------------------- output dir
+def prepare_output(cfg, tag):
+    """Staging directory for a run and the final directory it will be moved to."""
+    root = resolve_path(cfg, cfg["output"]["root"]) / cfg["model"]["name"]
+    final = root / tag
+    stage = root / f".staging_{tag}"
+    if stage.exists():
+        _retire(stage, root)
+    (stage / "figures").mkdir(parents=True)
+    return stage, final
+
+
+def _retire(path, root):
+    """Move `path` into to_delete/ (nothing is ever deleted by the workflow)."""
+    bin_dir = root.parent / "to_delete"
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    stamp = _dt.datetime.now().strftime("%Y%m%d_%H%M%S")
+    target = bin_dir / f"{root.name}_{path.name.lstrip('.')}_{stamp}"
+    shutil.move(str(path), str(target))
+    return target
+
+
+def publish(stage, final, log=print):
+    """Replace the previous run of the same tag only once the new one is complete."""
+    if final.exists():
+        moved = _retire(final, final.parent)
+        log(f"  previous results moved to {moved}")
+    shutil.move(str(stage), str(final))
+    return final
+
+
+# ----------------------------------------------------------------------------- tables
+def write_tables(res, cfg, out):
+    res["criteria"].to_csv(out / "criteria.csv", index=False)
+    res["quality"].round(5).to_csv(out / "quality.csv", index=False)
+    res["metrics"].to_csv(out / "metrics.csv", index=False)
+    res["issues"].round(6).to_csv(out / "issues.csv.gz", index=False)
+    res["episodes"].round(6).to_csv(out / "episodes.csv", index=False)
+    if len(res["events"]):
+        res["events"].round(4).to_csv(out / "diagnostic_events.csv.gz", index=False)
+        res["event_episodes"].round(4).to_csv(out / "diagnostic_episodes.csv", index=False)
+    if len(res["failures"]):
+        res["failures"].to_csv(out / "failed_times.csv", index=False)
+    for name, tab in res["tables"].items():
+        if len(tab):
+            drop = [c for c in ("x", "y", "z", "in_range", "tol") if c in tab]
+            tab.drop(columns=drop).round(4).to_csv(out / f"data_{name}.csv.gz", index=False)
+
+
+def write_gplates_overlay(res, cfg, out, max_per_time=25):
+    """Largest issues of every time as point features that GPlates shows only at that time."""
+    issues = res["issues"]
+    if not len(issues):
+        return None
+    step = float(cfg["time"]["step"])
+    anchor = res["model"].anchor
+    top = (issues[issues["qloss"] > 0].sort_values("qloss", ascending=False)
+           .groupby("time").head(max_per_time))
+    feats = []
+    for r in top.itertuples():
+        if not (np.isfinite(r.lon) and np.isfinite(r.lat)):
+            continue
+        f = pygplates.Feature()
+        f.set_geometry(pygplates.PointOnSphere(float(r.lat), float(r.lon)))
+        f.set_name(f"{r.criterion}: {r.detail}")
+        f.set_valid_time(r.time + step / 2, max(r.time - step / 2, 0.0) if r.time > 0 else -step / 2)
+        f.set_reconstruction_plate_id(anchor)
+        f.set_shapefile_attributes({
+            "criterion": str(r.criterion), "time": float(r.time), "q_loss": float(r.qloss),
+            "value": float(r.value) if np.isfinite(r.value) else -999.0, "unit": str(r.unit),
+            "plate_a": str(r.plate_a), "plate_b": str(r.plate_b), "region": str(r.region),
+            "feature": str(r.feature)})
+        feats.append(f)
+    path = out / "issues_overlay.gpmlz"
+    pygplates.FeatureCollection(feats).write(str(path))
+    return path
+
+
+# ----------------------------------------------------------------------------- report
+def _span(r):
+    return f"{r['t_old']:g}" if r["t_old"] == r["t_young"] else f"{r['t_old']:g}-{r['t_young']:g}"
+
+
+def _what(r):
+    v = r.get("value")
+    s = str(r.get("detail") or "")
+    if v is not None and np.isfinite(v) and str(r.get("unit") or "") and "km from" not in s:
+        s += f" (peak {v:.3g} {r['unit']})"
+    return s
+
+
+def _episode_table(ep, total, n):
+    rows = []
+    for k, r in enumerate(ep.head(n).to_dict("records"), 1):
+        rows.append({"#": k, "Criterion": figures.LABELS.get(r["criterion"], r["criterion"]),
+                     "Time (Ma)": _span(r), "Where": scoring.who(r), "Feature": r["feature"],
+                     "What": _what(r), "Share of loss (%)": f"{100 * r['score'] / total:.1f}"})
+    return pd.DataFrame(rows)
+
+
+def build_blocks(res, cfg, figs, checks):
+    q, crit, ep, issues = res["quality"], res["criteria"], res["episodes"], res["issues"]
+    step = float(cfg["time"]["step"])
+    name = cfg["model"]["name"]
+    total = float(issues["qloss"].sum() * step) if len(issues) else 0.0
+    total = total if total > 0 else 1.0
+    B = []
+    B.append(("h1", f"Plate model quality report: {name}"))
+    B.append(("p", f"Evaluated {res['times'].min():g}-{res['times'].max():g} Ma every {step:g} Myr; quality "
+                   f"factor in a {cfg['window_myr']:g} Myr moving window. Reference frame of the model: "
+                   f"{res['model'].frame}. Generated {_dt.date.today().isoformat()} with plateqc {__version__}."))
+
+    # ---- summary
+    worst = q.loc[q["Q"].idxmin()]
+    B.append(("h2", "Summary"))
+    B.append(("p", f"Mean quality factor Q = {q['Q'].mean():.3f} (internal consistency "
+                   f"{q['Q_internal'].mean():.3f}, observations {q['Q_data'].mean():.3f}). "
+                   f"Lowest Q = {worst['Q']:.3f} at {worst['time']:g} Ma. Q is the rank-weighted mean of the "
+                   f"criterion scores; a score of 1 means no shortcoming was detected."))
+    rows = []
+    for r in crit.itertuples():
+        s = q[f"s_{r.criterion}"]
+        loss = issues.loc[issues["criterion"] == r.criterion, "qloss"].sum() * step if len(issues) else 0
+        rows.append({"Rank": f"{r.rank:g}", "Criterion": figures.LABELS.get(r.criterion, r.criterion),
+                     "Weight": f"{r.weight:.3f}" if r.scored else "not scored",
+                     "Mean score": f"{s.mean():.3f}" if s.notna().any() else "no data",
+                     "Lowest score (Ma)": (f"{s.min():.2f} ({q.loc[s.idxmin(), 'time']:g})"
+                                           if s.notna().any() else ""),
+                     "Share of loss (%)": f"{100 * loss / total:.1f}" if r.scored else "",
+                     "Note": r.note})
+    B.append(("table", pd.DataFrame(rows)))
+    if "quality_timeline" in figs:
+        B.append(("fig", figs["quality_timeline"],
+                  f"Quality of {name} through time. (a) Quality factor Q (black) with its two components: "
+                  "internal consistency (criteria computed from the model alone) and agreement with "
+                  "observations; grey shading is the share of the total criterion weight that is active "
+                  "in the window. (b) Moving-window score of each criterion, in rank order; grey marks "
+                  "windows without data, an asterisk a criterion that is reported but not scored. "
+                  "(c) Quality lost to each criterion, so that the stack adds up to 1 - Q."))
+
+    # ---- worst windows
+    B.append(("h2", "Weakest time windows"))
+    picks = figures.worst_times(q, int(cfg["scoring"]["worst_windows"]),
+                                max(float(cfg["window_myr"]), 2 * step))
+    rows = []
+    half = float(cfg["window_myr"]) / 2
+    for t in picks:
+        r = q[q["time"] == t].iloc[0]
+        losses = {c: r[f"loss_{c}"] for c in crit["criterion"] if f"loss_{c}" in q}
+        main = sorted(losses.items(), key=lambda kv: -kv[1])[:3]
+        main = ", ".join(f"{figures.LABELS.get(c, c)} ({v:.2f})" for c, v in main if v > 0.005)
+        win = issues[(issues["time"] >= t - half) & (issues["time"] <= t + half)]
+        top = win.sort_values("qloss", ascending=False).head(1).to_dict("records")
+        lead = f"{scoring.who(top[0])}: {top[0]['detail']}" if top else ""
+        rows.append({"Time (Ma)": f"{t:g}", "Q": f"{r['Q']:.3f}", "Quality lost to": main,
+                     "Largest single issue": lead})
+    B.append(("table", pd.DataFrame(rows)))
+    if "worst_times_maps" in figs:
+        B.append(("fig", figs["worst_times_maps"],
+                  "Reconstructions at the weakest times, in the reference frame of the model. Circles are "
+                  "the detected issues, coloured by criterion and scaled by the quality they cost; "
+                  "continental crust in grey, plate boundaries as coloured lines."))
+
+    # ---- ranked shortcomings
+    B.append(("h2", "Largest shortcomings"))
+    B.append(("p", "Issues that persist through time are merged into episodes and ranked by the quality they "
+                   "cost, integrated over their duration. 'Share of loss' is the fraction of all quality lost "
+                   "by the model over the evaluated time range."))
+    if len(ep):
+        B.append(("table", _episode_table(ep, total, int(cfg["scoring"]["top_episodes"]))))
+
+    # ---- by plate and by region
+    if len(issues):
+        B.append(("h2", "Shortcomings by plate and by region"))
+        a = issues[["plate_a", "plate_a_id", "criterion", "time", "qloss"]].rename(
+            columns={"plate_a": "plate", "plate_a_id": "pid"})
+        b = issues[["plate_b", "plate_b_id", "criterion", "time", "qloss"]].rename(
+            columns={"plate_b": "plate", "plate_b_id": "pid"})
+        both = issues["plate_b_id"].notna().values
+        a = a.assign(qloss=np.where(both, 0.5, 1.0) * a["qloss"].values)
+        b = b[both].assign(qloss=0.5 * b.loc[both, "qloss"].values)
+        pl = pd.concat([a[a["pid"].notna()], b])
+        rows = []
+        for pid, g in sorted(pl.groupby("pid"), key=lambda kv: -kv[1]["qloss"].sum())[:20]:
+            byc = g.groupby("criterion")["qloss"].sum().sort_values(ascending=False)
+            byt = g.groupby("time")["qloss"].sum()
+            names = g["plate"][g["plate"] != ""]
+            rows.append({"Plate": f"{names.mode().iloc[0] if len(names) else ''} ({int(pid)})",
+                         "Share of loss (%)": f"{100 * g['qloss'].sum() * step / total:.1f}",
+                         "Main criteria": ", ".join(figures.LABELS.get(c, c) for c in byc.index[:2]),
+                         "Time range (Ma)": f"{g['time'].max():g}-{g['time'].min():g}",
+                         "Worst at (Ma)": f"{byt.idxmax():g}"})
+        B.append(("p", "Plates ranked by the quality lost on them or along their boundaries (a boundary issue "
+                       "is shared equally between the two plates)."))
+        B.append(("table", pd.DataFrame(rows)))
+        reg = issues[issues["region"].fillna("") != ""]
+        if len(reg):
+            rows = []
+            for region, g in sorted(reg.groupby("region"), key=lambda kv: -kv[1]["qloss"].sum())[:15]:
+                byc = g.groupby("criterion")["qloss"].sum().sort_values(ascending=False)
+                byt = g.groupby("time")["qloss"].sum()
+                rows.append({"Present-day region": region,
+                             "Share of loss (%)": f"{100 * g['qloss'].sum() * step / total:.1f}",
+                             "Main criteria": ", ".join(figures.LABELS.get(c, c) for c in byc.index[:2]),
+                             "Worst at (Ma)": f"{byt.idxmax():g}"})
+            B.append(("p", "Misfits to observations grouped by the present-day region of the data."))
+            B.append(("table", pd.DataFrame(rows)))
+
+    # ---- per criterion
+    B.append(("h2", "Criteria in detail"))
+    if "criteria_scores" in figs:
+        B.append(("fig", figs["criteria_scores"],
+                  "Score of each criterion through time: value at each evaluated time (grey) and "
+                  "moving-window mean (colour). Bars give the number of independent observations per "
+                  "time step for the criteria that rest on data."))
+    for r in crit.itertuples():
+        B.append(("h3", f"{figures.LABELS.get(r.criterion, r.criterion)} (rank {r.rank:g})"))
+        note = f" {r.note[0].upper() + r.note[1:]}." if r.note else ""
+        B.append(("p", DESCRIPTIONS.get(r.criterion, "") + note))
+        e = ep[ep["criterion"] == r.criterion] if len(ep) else ep
+        if len(e):
+            B.append(("table", _episode_table(e, total, 8).drop(columns="Criterion")))
+        elif r.scored:
+            B.append(("p", "No shortcoming detected."))
+        if r.criterion == "paleolatitude":
+            B += _paleolatitude_blocks(res, cfg, figs)
+
+    # ---- diagnostics
+    B.append(("h2", "Diagnostics (not scored)"))
+    if "kinematic_diagnostics" in figs:
+        B.append(("fig", figs["kinematic_diagnostics"],
+                  "Kinematic state of the model through time. (a) RMS speed of all plates, of continental "
+                  "crust and of the fastest plate. (b) Net lithospheric rotation. (c) Trench-normal trench "
+                  "velocity, positive towards the overriding plate. (d) Spreading and convergence rates. "
+                  "(e) Total length of spreading ridges and subduction zones. (f) Share of the Earth's "
+                  "surface in overlapping plate polygons or in gaps between them."))
+    ev = res["event_episodes"]
+    titles = {"unsupported_subduction": "Continental-margin subduction zones without arc magmatism of the "
+                                        "right age within reach",
+              "continental_subduction": "Continental crust on the subducting side of a trench",
+              "continent_continent_convergence": "Convergence between continents across a boundary that "
+                                                 "is not a subduction zone"}
+    for key, title in titles.items():
+        e = ev[ev["diagnostic"] == key] if len(ev) else ev
+        if not len(e):
+            continue
+        B.append(("h3", title))
+        rows = []
+        for x in e.head(12).to_dict("records"):
+            rows.append({"Time (Ma)": _span(x), "Plates": scoring.who(x), "Boundary": x["feature"],
+                         "Length x duration (1000 km Myr)": f"{x['score'] / 1000:.0f}",
+                         "Peak convergence (cm/yr)": f"{x['value']:.1f}"})
+        B.append(("table", pd.DataFrame(rows)))
+    B.append(("p", "These lists point to places worth checking against the regional geology. They do not "
+                   "enter Q because a missing rock record is weak evidence against a reconstruction."))
+
+    # ---- evidence
+    B.append(("h2", "Observations used"))
+    rows = [{"Dataset": k, "Data": v, "Source file": str(cfg["datasets"][k]["path"])}
+            for k, v in res["info"]["dataset_sizes"].items()]
+    B.append(("table", pd.DataFrame(rows)))
+    msg = (f"{res['info']['n_unreconstructable']} data could not be reconstructed because their plate has "
+           f"no rotation at their age.")
+    if len(res["failures"]):
+        msg += (f" {len(res['failures'])} reconstruction times failed and are missing from the scores: "
+                + ", ".join(f"{t:g}" for t in res["failures"]["time"]) + " Ma.")
+    B.append(("p", msg))
+    lettering = [f"{k}: {m}" for k, v in checks.items() for m in v]
+    if lettering:
+        B.append(("p", "Figure lettering checks reported: " + "; ".join(lettering) + "."))
+    B.append(("p", "Thresholds, ranks and weights of this run are stored in run_config.yaml next to this "
+                   "report; docs/METHODS.md describes every criterion."))
+    return B
+
+
+def _paleolatitude_blocks(res, cfg, figs):
+    """Paleolatitude in detail: by time interval and by plate."""
+    tab = res["tables"].get("paleolatitude")
+    if tab is None or not len(tab):
+        return []
+    c = cfg["criteria"]["paleolatitude"]
+    B = [("p", f"{len(tab)} poles pass the selection (quality Q >= {c['q_min']}, A95 <= {c['a95_max']} deg, "
+               f"age range no wider than the larger of {c['max_age_span_myr']} Myr and "
+               f"{100 * c['max_age_span_fraction']:g}% of the age). Each pole is compared at its own age; "
+               f"either polarity is accepted. Median misfit over all poles: {tab['misfit'].median():.1f} deg; "
+               f"{100 * (tab['misfit'] <= tab['a95']).mean():.0f}% of the poles are matched within their A95 "
+               f"and {100 * (tab['excess'] > c['excess_ok_deg']).mean():.0f}% miss by more than A95 + "
+               f"{c['excess_ok_deg']} deg.")]
+    if "paleolatitude" in figs:
+        B.append(("fig", figs["paleolatitude"],
+                  "Paleolatitude test against the Global Paleomagnetic Database. (a) Paleolatitude of each "
+                  "sampling site in the model against the paleolatitude given by its pole, coloured by age. "
+                  "(b) Misfit of every pole (grey) with its median and interquartile range per time bin, "
+                  "against the median A95 of the poles in the bin. (c) Median difference between model and "
+                  "observed absolute paleolatitude for the plates with most poles; red where the model "
+                  "places the plate at a higher latitude than the poles do, blue where it places it lower, "
+                  "grey where there are no poles."))
+
+    def stats(g):
+        return {"Poles": len(g), "Median misfit (deg)": f"{g['misfit'].median():.1f}",
+                "Median A95 (deg)": f"{g['a95'].median():.1f}",
+                "Within A95 (%)": f"{100 * (g['misfit'] <= g['a95']).mean():.0f}",
+                f"Beyond A95 + {c['excess_ok_deg']} deg (%)":
+                    f"{100 * (g['excess'] > c['excess_ok_deg']).mean():.0f}",
+                "Model minus observed |lat| (deg)": f"{g['dlat'].median():+.1f}",
+                "Mean score": f"{g['p'].mean():.2f}"}
+
+    edges = figures.paleolat_bins(res["times"], cfg["window_myr"])
+    edges = edges[::max(1, int(np.ceil((len(edges) - 1) / 18)))]
+    if edges[-1] < res["times"].max():
+        edges = np.append(edges, res["times"].max())
+    rows = []
+    for lo, hi in zip(edges[:-1], edges[1:]):
+        g = tab[(tab["age"] >= lo) & (tab["age"] < hi)]
+        if len(g):
+            rows.append({"Interval (Ma)": f"{lo:g}-{hi:g}", **stats(g)})
+    B.append(("p", "Paleolatitude fit by time interval."))
+    B.append(("table", pd.DataFrame(rows)))
+    rows = []
+    for pid, g in sorted(tab.groupby("pid"), key=lambda kv: -len(kv[1]))[:25]:
+        worst = g.assign(_b=(g["age"] // 50) * 50).groupby("_b").filter(lambda x: len(x) >= 3)
+        wtxt = ""
+        if len(worst):
+            wb = worst.groupby("_b")["misfit"].median()
+            wtxt = f"{wb.idxmax():g}-{wb.idxmax() + 50:g} ({wb.max():.0f} deg)"
+        rows.append({"Plate": res["model"].plate_label(pid), "Ages (Ma)": f"{g['age'].min():.0f}-{g['age'].max():.0f}",
+                     **stats(g), "Worst 50 Myr interval": wtxt})
+    B.append(("p", "Paleolatitude fit by plate, for the plates with most poles."))
+    B.append(("table", pd.DataFrame(rows)))
+    return B
+
+
+def _md_table(df):
+    if not len(df):
+        return ""
+    esc = lambda v: str(v).replace("|", "/").replace("\n", " ")
+    lines = ["| " + " | ".join(df.columns) + " |", "|" + "|".join("---" for _ in df.columns) + "|"]
+    lines += ["| " + " | ".join(esc(v) for v in row) + " |" for row in df.values]
+    return "\n".join(lines)
+
+
+def render_markdown(blocks, out):
+    parts, nfig = [], 0
+    for b in blocks:
+        if b[0] in ("h1", "h2", "h3"):
+            parts.append("#" * int(b[0][1]) + " " + b[1])
+        elif b[0] == "p":
+            parts.append(b[1])
+        elif b[0] == "table":
+            parts.append(_md_table(b[1]))
+        elif b[0] == "fig":
+            nfig += 1
+            parts.append(f"![Figure {nfig}](figures/{Path(b[1]).name})\n\n**Figure {nfig}.** {b[2]}")
+    path = out / "report.md"
+    path.write_text("\n\n".join(p for p in parts if p) + "\n")
+    return path
+
+
+_CSS = """body{font-family:Helvetica,Arial,sans-serif;max-width:1100px;margin:2em auto;padding:0 1em;
+color:#222;line-height:1.45}h1{font-size:1.6em}h2{font-size:1.25em;border-bottom:1px solid #ccc;
+padding-bottom:.2em;margin-top:2em}h3{font-size:1.05em;margin-top:1.5em}table{border-collapse:collapse;
+font-size:.82em;margin:.8em 0;width:100%}th,td{border:1px solid #ccc;padding:3px 6px;text-align:left;
+vertical-align:top}th{background:#f0f0f0}img{max-width:100%}figcaption{font-size:.85em;margin:.4em 0 1.6em}
+figure{margin:1em 0}"""
+
+
+def render_html(blocks, out, title):
+    parts, nfig = [], 0
+    for b in blocks:
+        if b[0] in ("h1", "h2", "h3"):
+            parts.append(f"<{b[0]}>{html.escape(b[1])}</{b[0]}>")
+        elif b[0] == "p":
+            parts.append(f"<p>{html.escape(b[1])}</p>")
+        elif b[0] == "table" and len(b[1]):
+            parts.append(b[1].to_html(index=False, border=0, escape=True))
+        elif b[0] == "fig":
+            nfig += 1
+            png = Path(b[1]).with_suffix(".png")
+            data = base64.b64encode(png.read_bytes()).decode()
+            parts.append(f'<figure><img src="data:image/png;base64,{data}" alt="Figure {nfig}">'
+                         f"<figcaption><b>Figure {nfig}.</b> {html.escape(b[2])}</figcaption></figure>")
+    path = out / "report.html"
+    path.write_text(f"<!doctype html><html><head><meta charset='utf-8'><title>{html.escape(title)}</title>"
+                    f"<style>{_CSS}</style></head><body>{''.join(parts)}</body></html>")
+    return path
+
+
+def write_manifest(res, cfg, out, checks):
+    import gplately
+    (out / "run_config.yaml").write_text(yaml.safe_dump(public_config(cfg), sort_keys=False))
+    q = res["quality"]
+    manifest = dict(
+        plateqc=__version__, python=platform.python_version(),
+        pygplates=str(pygplates.Version.get_imported_version()), gplately=gplately.__version__,
+        created=_dt.datetime.now().isoformat(timespec="seconds"), model=cfg["model"]["name"],
+        model_files=res["model"].files, runtime_s=round(res["info"]["runtime_s"], 1),
+        mean_Q=float(q["Q"].mean()), min_Q=float(q["Q"].min()),
+        min_Q_time=float(q.loc[q["Q"].idxmin(), "time"]), n_issues=int(len(res["issues"])),
+        n_failed_times=int(len(res["failures"])), figure_checks=checks, info=res["info"])
+    (out / "run_manifest.json").write_text(json.dumps(manifest, indent=2, default=str))
+
+
+def write_all(res, cfg, tag, log=print):
+    stage, final = prepare_output(cfg, tag)
+    write_tables(res, cfg, stage)
+    if "png" not in cfg["figures"]["format"]:
+        cfg["figures"]["format"] = ["png"] + list(cfg["figures"]["format"])
+    figs, checks = figures.make_all(res, cfg, stage / "figures", log)
+    blocks = build_blocks(res, cfg, figs, checks)
+    render_markdown(blocks, stage)
+    render_html(blocks, stage, f"Plate model quality report: {cfg['model']['name']}")
+    write_gplates_overlay(res, cfg, stage)
+    write_manifest(res, cfg, stage, checks)
+    final = publish(stage, final, log)
+    log(f"  results written to {final}")
+    return final
+
+
+# ------------------------------------------------------------- re-render a stored run
+def load_results(folder):
+    """Read a finished run back from its folder (tables only; nothing is recomputed)."""
+    from .config import PROJECT_ROOT
+    from .model import PlateModel
+    folder = Path(folder).expanduser().resolve()
+    cfg = yaml.safe_load((folder / "run_config.yaml").read_text())
+    cfg["_project_root"], cfg["_model_config_path"] = str(PROJECT_ROOT), ""
+
+    def rd(name, text=()):
+        p = folder / name
+        if not p.exists():
+            return pd.DataFrame()
+        df = pd.read_csv(p, low_memory=False)
+        for c in text:
+            if c in df:
+                df[c] = df[c].fillna("").astype(str)
+        return df
+
+    text = ("plate_a", "plate_b", "feature", "region", "detail", "unit", "extent_unit", "note", "label")
+    metrics = rd("metrics.csv")
+    series = metrics[metrics["metric"].isin(["score", "n"])].pivot_table(
+        index=["time", "criterion"], columns="metric", values="value", aggfunc="first").reset_index()
+    series[["score", "n"]] = series[["score", "n"]].apply(pd.to_numeric, errors="coerce")
+    quality = rd("quality.csv")
+    failures = rd("failed_times.csv")
+    if not len(failures):
+        failures = pd.DataFrame(columns=["time", "error"])
+    names = [p.name[5:-7] for p in sorted(folder.glob("data_*.csv.gz"))]
+    manifest = json.loads((folder / "run_manifest.json").read_text())
+    res = dict(times=quality["time"].values, criteria=rd("criteria.csv", text), series=series,
+               metrics=metrics, quality=quality, issues=rd("issues.csv.gz", text),
+               episodes=rd("episodes.csv", text), events=rd("diagnostic_events.csv.gz", text),
+               event_episodes=rd("diagnostic_episodes.csv", text), failures=failures,
+               tables={n: rd(f"data_{n}.csv.gz", text) for n in names}, model=PlateModel(cfg),
+               info=manifest["info"])
+    return res, cfg, manifest
+
+
+def rerender(folder, log=print):
+    """Redraw the figures and rewrite the report of a finished run in place."""
+    folder = Path(folder).expanduser().resolve()
+    res, cfg, manifest = load_results(folder)
+    figs, checks = figures.make_all(res, cfg, folder / "figures", log)
+    blocks = build_blocks(res, cfg, figs, checks)
+    render_markdown(blocks, folder)
+    render_html(blocks, folder, f"Plate model quality report: {cfg['model']['name']}")
+    manifest["figure_checks"] = checks
+    (folder / "run_manifest.json").write_text(json.dumps(manifest, indent=2, default=str))
+    log(f"  report and figures rewritten in {folder}")
+    return folder

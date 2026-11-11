@@ -1,0 +1,108 @@
+# plate_model_QC
+
+Quality control of GPlates plate models. `plateqc` scores a topological plate
+model against ranked, time-dependent criteria, combines the scores into a
+quality factor in a moving time window, and writes a report that lists the
+largest shortcomings of the model by time, plate and region.
+
+## What it tests
+
+| Rank | Criterion | Test | Basis |
+|---|---|---|---|
+| 1 | Topology | every point of the globe in exactly one plate; subduction polarity present; plates on both sides of every boundary | model only |
+| 1 | Boundary kinematics | ridges and rifts diverge, trenches converge, transforms slip along strike | model only |
+| 2 | Paleolatitude | site paleolatitudes from the Global Paleomagnetic Database against the model | GPMDB |
+| 3 | Plate speed | RMS plate speed against tectonic speed limits | model only |
+| 3 | Boundary rates | spreading and convergence rates below plausible maxima | model only |
+| 3 | Arc magmatism | arc-type rocks on the overriding plate within reach of a trench | whole-rock geochemistry |
+| 4 | Net rotation, trench migration | scored for models in a mantle reference frame | model only |
+| 5 | Igneous zircon | zircon crystallisation ages within reach of a trench | zircon U-Pb compilation |
+| 5 | Metamorphism | low T/P rocks near trenches, intermediate T/P rocks near convergent boundaries | thermobaric gradients |
+
+Two further lists are reported without entering the quality factor:
+subduction zones along continental margins that lack arc magmatism of the right
+age, and modelled collisions (continental crust entering a trench, or
+continent-continent convergence across another boundary type) with or without
+a metamorphic record. `docs/METHODS.md` describes every criterion, threshold
+and formula; `docs/VALIDATION.md` records how the workflow was benchmarked.
+
+## Layout
+
+```
+plate_model_QC/
+├── plateqc/            the Python package
+├── config/
+│   ├── default.yaml    all criteria, ranks, thresholds and datasets
+│   └── models/         one small file per plate model
+├── docs/               METHODS, VALIDATION, DECISIONS
+├── tests/              fast checks of the scoring machinery
+├── data/               observational datasets that are not part of the tutorial suite
+├── Papers/             background literature
+└── results/<model>/<run>/   output of each run
+```
+
+The workflow expects the GPlately-pyGMT tutorial suite next to this folder
+(`../GPlately-pyGMT-tutorials`). It reads the Global Paleomagnetic Database
+snapshot and the zircon compilation from the suite's `data/` folder and shares
+its plate-model cache (`gplately_data/`), so models already downloaded for the
+notebooks are not downloaded again. All paths can be changed in the YAML files.
+
+## Requirements
+
+`pygplates`, `gplately` (with `plate_model_manager`), `numpy`, `pandas`,
+`scipy`, `matplotlib` and `pyyaml`. The `gplately-pygmt` environment of the
+tutorial suite has all of them.
+
+## Use
+
+Run from the `plate_model_QC` folder.
+
+```
+python -m plateqc check config/models/Cao2024.yaml
+python -m plateqc run   config/models/Cao2024.yaml --tmin 0 --tmax 100 --step 5 --tag pilot
+python -m plateqc run   config/models/Cao2024.yaml --nproc 8
+```
+
+`check` verifies that the model, every dataset and every Python module is in
+place and reports what is missing. `run` evaluates the model and writes
+`results/<model>/<tag>/`. Without `--tmin/--tmax/--step` the time range of the
+model file is used. One reconstruction time takes about two seconds per core.
+
+A model that is not in the plate model manager, such as one under
+construction, is described by its files: copy
+`config/models/_template_local_files.yaml` and fill in the paths.
+
+## Output of a run
+
+| File | Content |
+|---|---|
+| `report.html`, `report.md` | the QC report (the HTML file is self-contained) |
+| `quality.csv` | quality factor Q, its internal and observational parts, and the windowed score, evidence factor and quality loss of every criterion at every time |
+| `metrics.csv` | every score and diagnostic at every time (long format) |
+| `criteria.csv` | rank, weight and status of each criterion in this run |
+| `issues.csv.gz` | every detected issue: time, criterion, paleo-position, plates, region, magnitude and the quality it costs |
+| `episodes.csv` | issues merged through time and ranked by integrated quality loss |
+| `diagnostic_events.csv.gz`, `diagnostic_episodes.csv` | unsupported subduction and modelled collisions |
+| `data_<criterion>.csv.gz` | per-datum results of the data criteria (for example every pole with observed and modelled paleolatitude) |
+| `issues_overlay.gpmlz` | the largest issues of every time as point features; load into GPlates on top of the model, each feature shows only at its own time |
+| `figures/` | figures of the report as PNG and PDF |
+| `run_config.yaml`, `run_manifest.json`, `run.log` | exact configuration, software versions, input files and log |
+
+A run is written to a staging folder and moved into place when complete. If a
+run with the same tag exists, the earlier one is moved to
+`results/to_delete/`; the workflow never deletes anything.
+
+## Changing ranks, thresholds and data
+
+Everything is in `config/default.yaml`; a model file overrides any entry.
+Ranks set the weights (rank-order-centroid weights, tied ranks share a
+weight); an explicit `weight:` on a criterion overrides its rank. Setting
+`enabled: false` removes a criterion. Datasets are declared once under
+`datasets:` and referred to by name from the criteria.
+
+## Figures
+
+Figures carry no titles: panel letters, axis labels and data identifiers only,
+with the description in the caption of the report. Before a figure is saved its
+lettering is checked for overlap, clipping and size below
+`figures.min_font_pt`; anything found is written to the log and the manifest.

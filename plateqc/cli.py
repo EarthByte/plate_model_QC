@@ -1,0 +1,106 @@
+"""Command line: python -m plateqc {check,run} <model config> [options]; python -m plateqc report <results folder>."""
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from pathlib import Path
+
+from .config import load_config, resolve_path, times_from_config
+
+
+def _overrides(a):
+    o = {"time": {}}
+    for key, attr in (("min", "tmin"), ("max", "tmax"), ("step", "step")):
+        if getattr(a, attr, None) is not None:
+            o["time"][key] = getattr(a, attr)
+    if getattr(a, "window", None) is not None:
+        o["window_myr"] = a.window
+    return o
+
+
+def check(a):
+    """Verify that everything a run needs is in place, without running it."""
+    cfg = load_config(a.config, _overrides(a))
+    ok = True
+    print(f"model config : {cfg['_model_config_path']}")
+    print(f"project root : {cfg['_project_root']}")
+    for mod in ("pygplates", "gplately", "numpy", "pandas", "scipy", "matplotlib", "yaml"):
+        try:
+            m = __import__(mod)
+            print(f"  {mod:12s} {getattr(m, '__version__', '')}")
+        except Exception as exc:
+            ok = False
+            print(f"  {mod:12s} MISSING ({exc})")
+    from . import datasets
+    for name in datasets.needed_datasets(cfg):
+        p = datasets.dataset_path(cfg, name) if name in cfg["datasets"] else None
+        good = p is not None and Path(p).exists()
+        ok &= good
+        print(f"  dataset {name:20s} {'ok     ' if good else 'MISSING'} {p}")
+    m = cfg["model"]
+    if m.get("source", "files") == "files":
+        for key in ("rotation_files", "topology_files", "static_polygons", "continental_polygons"):
+            for p in m.get(key) or []:
+                good = resolve_path(cfg, p).exists()
+                ok &= good
+                print(f"  model {key:22s} {'ok     ' if good else 'MISSING'} {resolve_path(cfg, p)}")
+    if ok:
+        from .model import PlateModel
+        t0 = time.time()
+        model = PlateModel(cfg)
+        times = times_from_config(cfg)
+        print(f"model '{model.name}' loads in {time.time() - t0:.0f} s; frame {model.frame}; "
+              f"{len(times)} times {times.min():g}-{times.max():g} Ma")
+    print("READY" if ok else "NOT READY: fix the entries marked MISSING")
+    return 0 if ok else 1
+
+
+def run(a):
+    from . import engine, report
+    cfg = load_config(a.config, _overrides(a))
+    t = cfg["time"]
+    tag = a.tag or f"{t['min']:g}-{t['max']:g}Ma_step{t['step']:g}"
+    lines = []
+
+    def log(msg):
+        print(msg, flush=True)
+        lines.append(msg)
+
+    res = engine.run(cfg, nproc=a.nproc, log=log)
+    final = report.write_all(res, cfg, tag, log)
+    (final / "run.log").write_text("\n".join(lines) + "\n")
+    print(f"report: {final / 'report.html'}")
+    return 0
+
+
+def report(a):
+    """Redraw the figures and rewrite the report of a finished run (no recomputation)."""
+    from . import report as rep
+    rep.rerender(a.folder)
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="plateqc", description=__doc__)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name, func in (("check", check), ("run", run)):
+        p = sub.add_parser(name, help=func.__doc__)
+        p.add_argument("config", help="model configuration (YAML), e.g. config/models/Cao2024.yaml")
+        p.add_argument("--tmin", type=float, help="youngest time (Ma)")
+        p.add_argument("--tmax", type=float, help="oldest time (Ma)")
+        p.add_argument("--step", type=float, help="time step (Myr)")
+        p.add_argument("--window", type=float, help="moving-window width (Myr)")
+        if name == "run":
+            p.add_argument("--nproc", type=int, default=1, help="worker processes")
+            p.add_argument("--tag", help="name of the results folder (default: time range and step)")
+        p.set_defaults(func=func)
+    p = sub.add_parser("report", help=report.__doc__)
+    p.add_argument("folder", help="results folder of a finished run, e.g. results/Cao2024/<tag>")
+    p.set_defaults(func=report)
+    a = ap.parse_args(argv)
+    return a.func(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

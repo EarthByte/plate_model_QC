@@ -1,0 +1,18 @@
+# Cao et al. (2024) 1.8 Ga model, fetched with the GPlately plate model manager
+# exactly as the GPlately-pyGMT tutorials do (same cache folder, so nothing is
+# downloaded twice).
+model:
+  name: Cao2024
+  source: pmm
+  pmm_name: Cao2024
+  pmm_data_dir: ../GPlately-pyGMT-tutorials/gplately_data
+  pmm_helper_dir: ../GPlately-pyGMT-tutorials/Notebooks   # pmm_local.py: works offline from the cache
+  anchor_plate_id: 0
+  frame: paleomag               # Africa follows a paleomagnetic path (Merdith et al. 2021 frame)
+  paleomag_anchor_plate_id: 0   # anchor in which the spin axis is the geographic pole
+  max_age: 1800
+
+time:
+  min: 0
+  max: 1800
+  step: 1
