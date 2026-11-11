@@ -14,7 +14,7 @@ import pandas as pd
 import pygplates
 import yaml
 
-from . import __version__, figures, scoring
+from . import __version__, figures, recommend, scoring
 from .config import public_config, resolve_path
 
 DESCRIPTIONS = {
@@ -102,6 +102,9 @@ def write_tables(res, cfg, out):
     for name, tab in res.get("mantle", {}).items():
         if len(tab):
             tab.round(4).to_csv(out / f"{name}.csv", index=False)
+    rec = recommend.recommendations(res, cfg)
+    if len(rec):
+        rec.round(2).to_csv(out / "recommendations.csv", index=False)
     for name, tab in res["tables"].items():
         if len(tab):
             drop = [c for c in ("x", "y", "z", "in_range", "tol", "rsx", "rsy", "rsz", "rpx", "rpy", "rpz",
@@ -214,6 +217,18 @@ def build_blocks(res, cfg, figs, checks):
                   "(c) Quality lost to each criterion, so that the stack adds up to 1 - Q."))
 
     # ---- worst windows
+    rec = recommend.recommendations(res, cfg)
+    if len(rec):
+        B.append(("h2", "Recommendations"))
+        B.append(("p", "What to change in the model, in the order of the quality each point costs. Every line "
+                       "names the evidence it rests on; open the place in GPlates and judge whether the model "
+                       "or the observation is at fault. The last lines follow from the diagnostics of the model "
+                       "as a whole and carry no share of the loss."))
+        t = rec.copy()
+        t["share_pct"] = [f"{v:.1f}" if np.isfinite(v) else "" for v in t["share_pct"]]
+        B.append(("table", t.rename(columns={"priority": "#", "share_pct": "Share of loss (%)", "time": "Time (Ma)",
+                                             "criterion": "Basis", "where": "Where", "action": "What to do"})
+                  [["#", "Share of loss (%)", "Time (Ma)", "Basis", "What to do"]]))
     B.append(("h2", "Weakest time windows"))
     picks = figures.worst_times(q, int(cfg["scoring"]["worst_windows"]),
                                 max(float(cfg["window_myr"]), 2 * step))
@@ -292,6 +307,15 @@ def build_blocks(res, cfg, figs, checks):
         B.append(("h3", f"{figures.LABELS.get(r.criterion, r.criterion)} (rank {r.rank:g})"))
         note = f" {r.note[0].upper() + r.note[1:]}." if r.note else ""
         B.append(("p", DESCRIPTIONS.get(r.criterion, "") + note))
+        if f"criterion_{r.criterion}" in figs:
+            what = ("how far the model has each plate too far north (red) or south (blue) of the observations"
+                    if r.criterion in ("paleolatitude", "climate_lithology") else
+                    "the score lost on each plate")
+            B.append(("fig", figs[f"criterion_{r.criterion}"],
+                      f"{figures.LABELS.get(r.criterion, r.criterion)}. (a) Score at each evaluated time (grey) "
+                      f"and its moving-window mean (colour); bars give the number of observations where the "
+                      f"criterion rests on data. Below: {what}, for the plates on which the criterion loses "
+                      f"most, against time."))
         e = ep[ep["criterion"] == r.criterion] if len(ep) else ep
         if len(e):
             B.append(("table", _episode_table(e, total, 8).drop(columns="Criterion")))

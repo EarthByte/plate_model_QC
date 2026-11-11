@@ -82,6 +82,11 @@ Read the log on the screen (it is also kept as `run.log`) before the report:
 
 Open `results/MyModel/pilot/report.html`.
 
+0. **The recommendations.** The report opens with a list of what to change in
+   the model, most costly first: plate or boundary, time, what is wrong and in
+   which direction to correct it. Start there, and use the rest of the report
+   to check each point before acting on it. The same list is in
+   `recommendations.csv`.
 1. **The criteria table.** It says which criteria were scored, with what
    weight, and which were computed but not scored and why. Everything that
    follows depends on this list.
@@ -96,7 +101,11 @@ Open `results/MyModel/pilot/report.html`.
    look.
 4. **Shortcomings by plate and by region**, to see whether the problems
    cluster.
-5. **Criteria in detail**, for the criterion you are working on.
+5. **Criteria in detail**, for the criterion you are working on. Each has a
+   summary figure: its score through time, and below it the plates on which
+   it loses most, against time. For paleolatitude and climate lithologies the
+   lower panel is signed: red where the model has a plate too far north, blue
+   where it has it too far south.
 6. **Diagnostics.** They are not part of Q. Use them as pointers: a missing
    rock record is weak evidence, and the frame tests there give one number
    for the whole model.
@@ -109,6 +118,20 @@ criterion, the plates and the magnitude as attributes. Step to the times of
 the largest shortcomings and judge each one: an error of the model, a
 questionable datum, or a place where the criterion does not apply. Record
 which it was. The workflow finds candidates; the decision is geological.
+
+## 6b. Watch the model fail, criterion by criterion
+
+```
+python -m plateqc video results/MyModel/pilot --nproc 4
+```
+
+writes one video per criterion into `results/MyModel/pilot/videos/`. Each
+frame is a global map at one time: plates coloured by the score the criterion
+loses on them, continental crust, plate boundaries, velocity arrows and the
+issues. The paleolatitude and climate videos colour a plate by how far it is
+too far north (red) or south (blue). `--criteria paleolatitude,arc_magmatism`
+restricts the run, `--step 10` thins the frames. PyGMT and ffmpeg must be
+installed; a frame takes about a second per criterion.
 
 ## 7. Run at full resolution
 
@@ -213,4 +236,5 @@ of shortcomings says little.
 | `WARNING <time> Ma failed` | the model cannot be resolved at that time; the error text is in `failed_times.csv`, and the time is missing from the scores |
 | paleolatitude and climate lithologies `not evaluated` | the model file gives no paleomagnetic frame (step 2) |
 | a criterion without a curve in part of the time range | no observations of that kind exist there; Q is computed from the others |
+| `video` stops with "PyGMT cannot be used" or "ffmpeg is not installed" | install them in the environment (`conda install -c conda-forge pygmt ffmpeg`) |
 | `FIGURE CHECK` lines in the log | lettering of a figure overlaps or is clipped; the figure is still written, and `python -m plateqc report results/MyModel/<tag>` redraws it |

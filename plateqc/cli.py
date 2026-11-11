@@ -97,6 +97,14 @@ def report(a):
     return 0
 
 
+def video(a):
+    """Write one video per criterion for a finished run: global maps through time (needs PyGMT and ffmpeg)."""
+    from . import video as vid
+    vid.make_videos(a.folder, criteria=a.criteria.split(",") if a.criteria else None, step=a.step, fps=a.fps,
+                    nproc=a.nproc)
+    return 0
+
+
 def compare(a):
     """Set finished runs side by side on the criteria and times they have in common."""
     from . import compare as cmp
@@ -123,6 +131,13 @@ def main(argv=None):
     p = sub.add_parser("report", help=report.__doc__)
     p.add_argument("folder", help="results folder of a finished run, e.g. results/Cao2024/<tag>")
     p.set_defaults(func=report)
+    p = sub.add_parser("video", help=video.__doc__)
+    p.add_argument("folder", help="results folder of a finished run")
+    p.add_argument("--criteria", help="comma-separated criteria (default: all that reported an issue)")
+    p.add_argument("--step", type=float, help="spacing of the frames in Myr (default: the step of the run)")
+    p.add_argument("--fps", type=int, default=8, help="frames per second")
+    p.add_argument("--nproc", type=int, default=1, help="worker processes")
+    p.set_defaults(func=video)
     p = sub.add_parser("compare", help=compare.__doc__)
     p.add_argument("folders", nargs="+", help="results folders of two or more finished runs")
     p.add_argument("--out", help="folder for the comparison (default: results/compare/<runs>)")

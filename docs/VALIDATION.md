@@ -558,12 +558,21 @@ checks of all figures pass in every run.
 
 | Model | Range (Ma) | Criteria scored | Run time | Mean Q |
 |---|---|---|---|---|
-| Cao2024 | 0-1800 | 14 | 127 s | 0.946 |
-| Muller2025 | 0-1800 | 17 | 130 s | 0.951 |
-| Muller2022 | 0-1000 | 17 | 98 s | 0.944 |
-| ScoteseWright2018, rotation only | 0-540 | 5 | 15 s | 0.973 |
-| TorsvikCocks2017, rotation only | 0-540 | 6 | 52 s | 0.956 |
-| Li2008, rotation only | 530-1100 | 5 | 11 s | 0.930 |
+| Cao2024 | 0-1800 | 14 | 164 s | 0.946 |
+| Muller2025 | 0-1800 | 17 | 160 s | 0.951 |
+| Muller2022 | 0-1000 | 17 | 120 s | 0.944 |
+| Merdith2021 | 0-1000 | 14 | 118 s | 0.942 |
+| Domeier2014 | 250-410 | 16 | 46 s | 0.758 |
+| ScoteseWright2018, rotation only | 0-540 | 5 | 22 s | 0.973 |
+| Scotese2016, rotation only | 0-750 | 5 | 25 s | 0.966 |
+| TorsvikCocks2017, rotation only | 0-540 | 6 | 62 s | 0.956 |
+| Li2008, rotation only | 530-1100 | 5 | 13 s | 0.930 |
+
+The subduction zones distributed with Domeier2014 carry no polarity, so its
+topology criterion scores 0 and trench migration cannot be evaluated; on
+boundary kinematics (0.978), arc magmatism (0.910) and igneous zircon (0.957)
+it scores above the other full-plate models over 250-410 Ma (0.855, 0.572 and
+0.713).
 
 Mean scores of the criteria shared by all six models:
 
@@ -600,6 +609,14 @@ rotation-only model.
 In Cao2024 and Muller2022 the crust produced at ridges exceeds the crust
 consumed at trenches by 5-7% in the median (10th to 90th percentile of the
 ratio: 0.93 to 1.21), the part taken up by boundaries of other types.
+
+## Videos and summary figures
+
+The frames of the videos were drawn with PyGMT 0.19 and GMT 6.5 from frame
+data of Muller2025 (plate polygons) and TorsvikCocks2017 (continental polygons
+only), and encoded with ffmpeg: a frame takes 0.7 to 0.9 s per criterion at
+872 x 512 pixels. The signed latitude offset behind the paleolatitude videos
+and figures has a median size of 7° in Muller2025 over 2,936 plate-times.
 
 ## Scope
 

@@ -547,6 +547,93 @@ def slab_tomography(res, cfg, outdir, log=print):
     return _save(fig, outdir, "slab_tomography", cfg, log)
 
 
+# --------------------------------------------------------------- one summary per criterion
+def plate_loss_table(issues, criterion):
+    """Score of one criterion lost on each plate at each time: table with `time`, `pid`, `plate`, `loss`.
+    An issue on a boundary is shared equally between its two plates."""
+    g = issues[issues["criterion"] == criterion]
+    if not len(g):
+        return pd.DataFrame(columns=["time", "pid", "plate", "loss"])
+    both = g["plate_b_id"].notna().values
+    a = pd.DataFrame({"time": g["time"].values, "pid": g["plate_a_id"].values, "plate": g["plate_a"].values,
+                      "loss": np.where(both, 0.5, 1.0) * g["loss"].values})
+    b = pd.DataFrame({"time": g["time"].values[both], "pid": g["plate_b_id"].values[both],
+                      "plate": g["plate_b"].values[both], "loss": 0.5 * g["loss"].values[both]})
+    t = pd.concat([a[a["pid"].notna()], b])
+    return t.groupby(["time", "pid"]).agg(loss=("loss", "sum"), plate=("plate", "first")).reset_index()
+
+
+def criterion_summary(res, cfg, outdir, criterion, signed=None, rows=12, log=print):
+    """Figure for one criterion: (a) its score through time with the moving-window mean and, for a
+    criterion that rests on data, the number of observations; (b) the plates on which it loses most,
+    against time. Panel b shows the score lost on each plate, or, for the two latitude criteria, how
+    far the model has the plate too far north or south (`signed`: table with `time`, `pid`, `offset`)."""
+    s = res["series"][res["series"]["criterion"] == criterion].sort_values("time")
+    tab = plate_loss_table(res["issues"], criterion)
+    if not len(s) or not s["score"].notna().any() or not len(tab):
+        return None, []
+    times = np.asarray(res["times"], dtype=float)
+    q = res["quality"]
+    top = tab.groupby("pid")["loss"].sum().sort_values(ascending=False).head(rows).index.tolist()
+    names = tab.drop_duplicates("pid").set_index("pid")["plate"]
+    step = float(np.median(np.diff(np.sort(times)))) if len(times) > 1 else 1.0
+    grid = np.full((len(top), len(times)), np.nan)
+    order = np.sort(times)
+    col = {t: k for k, t in enumerate(order)}
+    src = tab if signed is None else signed.rename(columns={"offset": "loss"})
+    for r in src[src["pid"].isin(top)].itertuples():
+        if r.time in col:
+            grid[top.index(r.pid), col[r.time]] = r.loss
+    w = cfg["figures"]["width_mm"] * MM
+    h = 0.24 * w + 0.03 * w * len(top) + 0.09 * w
+    fig, axes = plt.subplots(2, 1, figsize=(w, h), sharex=True,
+                             gridspec_kw=dict(height_ratios=[0.24, 0.03 * len(top)], hspace=0.08, left=0.3,
+                                              right=0.86, top=1 - 0.012 * w / h, bottom=0.075 * w / h))
+    ax = axes[0]
+    data = bool(res["criteria"].set_index("criterion")["data"].get(criterion, False))
+    if data:
+        ax2 = ax.twinx()
+        ax2.bar(s["time"], s["n"], width=step, color="0.85", lw=0)
+        ax2.set_ylabel("Data")
+        ax2.set_ylim(0, max(1.0, float(s["n"].max())) * 1.6)
+        ax.set_zorder(ax2.get_zorder() + 1)
+        ax.patch.set_visible(False)
+    ax.plot(s["time"], s["score"], color="0.6", lw=0.6)
+    if f"s_{criterion}" in q:
+        ax.plot(q["time"], q[f"s_{criterion}"], color=COLOURS.get(criterion, "k"), lw=1.3)
+    ax.set_ylim(-0.03, 1.22)
+    ax.set_yticks([0, 0.5, 1])
+    ax.set_ylabel("Score")
+    _letter(ax, 0, f"  {LABELS.get(criterion, criterion)}")
+    ax = axes[1]
+    ext = [order.min() - step / 2, order.max() + step / 2, len(top) - 0.5, -0.5]
+    if signed is None:
+        vmax = max(0.02, float(np.nanpercentile(grid, 98))) if np.isfinite(grid).any() else 0.1
+        im = ax.imshow(grid, aspect="auto", extent=ext, cmap="YlOrBr", vmin=0, vmax=vmax, interpolation="nearest")
+        label = "Score lost"
+    else:
+        im = ax.imshow(grid, aspect="auto", extent=ext, cmap="RdBu_r", vmin=-20, vmax=20, interpolation="nearest")
+        label = "Too far S | N (deg)"
+    ax.set_yticks(range(len(top)))
+    ax.set_yticklabels([f"{str(names.get(p, ''))[:24]} ({int(p)})" for p in top])
+    ax.tick_params(axis="y", length=0)
+    pos = ax.get_position()
+    tall = pos.height * h > 1.1                       # inches: room for a label along the bar
+    cax = fig.add_axes([0.875, pos.y0, 0.014, pos.height])
+    cb = fig.colorbar(im, cax=cax, format="%.2g")
+    if not tall:
+        cb.set_ticks(list(im.get_clim()))
+    if tall:
+        cb.set_label(label)
+    else:
+        cax.set_title(label, fontsize=cfg["figures"]["min_font_pt"], loc="left", pad=3)
+    _time_axis(ax, times)
+    lo = float(s.loc[s["score"].notna(), "time"].min())
+    hi = float(s.loc[s["score"].notna(), "time"].max())
+    ax.set_xlim(min(times.max(), hi + 2 * step), max(times.min(), lo - 2 * step))
+    return _save(fig, outdir, f"criterion_{criterion}", cfg, log)
+
+
 # ------------------------------------------------------------------------ worst maps
 def worst_times(quality, n, min_sep):
     """Times of the n lowest quality factors, at least `min_sep` Myr apart."""
@@ -632,4 +719,16 @@ def make_all(res, cfg, outdir, log=print):
                 out[name], checks[name] = path, problems
         except Exception as exc:                                  # a figure must not lose a run
             log(f"  WARNING figure {name} failed: {type(exc).__name__}: {exc}")
+    try:
+        from .video import signed_latitude_offsets
+        signed = signed_latitude_offsets(res, cfg)
+    except Exception:
+        signed = {}
+    for criterion in res["criteria"]["criterion"]:
+        try:
+            path, problems = criterion_summary(res, cfg, outdir, criterion, signed.get(criterion), log=log)
+            if path is not None:
+                out[f"criterion_{criterion}"], checks[f"criterion_{criterion}"] = path, problems
+        except Exception as exc:
+            log(f"  WARNING figure criterion_{criterion} failed: {type(exc).__name__}: {exc}")
     return out, checks

@@ -109,6 +109,7 @@ python -m plateqc check config/models/Cao2024.yaml
 python -m plateqc run   config/models/Cao2024.yaml --tmin 0 --tmax 100 --step 5 --tag pilot
 python -m plateqc run   config/models/Cao2024.yaml --nproc 8
 python -m plateqc compare results/Muller2025/0-1800Ma_step1 results/Cao2024/0-1800Ma_step1
+python -m plateqc video results/Cao2024/0-1800Ma_step1 --step 5 --nproc 8
 ```
 
 `check` verifies that the model, every dataset and every Python module is in
@@ -118,7 +119,9 @@ model loads without it). `run` evaluates the model and writes
 `results/<model>/<tag>/`; `--out` sends the results to another folder. Without
 `--tmin/--tmax/--step` the time range of the model file is used. `compare`
 sets two or more finished runs side by side on the criteria and times they
-have in common and writes `results/compare/<runs>/`. One reconstruction time takes about two seconds per core.
+have in common and writes `results/compare/<runs>/`. `video` writes one video
+per criterion for a finished run (global maps through time; needs PyGMT and
+ffmpeg). Every report opens with recommendations for improving the model. One reconstruction time takes about two seconds per core.
 
 A model that is not in the plate model manager, such as one under
 construction, is described by its files: copy
@@ -129,8 +132,9 @@ frame gets its paleomagnetic frame from `paleomag_anchor_plate_id` or from the
 rotation file of its companion model (`paleomag_rotation`).
 
 Model files provided: `Cao2024` (plate boundaries, paleomagnetic frame),
-`Muller2025` (its counterpart in a mantle frame, with revised plate boundaries) and `Muller2022` (mantle
-frame, 0-1000 Ma); `ScoteseWright2018`, `TorsvikCocks2017` and `Li2008`
+`Muller2025` (its counterpart in a mantle frame, with revised plate boundaries), `Muller2022` (mantle
+frame, 0-1000 Ma), `Merdith2021` (0-1000 Ma) and `Domeier2014` (410-250 Ma);
+`ScoteseWright2018`, `Scotese2016`, `TorsvikCocks2017` and `Li2008`
 (rotation only).
 
 ## Output of a run

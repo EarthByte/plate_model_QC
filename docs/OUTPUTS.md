@@ -19,6 +19,9 @@ velocities in cm/yr, angles and coordinates in degrees.
 | `figures/slab_tomography` | seismic anomaly beneath the trenches, for the model and for the model turned about the spin axis |
 | `figures/kinematic_diagnostics` | speeds, net rotation, trench motion, boundary rates and lengths, coverage, velocity jumps |
 | `figures/worst_times_maps` | reconstructions at the weakest times with the issues |
+| `figures/criterion_<name>` | one per criterion: score through time, and the plates on which it loses most against time (signed latitude offset for paleolatitude and climate lithologies) |
+| `recommendations.csv` | what to change in the model, most costly first: `priority`, `share_pct` (share of all quality lost; empty for points from diagnostics), `time`, `criterion`, `where`, `action` |
+| `videos/<criterion>.mp4` | written by `python -m plateqc video`: global maps through time with plates coloured by the score lost on them (or by the signed latitude offset), plate boundaries, velocity arrows and issues |
 | `issues_overlay.gpmlz` | the largest issues of every time as point features; loaded into GPlates on top of the model, each feature shows only at its own time |
 
 Each figure is written as PNG and PDF. A figure whose data are absent (for

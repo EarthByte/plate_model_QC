@@ -155,6 +155,10 @@ class Snap:
             df["lon"], df["lat"] = geo.xyz_to_lonlat(df[["x", "y", "z"]].values)
         else:
             df["lon"], df["lat"] = [], []
+        # a rate that cannot be computed (no stage rotation at the oldest time) must not turn the
+        # column into objects
+        for c in ("conv_orth", "conv_par", "bvel_orth"):
+            df[c] = pd.to_numeric(df[c], errors="coerce")
         return df
 
     @functools.cached_property

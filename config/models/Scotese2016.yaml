@@ -1,0 +1,24 @@
+# Scotese (2016) PALEOMAP PaleoAtlas model, 0-750 Ma, from the plate model
+# manager: rotations and plate polygons, no plate boundaries.
+model:
+  name: Scotese2016
+  source: pmm
+  pmm_name: scotese2016
+  pmm_data_dir: ../GPlately-pyGMT-tutorials/gplately_data
+  pmm_helper_dir: ../GPlately-pyGMT-tutorials/Notebooks
+  anchor_plate_id: 0
+  frame: paleomag
+  paleomag_anchor_plate_id: 0
+  max_age: 750
+
+time:
+  min: 0
+  max: 750
+  step: 1
+
+# The isochron set carries the plate IDs of the EarthByte global models. Switch
+# this on only after checking that this model uses the same IDs for the oceanic
+# plates; otherwise the wrong plates are compared.
+criteria:
+  seafloor_spreading:
+    enabled: false

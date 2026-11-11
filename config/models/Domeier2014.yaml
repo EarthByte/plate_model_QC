@@ -1,0 +1,25 @@
+# Domeier & Torsvik (2014) full-plate model of the late Paleozoic, 410-250 Ma,
+# from the plate model manager. The rotation file is in a mantle frame; plate 1
+# carries the correction for true polar wander, so the paleomagnetic frame is
+# the model anchored at plate 1.
+model:
+  name: Domeier2014
+  source: pmm
+  pmm_name: domeier2014
+  pmm_data_dir: ../GPlately-pyGMT-tutorials/gplately_data
+  pmm_helper_dir: ../GPlately-pyGMT-tutorials/Notebooks
+  anchor_plate_id: 0
+  frame: mantle
+  paleomag_anchor_plate_id: 1
+  max_age: 410
+
+time:
+  min: 250
+  max: 410
+  step: 1
+
+# The isochron set carries the plate IDs of the EarthByte global models, and no
+# seafloor of this age is preserved.
+criteria:
+  seafloor_spreading:
+    enabled: false

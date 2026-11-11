@@ -1,0 +1,17 @@
+# Merdith et al. (2021) full-plate model, 0-1000 Ma, from the plate model
+# manager. Its reference frame is paleomagnetic.
+model:
+  name: Merdith2021
+  source: pmm
+  pmm_name: Merdith2021
+  pmm_data_dir: ../GPlately-pyGMT-tutorials/gplately_data
+  pmm_helper_dir: ../GPlately-pyGMT-tutorials/Notebooks
+  anchor_plate_id: 0
+  frame: paleomag
+  paleomag_anchor_plate_id: 0
+  max_age: 1000
+
+time:
+  min: 0
+  max: 1000
+  step: 1

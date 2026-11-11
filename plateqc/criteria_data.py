@@ -194,13 +194,14 @@ def score_lithologies(model, data, p, times):
         ok = np.isfinite(score).any(axis=1)
         if not ok.any():
             continue
-        g, alat, score = g[ok], alat[ok], score[ok]
+        g, alat, score, lat = g[ok], alat[ok], score[ok], lat[ok]
         # best-fitting time; among equal scores the one nearest the middle of the interval
         tie = -np.abs(T - 0.5 * (lo + hi))[None, :] * 1e-6
         j = np.nanargmax(np.where(np.isfinite(score), score + tie, -np.inf), axis=1)
         rows = np.arange(len(g))
         rec = g[["ds", "id", "label", "cls", "lon", "lat", "age", "age_min", "age_max", "pid", "region"]].copy()
         rec["p"], rec["abs_lat"], rec["t_best"] = score[rows, j], alat[rows, j], T[j]
+        rec["lat_pm"] = lat[rows, j]              # signed latitude in the paleomagnetic frame
         rec["n_times"] = len(T)
         recs.append(rec)
         expanded.append(pd.DataFrame({"i": np.repeat(rec.index.values, len(T)), "time": np.tile(T, len(rec)),

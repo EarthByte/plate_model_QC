@@ -229,3 +229,22 @@ changed here first and in the code second.
     added here and explained in the header of the file, so that every entry
     can be checked and corrected. Ophiolites that did not form above a
     subduction zone are listed and not used.
+
+39. **Latitude misfits are shown with their sign.** A paleomagnetic pole or a
+    lithology constrains the distance from the equator, so the criteria score
+    an unsigned misfit. A person correcting a model needs the direction, which
+    follows from the hemisphere in which the model has the plate: too far
+    north or too far south. The summary figures, the videos and the
+    recommendations of the two latitude criteria use this signed offset; the
+    scores are unchanged.
+
+40. **Recommendations are the episodes, turned into instructions.** One line
+    per episode in the order of its cost, with the evidence stated, and a few
+    lines from the diagnostics of the model as a whole. No second scoring
+    scheme decides what is recommended, so the list cannot disagree with the
+    report it opens.
+
+41. **A video run writes one file per criterion.** Frames are drawn into one
+    temporary file per worker and streamed into the encoder; they are not kept.
+    Thousands of image files would be slow to handle and are mistaken for
+    malicious activity by some endpoint protection software.
