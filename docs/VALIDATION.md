@@ -553,53 +553,61 @@ the other between successive data windows in 19 cases, 9 of them older than
 
 ## Runs
 
-At 5 Myr steps with four processes; all times resolved and the lettering
-checks of all figures pass in every run.
+At 1 Myr steps with eight processes on a workstation; all times resolved and
+the lettering checks of all figures pass in every run.
 
-| Model | Range (Ma) | Criteria scored | Run time | Mean Q |
-|---|---|---|---|---|
-| Cao2024 | 0-1800 | 14 | 164 s | 0.946 |
-| Muller2025 | 0-1800 | 17 | 160 s | 0.951 |
-| Muller2022 | 0-1000 | 17 | 120 s | 0.944 |
-| Merdith2021 | 0-1000 | 14 | 118 s | 0.942 |
-| Domeier2014 | 250-410 | 16 | 46 s | 0.758 |
-| ScoteseWright2018, rotation only | 0-540 | 5 | 22 s | 0.973 |
-| Scotese2016, rotation only | 0-750 | 5 | 25 s | 0.966 |
-| TorsvikCocks2017, rotation only | 0-540 | 6 | 62 s | 0.956 |
-| Li2008, rotation only | 530-1100 | 5 | 13 s | 0.930 |
+| Model | Range (Ma) | Times | Criteria scored | Run time | Mean Q |
+|---|---|---|---|---|---|
+| Cao2024 | 0-1800 | 1801 | 14 | 526 s | 0.950 |
+| Muller2025 | 0-1800 | 1801 | 17 | 508 s | 0.955 |
+| Muller2022 | 0-1000 | 1001 | 17 | 376 s | 0.946 |
+| Merdith2021 | 0-1000 | 1001 | 14 | 227 s | 0.944 |
+| Domeier2014 | 250-410 | 161 | 16 | 93 s | 0.756 |
+| ScoteseWright2018, rotation only | 0-540 | 541 | 5 | 45 s | 0.975 |
+| Scotese2016, rotation only | 0-750 | 751 | 5 | 50 s | 0.968 |
+| TorsvikCocks2017, rotation only | 0-540 | 541 | 6 | 122 s | 0.957 |
+| Li2008, rotation only | 530-1100 | 571 | 5 | 50 s | 0.934 |
+
+The same nine models at 5 Myr steps return a mean Q within 0.004 of these
+values and in the same order, so a pilot at 5 Myr steps is a fair preview of
+a full run.
+
+The five full-plate models evaluated with `--continents-only` (five to six
+criteria): Cao2024 0.972, Muller2025 0.974, Muller2022 0.969, Merdith2021
+0.965, Domeier2014 0.948; they take 39 to 138 s.
 
 The subduction zones distributed with Domeier2014 carry no polarity, so its
 topology criterion scores 0 and trench migration cannot be evaluated; on
-boundary kinematics (0.978), arc magmatism (0.910) and igneous zircon (0.957)
-it scores above the other full-plate models over 250-410 Ma (0.855, 0.572 and
-0.713).
+boundary kinematics (0.979), arc magmatism (0.879) and igneous zircon (0.951)
+it scores above the other full-plate models over 250-410 Ma (0.854-0.857,
+0.565 and 0.758).
 
-Mean scores of the criteria shared by all six models:
+Mean scores of the criteria shared by six of the models:
 
 | Criterion | Cao2024 | Muller2025 | Muller2022 | ScoteseWright2018 | TorsvikCocks2017 | Li2008 |
 |---|---|---|---|---|---|---|
 | Continental overlap | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 0.995 |
-| Kinematic continuity | 0.996 | 0.996 | 0.995 | 0.999 | 0.992 | 0.983 |
-| Paleolatitude | 0.825 | 0.825 | 0.798 | 0.872 | 0.862 | 0.683 |
-| Plate speed | 0.988 | 0.999 | 0.998 | 0.990 | 0.861 | 0.757 |
-| Climate lithologies | 0.984 | 0.984 | 0.984 | 0.993 | 0.993 | 1.000 |
+| Kinematic continuity | 0.997 | 0.997 | 0.995 | 0.999 | 0.992 | 0.982 |
+| Paleolatitude | 0.822 | 0.822 | 0.796 | 0.876 | 0.866 | 0.678 |
+| Plate speed | 0.988 | 0.999 | 0.998 | 0.990 | 0.863 | 0.756 |
+| Climate lithologies | 0.985 | 0.985 | 0.985 | 0.993 | 0.994 | 1.000 |
 
 Cao2024 and Muller2025 are a like-for-like pair. Where they differ beyond the
-frame, the plate boundaries differ: topology scores 0.972 and 0.998, arc
-magmatism 0.650 and 0.611, igneous zircon 0.689 and 0.655, and the lowest
-quality factor is 0.72 at 1375 Ma in Cao2024 against 0.89 at 565 Ma in
-Muller2025.
+frame, the plate boundaries differ: topology scores 0.975 and 0.998, arc
+magmatism 0.646 and 0.611, igneous zircon 0.678 and 0.650, and the lowest
+quality factor is 0.73 at 1368 Ma in Cao2024 against 0.89 at 571 Ma in
+Muller2025. The low in Cao2024 is one defect: between 1380 and 1341 Ma two
+plate polygons (plates 911001 and 201) cover the same 10% of the surface.
 
 `python -m plateqc compare` puts runs on a common basis. For Muller2025 and
-Cao2024 that basis is 13 criteria and 361 times: the quality factor is 0.953
-against 0.948, with the lowest window at 0.895 (565 Ma) against 0.720
-(1375 Ma).
+Cao2024 that basis is 14 criteria and 1801 times: the quality factor is 0.955
+against 0.950, with the lowest window at 0.893 (571 Ma) against 0.729
+(1368 Ma). On the 14 criteria and 1001 times shared by Cao2024, Muller2025,
+Muller2022 and Merdith2021 the four lie between 0.944 and 0.948.
 
 The models cover different time ranges, so the columns are not a ranking.
 In Cao2024 545 igneous zircons (3.6% of that compilation) could not be
-reconstructed because their plate has no rotation at their age. A run of
-Cao2024 at 1 Myr steps (1801 times) takes 261 s with eight processes on a
-workstation.
+reconstructed because their plate has no rotation at their age.
 
 The plate boundaries distributed with Scotese & Wright (2018) carry no
 subduction polarity, so with `topologies: true` the topology criterion scores 0
