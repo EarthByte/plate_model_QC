@@ -284,3 +284,9 @@ changed here first and in the code second.
     is not honoured. The criterion is bound to a mantle frame, because drag
     is motion relative to the mantle, and has rank 3 beside the speed limits:
     both are rules that plate motions obey, not observations.
+
+45. **Driving forces are not tested in models without plate boundaries.** The
+    test needs trenches and their polarity. A kinematic substitute, flagging
+    continental blocks that nearly collide and then separate, was measured
+    and set aside: it cannot tell whether a subduction zone lay between the
+    blocks, and it is not worth its calibration.
