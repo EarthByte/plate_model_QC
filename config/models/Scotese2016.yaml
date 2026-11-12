@@ -9,6 +9,11 @@ model:
   pmm_helper_dir: ../GPlately-pyGMT-tutorials/Notebooks
   anchor_plate_id: 0
   frame: paleomag
+  # A hybrid frame: Africa is tied to hot spots for the youngest part (the
+  # rotation file cites O'Connor & Duncan 1990 for 0-20 Ma) and to paleomagnetic
+  # poles before. The frame tests of a mantle frame apply to the young part.
+  frame_intervals:
+    - {frame: mantle, min: 0, max: 80}
   paleomag_anchor_plate_id: 0
   max_age: 750
 

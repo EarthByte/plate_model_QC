@@ -371,6 +371,22 @@ def test_trenches_find_the_slab_beneath_them():
     assert a["n_times"] == 4 and len(curves) == 2 * 36
 
 
+def test_a_frame_bound_criterion_counts_only_in_its_frame():
+    """A model that is tied to the mantle for 0-80 Ma is scored on a mantle criterion there and nowhere else."""
+    class Hybrid(_Model):
+        def frame_at(self, t):
+            return "mantle" if t <= 80 else "paleomag"
+    times = np.arange(0.0, 201.0, 10.0)
+    tab = scoring.criterion_table(_cfg(), Hybrid(), times).set_index("criterion")
+    assert tab.loc["d", "scored"] and tab.loc["d", "weight"] > 0 and "mantle frame" in tab.loc["d", "note"]
+    assert not scoring.criterion_table(_cfg(), Hybrid(), times[times > 80]).set_index("criterion").loc["d", "scored"]
+    series = pd.DataFrame({"time": np.tile(times, 2), "criterion": np.repeat(["a", "d"], len(times)), "score": 1.0})
+    (kept,) = scoring.restrict_to_frames([series], _cfg(), Hybrid(), times)
+    assert kept[kept.criterion == "d"]["time"].max() == 80 and len(kept[kept.criterion == "a"]) == len(times)
+    (same,) = scoring.restrict_to_frames([series], _cfg(), _Model(), times)      # one frame: untouched
+    assert len(same) == len(series)
+
+
 def test_direction_is_named_only_when_the_data_agree():
     from plateqc import recommend
     def tab(offsets):

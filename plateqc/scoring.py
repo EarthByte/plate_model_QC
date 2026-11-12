@@ -30,15 +30,26 @@ def not_applicable(cfg, model):
             if c.get("enabled", True) and not applicable(c, model)]
 
 
-def criterion_table(cfg, model):
-    """Rank, weight and status of every enabled criterion that applies to this model."""
+def _frame_at(model, t):
+    """Frame of the model at time `t` (a model without frame intervals has one frame)."""
+    return model.frame_at(t) if hasattr(model, "frame_at") else model.frame
+
+
+def criterion_table(cfg, model, times=None):
+    """Rank, weight and status of every enabled criterion that applies to this model.
+
+    A criterion bound to a frame (`frames:`) is scored if the model is in such
+    a frame at any of `times`; `restrict_to_frames` then confines it to them."""
+    present = {model.frame} if times is None else {_frame_at(model, t) for t in times}
     rows = []
     for name, c in cfg["criteria"].items():
         if not applicable(c, model):
             continue
         scored, note = True, ""
-        if "frames" in c and model.frame not in c["frames"]:
+        if "frames" in c and not present & set(c["frames"]):
             scored, note = False, f"diagnostic only: needs a {'/'.join(c['frames'])} frame, model frame is {model.frame}"
+        elif "frames" in c and present - set(c["frames"]):
+            note = f"scored at the times at which the model is in a {'/'.join(c['frames'])} frame"
         if name in ("paleolatitude", "climate_lithology") and not getattr(
                 model, "has_paleomag_frame", model.paleomag_anchor is not None):
             scored, note = False, "not evaluated: no paleomagnetic frame given for the model"
@@ -46,6 +57,29 @@ def criterion_table(cfg, model):
                          scored=scored, data=bool(c.get("datasets")), note=note))
     tab = pd.DataFrame(rows).sort_values(["rank", "criterion"]).reset_index(drop=True)
     return rank_weights(tab).drop(columns="explicit")
+
+
+def restrict_to_frames(tables, cfg, model, times):
+    """Confine frame-bound criteria to the times at which the model is in their frame.
+
+    `tables` are data frames with the columns `time` and `criterion` (scores,
+    issues); for a criterion that is scored in part of the run, the rows at the
+    times of another frame are dropped. A model with one frame is untouched,
+    and so is a criterion that is not scored at all (it stays a diagnostic)."""
+    frames = {float(t): _frame_at(model, t) for t in times}
+    if len(set(frames.values())) < 2:
+        return tables
+    out = []
+    for tab in tables:
+        if len(tab) and {"time", "criterion"} <= set(tab.columns):
+            drop = np.zeros(len(tab), dtype=bool)
+            for name, c in cfg["criteria"].items():
+                if "frames" in c and set(frames.values()) & set(c["frames"]):
+                    other = np.array([frames.get(float(t), model.frame) not in c["frames"] for t in tab["time"]])
+                    drop |= (tab["criterion"].values == name) & other
+            tab = tab[~drop].reset_index(drop=True)
+        out.append(tab)
+    return out
 
 
 def rank_weights(tab):

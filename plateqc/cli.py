@@ -64,7 +64,7 @@ def check(a):
         t0 = time.time()
         model = PlateModel(cfg)
         times = times_from_config(cfg)
-        print(f"model '{model.name}' loads in {time.time() - t0:.0f} s; frame {model.frame}; "
+        print(f"model '{model.name}' loads in {time.time() - t0:.0f} s; frame {model.frame_text()}; "
               f"{len(times)} times {times.min():g}-{times.max():g} Ma")
     print("READY" if ok else "NOT READY: fix the entries marked MISSING")
     return 0 if ok else 1

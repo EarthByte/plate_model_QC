@@ -123,6 +123,14 @@ what a mantle frame is judged by in addition to everything else: the first two
 ask whether the frame is geodynamically plausible, the third whether it agrees
 with the volcanic record of the mantle beneath.
 
+A model may change its frame with age: several published models tie Africa to
+hot spots for the Late Cretaceous and Cenozoic and to paleomagnetic poles
+before. The model file states this with `frame_intervals`, and the three
+criteria are then scored at the times at which the model is in a mantle frame
+and at no other. Paleolatitude and the lithology belts are tested throughout
+in the frame the model offers for latitudes; within a hot-spot interval the
+global mean pole shows how far that frame departs from the spin axis.
+
 ## Criteria that use observations
 
 Observations are assigned to plates by partitioning their present-day position

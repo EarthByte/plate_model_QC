@@ -64,7 +64,7 @@ def run(cfg, nproc=1, log=print):
     log(f"plateqc: model {cfg['model']['name']}, {len(times)} times "
         f"{times.min():g}-{times.max():g} Ma, step {cfg['time']['step']:g} Myr")
     model = PlateModel(cfg)
-    log(f"  model loaded ({_time.time() - t0:.0f} s); frame: {model.frame}")
+    log(f"  model loaded ({_time.time() - t0:.0f} s); frame: {model.frame_text()}")
     skipped = scoring.not_applicable(cfg, model)
     if skipped:
         log("  model without plate boundaries: not evaluated: " + ", ".join(skipped))
@@ -173,7 +173,11 @@ def run(cfg, nproc=1, log=print):
             [(r["time"], r["slab"]) for r in results if r.get("slab")], d)
 
     issues = pd.DataFrame(issues)
-    crit = scoring.criterion_table(cfg, model)
+    crit = scoring.criterion_table(cfg, model, times)
+    # a frame-bound criterion counts only where the model is in its frame; the other metrics stay
+    is_score = metrics["metric"].isin(["score", "n"])
+    kept, series, issues = scoring.restrict_to_frames([metrics[is_score], series, issues], cfg, model, times)
+    metrics = pd.concat([metrics[~is_score], kept], ignore_index=True)
     quality = scoring.windowed_quality(series, crit, cfg, times)
     issues = scoring.weight_issues(issues, quality, crit)
     ep = scoring.episodes(issues[issues["qloss"] > 0], cfg) if len(issues) else pd.DataFrame()

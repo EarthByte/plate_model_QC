@@ -8,6 +8,8 @@ model:
   anchor_plate_id: 0
   frame: mantle                 # mantle | paleomag ; decides whether net rotation, trench
                                 # migration and hot-spot tracks are scored
+  # frame_intervals:            # only for a model that changes its frame with age, e.g. hot spots
+  #   - {frame: mantle, min: 0, max: 80}       # for the youngest part, paleomagnetic before
   paleomag_anchor_plate_id:     # plate ID that anchors the paleomagnetic frame of the model;
                                 # leave empty if the model has none
   # paleomag_rotation:          # alternative for a mantle-frame model: rotation file(s) of the

@@ -89,6 +89,9 @@ class PlateModel:
         self.name = m["name"]
         self.anchor = int(m.get("anchor_plate_id", 0))
         self.frame = m.get("frame", "unknown")            # 'mantle' | 'paleomag' | 'unknown'
+        # a model may change its frame with age: (frame, youngest age, oldest age) per interval
+        self.frame_intervals = [(str(iv["frame"]), float(iv.get("min", 0.0)), float(iv["max"]))
+                                for iv in (m.get("frame_intervals") or [])]
         pm_anchor = m.get("paleomag_anchor_plate_id")
         self.paleomag_anchor = None if pm_anchor is None else int(pm_anchor)
 
@@ -157,6 +160,19 @@ class PlateModel:
                     self._sp_area.append(g.get_area())
         self._plate_names = {pid: c.most_common(1)[0][0] for pid, c in names.items()}
         self._rot_cache = {}
+
+    # ------------------------------------------------------------------ frame
+    def frame_at(self, t):
+        """Reference frame of the model at time `t`: that of the interval holding `t`, else `frame`."""
+        for name, lo, hi in self.frame_intervals:
+            if lo - 1e-9 <= float(t) <= hi + 1e-9:
+                return name
+        return self.frame
+
+    def frame_text(self):
+        """The frame in words, with the intervals in which it differs."""
+        parts = [f"{name} at {lo:g}-{hi:g} Ma" for name, lo, hi in self.frame_intervals]
+        return self.frame + ("" if not parts else "; " + ", ".join(parts))
 
     # ------------------------------------------------------------------ names
     def plate_name(self, pid):

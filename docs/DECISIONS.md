@@ -251,3 +251,14 @@ changed here first and in the code second.
     places every image on a canvas of fixed size, derived from the map width:
     the size of a drawn image depends on its labels, and a video cannot change
     size between frames.
+
+42. **The frame of a model is a function of age.** A hybrid model, tied to hot
+    spots for its youngest part and to paleomagnetic poles before, is neither
+    a mantle-frame nor a paleomagnetic model, and declaring it as either
+    judges half of it by the wrong standard. `frame_intervals` in the model
+    file gives the frame by age; a criterion bound to a frame is scored at the
+    times of that frame, and its scores and issues at other times are dropped
+    (its other metrics are kept). The latitude criteria are not restricted:
+    such a model presents its hot-spot interval as paleogeography too, so its
+    latitudes are tested there, and the global mean pole reports the offset
+    of the frame from the spin axis.

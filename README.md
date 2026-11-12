@@ -137,7 +137,8 @@ Model files provided: `Cao2024` (plate boundaries, paleomagnetic frame),
 `Muller2025` (its counterpart in a mantle frame, with revised plate boundaries), `Muller2022` (mantle
 frame, 0-1000 Ma), `Merdith2021` (0-1000 Ma) and `Domeier2014` (410-250 Ma);
 `ScoteseWright2018`, `Scotese2016`, `TorsvikCocks2017` and `Li2008`
-(rotation only).
+(rotation only). The two PALEOMAP models have a hybrid frame, tied to hot
+spots for 0-80 Ma and paleomagnetic before, declared with `frame_intervals`.
 
 ## Output of a run
 
