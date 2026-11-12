@@ -12,11 +12,11 @@ model:
   topologies: false
   anchor_plate_id: 0
   frame: paleomag
-  # A hybrid frame: Africa is tied to hot spots for the youngest part (the
-  # rotation file cites O'Connor & Duncan 1990 for 0-20 Ma) and to paleomagnetic
-  # poles before. The frame tests of a mantle frame apply to the young part.
+  # A hybrid frame: Africa is tied to hot spots for 0-95 Ma (the rotation file
+  # cites O'Connor & Duncan 1990 for 0-20 Ma) and to paleomagnetic poles
+  # before. The frame tests of a mantle frame apply to the young part.
   frame_intervals:
-    - {frame: mantle, min: 0, max: 80}
+    - {frame: mantle, min: 0, max: 95}
   paleomag_anchor_plate_id: 0
   max_age: 540
 

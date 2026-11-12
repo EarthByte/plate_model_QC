@@ -352,36 +352,35 @@ and 1.1 to 1.2 for offsets of 200 and 400 km.
 ## A frame that changes with age
 
 The PALEOMAP models (Scotese & Wright 2018; Scotese 2016) share the absolute
-motion of Africa. Its rotation file cites O'Connor & Duncan (1990), a hot-spot
-model, for 0-20 Ma, and the model is tied to hot spots for about the last
-80 Myr and to paleomagnetic poles before. Four points on Africa, reconstructed
-with the PALEOMAP rotations, lie this far from their positions in the mantle
-frame of Muller2025 and in the paleomagnetic frame of Cao2024:
+motion of Africa: tied to hot spots for 0-95 Ma (the rotation file cites
+O'Connor & Duncan 1990 for 0-20 Ma) and to paleomagnetic poles before. Four
+points on Africa, reconstructed with the PALEOMAP rotations, lie this far from
+their positions in the mantle frame of Muller2025 and in the paleomagnetic
+frame of Cao2024:
 
 | Age (Ma) | to Muller2025 | to Cao2024 |
 |---|---|---|
 | 10-40 | 1.6-2.5° | 4.7-9.8° |
 | 50-70 | 3.4-4.7° | 7.5-8.7° |
-| 80 | 6.1° | 5.7° |
-| 90-110 | 5.0-6.7° | 7.1-8.4° |
-| 120-140 | 9.5-14.4° | 8.9-10.0° |
+| 80-100 | 5.0-6.1° | 5.7-8.4° |
+| 110-140 | 6.7-14.4° | 8.4-10.0° |
 
-The frame follows the mantle frame to 70 Ma and leaves it between 80 and
-120 Ma, so the model files declare a mantle frame for 0-80 Ma. Scored on that
-interval, hot-spot tracks give:
+The frame stays within about 6° of the mantle frame through the hot-spot interval
+and leaves it afterwards. The model files declare a mantle frame for
+0-95 Ma, and hot-spot tracks scored on that interval give:
 
-| Model | Frame at 0-80 Ma | Observations | Score |
+| Model | Frame at 0-95 Ma | Observations | Score |
 |---|---|---|---|
-| Muller2025, Muller2022 | mantle (optimised) | 119 | 0.989, 0.991 |
-| Scotese2016 | hot spots | 119 | 0.956 |
-| Cao2024, Merdith2021 | paleomagnetic | 119 | 0.797 |
-| ScoteseWright2018 (continental polygons only) | hot spots | 15 | 0.988 |
+| Muller2025, Muller2022 | mantle (optimised) | 134 | 0.991, 0.992 |
+| Scotese2016 | hot spots | 134 | 0.953 |
+| Cao2024, Merdith2021 | paleomagnetic | 134 | 0.789 |
+| ScoteseWright2018 (continental polygons only) | hot spots | 17 | 0.989 |
 
 The hot-spot interval of Scotese2016 scores like a mantle frame and unlike a
-paleomagnetic one. Its latitudes do not suffer: over 0-80 Ma the paleolatitude
-score is 0.92-0.93 in every model, and the global mean pole lies 0.6-5.2°
-from the spin axis (median 2.7°) in the PALEOMAP models against 0.6-5.1°
-(median 3.0°) in the paleomagnetic frame of Cao2024.
+paleomagnetic one. Its latitudes do not suffer: over 0-95 Ma the paleolatitude
+score is 0.93 in every model, and the global mean pole lies 0.6-5.2° from the
+spin axis (median 2.7-2.8°) in the PALEOMAP models against 0.6-5.1° (median
+2.8°) in the paleomagnetic frame of Cao2024.
 
 ## A test that was measured and left out
 
