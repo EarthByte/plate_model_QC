@@ -147,6 +147,21 @@ rebuilt by Rodriguez Corcho & Zahirovic 2026 inside a global model, read from th
 Zenodo record 10.5281/zenodo.21809464 under `data/plate_models/Corcho2026/`). The two PALEOMAP models have a hybrid frame, tied to hot
 spots for 0-95 Ma and paleomagnetic before, declared with `frame_intervals`.
 
+## platepatch (in development)
+
+The folder `platepatch/` holds a second package, the first part of a workflow
+that builds revised plate models and judges them with plateqc. It takes a group
+of plates from a donor model and lays it into a base model of the same lineage:
+`rotations` works out which plates have to travel together and verifies that no
+other plate moves; `insert` and `patch` cut the new plates into the plate
+boundaries of the base over a span of ages, keeping every untouched section of
+the base as it is written and reporting each decision; `kinematics` names the
+new boundaries, type and subduction polarity, after the motion of the plates.
+The result is a rotation file and a topology file that plateqc evaluates like
+any other model. `tests/test_platepatch.py` holds its tests (`python
+tests/test_platepatch.py`). It needs `shapely` in addition to the packages
+plateqc needs.
+
 ## Output of a run
 
 | File | Content |

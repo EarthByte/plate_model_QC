@@ -178,6 +178,53 @@ def test_a_line_that_stops_short_is_drawn_out_for_that_age_only():
         assert len(lines) == 5 and polygons[0].get_valid_time() == (5.0, 4.1)    # four sides and the copy; a polygon for this age
 
 
+def test_a_line_on_a_plate_that_moves_differently_is_placed_as_in_the_donor():
+    """The east side of the box rides on plate 3, which the donor turns and the base leaves at rest: without
+    the donor's rotations the box is distorted, with them its east side gets a copy at the donor's place."""
+    import pygplates
+    from platepatch.insert import lay_in
+    with tempfile.TemporaryDirectory() as tmp:
+        rot = _at_rest(tmp, range(1, 10))
+        (Path(tmp) / "donor.rot").write_text("".join(f"{p} 0.0 90.0 0.0 0.0 0 !\n{p} 100.0 90.0 0.0 {40.0 if p == 3 else 0.0} 0 !\n" for p in range(1, 10)))
+        donor_rot = pygplates.RotationModel(str(Path(tmp) / "donor.rot"))
+        base, donor = _globe_of_eight(), _box(20.0, 40.0, 75.0, 105.0)
+        east = donor[1]
+        east.set_reconstruction_plate_id(3)
+        # the donor holds the line so that it lies at 105 E at 5 Ma; plate 3 has then turned 2 degrees about the pole
+        east.set_geometry(pygplates.PolylineOnSphere([(18.0, 103.0), (30.0, 103.0), (42.0, 103.0)]))
+        plain = lay_in(_globe_of_eight(), donor, {9: (10, 0)}, rot, 5, anchor=0)
+        pinned = lay_in(base, donor, {9: (10, 0)}, rot, 5, anchor=0, donor_rotation=donor_rot)
+        assert abs(plain[3][0].area() - pinned[3][0].area()) > 0.05              # two degrees narrower without the donor
+        assert any("placed as in the donor" in n for c in pinned[0] for n in c.notes)
+        assert east.get_geometry().get_points()[0].to_lat_lon()[1] == 103.0     # the donor line itself is as it was
+
+
+def test_a_boundary_is_named_after_what_it_does():
+    """Plate 1 turns eastward onto plate 2 and carries the boundary between them: that boundary converges,
+    plate 1 is the overriding plate, and it lies on the left of the line."""
+    import pygplates
+    from platepatch import kinematics as K
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "m.rot").write_text("".join(
+            f"{p} 0.0 90.0 0.0 0.0 0 !\n{p} 100.0 90.0 0.0 {-50.0 if p == 1 else 0.0} 0 !\n" for p in range(1, 9)))
+        rot = pygplates.RotationModel(str(Path(tmp) / "m.rot"))
+        features = _globe_of_eight()
+        line = next(f for f in features if f.get_name() == "north 90")             # runs north along 90 E: plate 1 on its left
+        fid = line.get_feature_id().get_string()
+        motion = K.boundary_motion(features, rot, [10, 20], {fid})[fid]
+        assert motion.convergence > 1.0 and motion.vote > 0 and K.kind_of(motion) == "subduction"
+        named, report = K.name_boundaries(features, {fid}, {fid: motion})
+        assert len(report) == 1 and "called a transform but is a subduction" in report[0]
+        # the same line without a boundary type is given one, with its polarity
+        loose = pygplates.Feature(pygplates.FeatureType.gpml_unclassified_feature, line.get_feature_id())
+        for p in line:
+            loose.add(p.get_name(), p.get_value().clone(), verify_information_model=pygplates.VerifyInformationModel.no)
+        named, report = K.name_boundaries([loose], {fid}, {fid: motion})
+        assert named[0].get_feature_type() == pygplates.FeatureType.gpml_subduction_zone
+        assert named[0].get_enumeration(pygplates.PropertyName.gpml_subduction_polarity) == "Left"
+        assert named[0].get_feature_id() == line.get_feature_id()
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:

@@ -10,7 +10,7 @@ import collections
 
 import pygplates
 
-from .insert import AFRICA, MISFIT, coverage, lay_in, polygon_feature, resolve, tolerance
+from .insert import AFRICA, MISFIT, coverage, lay_in, polygon_feature, resolve, selectors, tolerance
 
 _POLYGON = pygplates.FeatureType.gpml_topological_closed_plate_boundary
 SLICE = 0.9                                                 # a slice that starts at age t ends at t - 0.9
@@ -26,11 +26,12 @@ def _ages(begin, end, oldest, youngest):
 def apply(base_features, donor_features, plates, rotation_model, anchor=AFRICA, log=print, **settings):
     """Returns (features of the patched model, report).
 
-    `plates` maps each package plate to the (oldest, youngest) whole age at which it is laid in;
+    `plates` is the package: a dict {plate ID: (oldest, youngest whole age at which it is laid in)} or a
+    list of (plate ID, oldest, youngest, name pattern), see `insert.selectors`;
     `rotation_model` must hold the base plates and the package plates (see `rotations.patch`).
     `report` is a list of (age, plate, text) with everything that was decided on the way."""
-    oldest = int(max(v[0] for v in plates.values()))
-    youngest = int(min(v[1] for v in plates.values()))
+    oldest = int(max(s[1] for s in selectors(plates)))
+    youngest = int(min(s[2] for s in selectors(plates)))
     by_id = {f.get_feature_id().get_string(): f for f in base_features}
     lists = collections.defaultdict(dict)                    # base polygon ID -> {age: [section lists]}
     package_polygons, new_lines, report = {}, {}, []
@@ -41,7 +42,11 @@ def apply(base_features, donor_features, plates, rotation_model, anchor=AFRICA, 
         """The change with the section lists of a neighbouring age, if they give the intended shapes."""
         if parts is None or len(parts) != len(c.areas_after):
             return None
-        if all(abs(measure(c.feature_id, part) - area) <= tolerance(area) for part, area in zip(parts, c.areas_after)):
+        try:
+            fits = all(abs(measure(c.feature_id, part) - area) <= tolerance(area) for part, area in zip(parts, c.areas_after))
+        except ValueError:                                   # that list uses a line that exists at its own age only
+            return None
+        if fits:
             return c._replace(parts=parts, notes=[n for n in c.notes if not n.startswith(MISFIT)] +
                               [f"the section list of {whose} Ma is used: it gives the intended shape"])
         return None
@@ -125,6 +130,32 @@ def apply(base_features, donor_features, plates, rotation_model, anchor=AFRICA, 
             out.append(g)
     out.extend(new_lines.values())
     return out, report
+
+
+def plate_ids_used(donor_features, plates):
+    """Every plate ID the boundaries of a package move with: of the lines themselves and of the plates
+    to their left and right (a ridge is placed halfway between those two)."""
+    import re
+    by_id = {f.get_feature_id().get_string(): f for f in donor_features}
+    wanted, used = selectors(plates), set()
+    for f in donor_features:
+        if f.get_feature_type() != _POLYGON:
+            continue
+        begin, end = f.get_valid_time()
+        pid = f.get_reconstruction_plate_id()
+        if not any(pid == p and begin >= young and end <= old and (pattern is None or re.search(pattern, f.get_name() or ""))
+                   for p, old, young, pattern in wanted):
+            continue
+        used.add(pid)
+        for s in f.get_topological_geometry().get_boundary_sections():
+            line = by_id.get(s.get_property_delegate().get_feature_id().get_string())
+            if line is None:
+                continue
+            used.add(line.get_reconstruction_plate_id())
+            for getter in (line.get_left_plate, line.get_right_plate):
+                used.add(getter(0))
+    used.discard(0)
+    return sorted(used)
 
 
 def check(base_features, patched_features, rotation_model, ages, anchor=AFRICA, n=8000, log=print):

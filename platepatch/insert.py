@@ -339,19 +339,32 @@ def coverage(resolved, n=20000):
 _POLYGON = pygplates.FeatureType.gpml_topological_closed_plate_boundary
 
 
+def selectors(plates):
+    """A package as a list of (plate ID, oldest age, youngest age, name pattern or None).
+
+    Accepts that list, or a dict {plate ID: (oldest, youngest)}. The pattern, a regular expression, picks
+    the polygons of a plate ID by their name where a donor uses one plate ID for several plates."""
+    if isinstance(plates, dict):
+        return [(int(p), v[0], v[1], v[2] if len(v) > 2 else None) for p, v in plates.items()]
+    return [(int(s[0]), s[1], s[2], s[3] if len(s) > 3 else None) for s in plates]
+
+
 def package_features(donor_features, plates, t, known_ids):
     """The polygon features of the package plates valid at `t` and the line features they need.
 
-    `plates` maps a plate ID to the (oldest, youngest) age at which it is laid in; `known_ids` are the
-    feature IDs the base has already (its version of a shared boundary is the one that is used).
+    `plates` is the package (see `selectors`); `known_ids` are the feature IDs the base has already (its
+    version of a shared boundary is the one that is used).
     Returns (polygon features, line features that have to be added to the base)."""
+    import re
+    wanted = selectors(plates)
     by_id = {f.get_feature_id().get_string(): f for f in donor_features}
     polygons, lines, seen = [], [], set(known_ids)
     for f in donor_features:
         if f.get_feature_type() != _POLYGON or not f.is_valid_at_time(float(t)):
             continue
         pid = f.get_reconstruction_plate_id()
-        if pid not in plates or not plates[pid][0] >= t >= plates[pid][1]:
+        if not any(pid == p and old >= t >= young and (pattern is None or re.search(pattern, f.get_name() or ""))
+                   for p, old, young, pattern in wanted):
             continue
         polygons.append(f)
     # where one polygon of a plate ends at the very age at which the next begins, the next one counts
@@ -374,39 +387,106 @@ def package_features(donor_features, plates, t, known_ids):
     return polygons, lines
 
 
-def close_gaps(polygons, by_id, editable, rotation_model, t, anchor=AFRICA, overshoot_km=60.0, touch_km=5.0,
-               limit_km=600.0, span=0.9):
-    """Make the boundaries of the package polygons meet at age `t`.
+class AgeCopies:
+    """Copies of package lines that hold at one age only.
+
+    A line of the package sometimes has to be different at one age: placed where the donor has it, when the
+    plate it rides on moves differently in the base, or drawn out to meet its neighbour. The line is then
+    copied, the copy is valid from `t` to `t - span`, and every package polygon that uses the line is copied
+    with it, so that nothing changes at any other age."""
+
+    def __init__(self, polygons, by_id, rotation_model, t, anchor=AFRICA, span=0.9):
+        self.source, self.by_id, self.rotation_model = list(polygons), by_id, rotation_model
+        self.t, self.anchor, self.span = float(t), anchor, span
+        self.copies, self.delegates, self.entries = {}, {}, []
+        for poly in self.source:
+            entries = [(s, s.get_property_delegate().get_feature_id().get_string())
+                       for s in poly.get_topological_geometry().get_boundary_sections()]
+            self.entries.append(entries)
+            for s, fid in entries:
+                self.delegates.setdefault(fid, s.get_property_delegate())
+
+    def lines(self, entries):
+        """Feature IDs of the plain lines among the sections of one polygon that exist at this age."""
+        return [fid for _, fid in entries if fid in self.by_id and self.by_id[fid].get_topological_geometry() is None
+                and self.by_id[fid].is_valid_at_time(self.t)]
+
+    def geometry(self, fid, rotation_model=None):
+        out = []
+        pygplates.reconstruct([self.copies.get(fid, self.by_id[fid])], rotation_model or self.rotation_model, out, self.t,
+                              anchor_plate_id=self.anchor)
+        return out[0].get_reconstructed_geometry() if out else None
+
+    def place(self, fid, geometry):
+        """Give the line this geometry at the age of the copies."""
+        if fid not in self.copies:
+            self.copies[fid] = self.by_id[fid].clone()
+            self.copies[fid].set_valid_time(self.t, self.t - self.span)
+        self.copies[fid].set_geometry(geometry, self.delegates[fid].get_property_name(),
+                                      reverse_reconstruct=(self.rotation_model, self.t, self.anchor),
+                                      verify_information_model=pygplates.VerifyInformationModel.no)
+
+    def polygons(self):
+        """The package polygons for this age: as they are, or copied where they use a copied line."""
+        out = []
+        for poly, entries in zip(self.source, self.entries):
+            if not any(fid in self.copies for _, fid in entries):
+                out.append(poly)
+                continue
+            secs = []
+            for s, fid in entries:
+                if fid in self.copies and hasattr(s, "get_reverse_orientation"):
+                    d = s.get_property_delegate()
+                    secs.append(pygplates.GpmlTopologicalLineSection(
+                        pygplates.GpmlPropertyDelegate(self.copies[fid].get_feature_id(), d.get_property_name(), d.get_property_type()),
+                        s.get_reverse_orientation()))
+                else:
+                    secs.append(s.clone())
+            copy = poly.clone()
+            copy.set_topological_geometry(pygplates.GpmlTopologicalPolygon(secs))
+            copy.set_valid_time(self.t, self.t - self.span)
+            out.append(copy)
+        return out
+
+
+def pin(copies, donor_rotation, editable, tol_km=5.0):
+    """Place every package line where the donor has it at this age.
+
+    A line that rides on a plate which the base moves differently (or does not have) would be carried
+    elsewhere. Such a line gets a copy for this age with the geometry it has in the donor. Returns notes."""
+    moved = []
+    for entries in copies.entries:
+        for fid in copies.lines(entries):
+            if fid not in editable or fid in copies.copies:
+                continue
+            here, there = copies.geometry(fid), copies.geometry(fid, donor_rotation)
+            if there is None or not isinstance(there, pygplates.PolylineOnSphere):
+                continue
+            off = np.inf if here is None else max(
+                pygplates.GeometryOnSphere.distance(p, q) for p, q in zip(here.get_points(), there.get_points())) * R_KM
+            if off > tol_km:
+                copies.place(fid, there)
+                moved.append(copies.by_id[fid].get_name() or fid[-6:])
+    return [f"{len(moved)} package lines placed as in the donor for this age (their plates move differently in the base): "
+            + ", ".join(sorted(set(moved))[:6])] if moved else []
+
+
+def close_gaps(copies, editable, overshoot_km=60.0, touch_km=5.0, limit_km=600.0):
+    """Make the boundaries of the package polygons meet at the age of `copies`.
 
     Two consecutive sections of a polygon ought to cross. Where they stop short of each other the resolved
     outline jumps from the end of one to the other, and where one merely ends on the other a neighbouring
     plate that uses both cannot tell where to leave it. In either case the end of a package line is drawn
     out across the line it should meet: straight on in its own direction if that reaches it within
-    `limit_km`, otherwise towards the nearest point of the other line. The change is confined to this age:
-    the line is copied, the copy is valid from `t` to `t - span`, and the polygon that uses it is copied
-    with it. Only lines in `editable` (those the package brings) are treated; lines of the base are left
-    alone. Returns (polygons to use at this age, copied lines, notes)."""
-    copies, delegates, notes = {}, {}, []
-    no_check = pygplates.VerifyInformationModel.no
-
-    def at_t(fid):
-        out = []
-        pygplates.reconstruct([copies.get(fid, by_id[fid])], rotation_model, out, float(t), anchor_plate_id=anchor)
-        return out[0].get_reconstructed_geometry() if out else None
-
-    listed = []
-    for poly in polygons:
-        entries = [(s, s.get_property_delegate().get_feature_id().get_string())
-                   for s in poly.get_topological_geometry().get_boundary_sections()]
-        listed.append(entries)
-        for s, fid in entries:
-            delegates.setdefault(fid, s.get_property_delegate())
-        ids = [fid for _, fid in entries
-               if fid in by_id and by_id[fid].get_topological_geometry() is None and by_id[fid].is_valid_at_time(float(t))]
+    `limit_km`, otherwise towards the nearest point of the other line. Only lines in `editable` (those the
+    package brings) are treated, in copies for this age; lines of the base are left alone. Returns notes."""
+    notes, by_id = [], copies.by_id
+    for poly, entries in zip(copies.source, copies.entries):
+        ids = copies.lines(entries)
         for a, b in zip(ids, ids[1:] + ids[:1]):
             if a == b:
                 continue
-            ga, gb = at_t(a), at_t(b)
+            ga, gb = copies.geometry(a), copies.geometry(b)
             if ga is None or gb is None:
                 continue
             meet = pygplates.GeometryOnSphere.distance(ga, gb) * R_KM < 0.5
@@ -444,38 +524,19 @@ def close_gaps(polygons, by_id, editable, rotation_model, t, anchor=AFRICA, over
                 far = q + step * (overshoot_km / R_KM)
                 add = [target, pygplates.PointOnSphere(*(far / np.linalg.norm(far)))]
                 how = f"{dist * R_KM:.0f} km towards it"
-            pts = add[::-1] + pts if first else pts + add
-            if mine not in copies:
-                copies[mine] = by_id[mine].clone()
-                copies[mine].set_valid_time(float(t), float(t) - span)
-            copies[mine].set_geometry(pygplates.PolylineOnSphere(pts), delegates[mine].get_property_name(),
-                                      reverse_reconstruct=(rotation_model, float(t), anchor), verify_information_model=no_check)
+            copies.place(mine, pygplates.PolylineOnSphere(add[::-1] + pts if first else pts + add))
             notes.append(f"plate {poly.get_reconstruction_plate_id()}: '{names[0]}' drawn out {how} to cross '{names[1]}'")
-    out = []
-    for poly, entries in zip(polygons, listed):
-        if not any(fid in copies for _, fid in entries):
-            out.append(poly)
-            continue
-        secs = []
-        for s, fid in entries:
-            if fid in copies and hasattr(s, "get_reverse_orientation"):
-                d = s.get_property_delegate()
-                secs.append(pygplates.GpmlTopologicalLineSection(
-                    pygplates.GpmlPropertyDelegate(copies[fid].get_feature_id(), d.get_property_name(), d.get_property_type()),
-                    s.get_reverse_orientation()))
-            else:
-                secs.append(s.clone())
-        copy = poly.clone()
-        copy.set_topological_geometry(pygplates.GpmlTopologicalPolygon(secs))
-        copy.set_valid_time(float(t), float(t) - span)
-        out.append(copy)
-    return out, list(copies.values()), notes
+    return notes
 
 
-def lay_in(base_features, donor_features, plates, rotation_model, t, anchor=AFRICA, mend_limit_km=600.0, **settings):
+def lay_in(base_features, donor_features, plates, rotation_model, t, anchor=AFRICA, mend_limit_km=600.0,
+           donor_rotation=None, **settings):
     """One time step: returns (changes, package polygon features, new line features, resolved package, measure).
 
-    `rotation_model` is the patched model, which holds the base plates and the package plates. `measure`
+    `rotation_model` is the patched model, which holds the base plates and the package plates. With
+    `donor_rotation`, package lines whose plates move differently in the base are placed as the donor has
+    them (`pin`); with `mend_limit_km` above zero, package lines that fail to meet are drawn out
+    (`close_gaps`). Both act on copies that are valid at this age only. `measure`
     takes the ID of a base polygon and a list of Section and returns the area in million km2 of the polygon
     that list resolves to at this age; `tolerance(area)` is the difference that still counts as the same."""
     known = {f.get_feature_id().get_string() for f in base_features}
@@ -507,11 +568,14 @@ def lay_in(base_features, donor_features, plates, rotation_model, t, anchor=AFRI
     if doubles:
         gone = {package[i].feature.get_feature_id().get_string() for i in doubles}
         polygons = [f for f in polygons if f.get_feature_id().get_string() not in gone]
+    editable = {f.get_feature_id().get_string() for f in donor_features} - known
+    copies = AgeCopies(polygons, by_id, rotation_model, t, anchor)
+    if donor_rotation is not None:
+        mended += pin(copies, donor_rotation, editable)
     if mend_limit_km > 0:
-        polygons, copies, notes = close_gaps(polygons, by_id, {f.get_feature_id().get_string() for f in donor_features} - known,
-                                             rotation_model, t, anchor, limit_km=mend_limit_km)
-        lines = lines + copies
-        mended += notes
+        mended += close_gaps(copies, editable, limit_km=mend_limit_km)
+    polygons = copies.polygons()
+    lines = lines + list(copies.copies.values())
     package, base = together()
     changes = insert(base, package, **settings)
     # Read every new section list back as a polygon. Where two boundaries cross twice, the outline leaves one
