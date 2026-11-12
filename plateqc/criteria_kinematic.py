@@ -344,7 +344,9 @@ def driving_forces(snap, p):
     because slab pull is not the only force that drives a plate.
     """
     tr = snap.trenches
-    tr = tr[(tr["over_sign"] != 0) & np.isfinite(tr["sub_pid"])]
+    if len(tr):                                   # a time without trenches yields an empty, untyped table
+        tr = tr.assign(sub_pid=pd.to_numeric(tr["sub_pid"], errors="coerce"))
+        tr = tr[(tr["over_sign"] != 0) & tr["sub_pid"].notna()]
     g = snap.grid
     g = g[np.isfinite(g["pid"])]
     if not len(tr) or not len(g):

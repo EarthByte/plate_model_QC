@@ -407,6 +407,13 @@ def test_a_plate_follows_the_pull_of_its_slabs():
     ref, issues = criteria_kinematic.driving_forces(snap, dict(p, reference_score=0.83))
     assert 0 < raw["score"] < 1 and ref["score"] > raw["score"]
     assert abs(sum(i["loss"] for i in issues) - (1 - ref["score"])) < 1e-9
+    # a time without subduction zones, or without polarities, has nothing to score
+    snap.trenches = pd.DataFrame({c: pd.Series(dtype=object) for c in snap.trenches.columns})
+    assert criteria_kinematic.driving_forces(snap, p) == ({"score": np.nan, "n": 0}, []) or \
+        criteria_kinematic.driving_forces(snap, p)[0]["n"] == 0
+    snap = _PullSnap(+1.0)
+    snap.trenches["over_sign"] = 0
+    assert criteria_kinematic.driving_forces(snap, p)[0]["n"] == 0
 
 
 def test_an_overlap_of_the_polygon_file_is_not_charged():
