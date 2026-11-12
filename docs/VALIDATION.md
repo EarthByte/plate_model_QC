@@ -615,8 +615,8 @@ the reference level:
 
 The Mesozoic and Cenozoic plates obey slab pull as well as the present-day
 ones, with one exception that reproduces the main result of Clennett et al.:
-between 90 and 60 Ma the Pacific plate moves at 104-130° to the pull of its
-slabs, 5,700-8,500 km of trench. The Neoproterozoic and early Paleozoic
+between 85 and 58 Ma the Pacific plate moves at 101-133° to the pull of its
+slabs, 4,500-8,900 km of trench (run at 1 Myr steps). The Neoproterozoic and early Paleozoic
 plates of the model obey it least.
 
 The test depends on the reference frame. Merdith2021 and Muller2022 have the
@@ -665,19 +665,24 @@ the lettering checks of all figures pass in every run.
 
 | Model | Range (Ma) | Times | Criteria scored | Run time | Mean Q |
 |---|---|---|---|---|---|
-| Cao2024 | 0-1800 | 1801 | 14 | 526 s | 0.950 |
-| Muller2025 | 0-1800 | 1801 | 17 | 508 s | 0.955 |
-| Muller2022 | 0-1000 | 1001 | 17 | 376 s | 0.946 |
-| Merdith2021 | 0-1000 | 1001 | 14 | 227 s | 0.944 |
-| Domeier2014 | 250-410 | 161 | 16 | 93 s | 0.756 |
-| ScoteseWright2018, rotation only | 0-540 | 541 | 6 | 45 s | 0.974 |
-| Scotese2016, rotation only | 0-750 | 751 | 6 | 50 s | 0.968 |
-| TorsvikCocks2017, rotation only | 0-540 | 541 | 6 | 122 s | 0.957 |
-| Li2008, rotation only | 530-1100 | 571 | 5 | 50 s | 0.934 |
+| Cao2024 | 0-1800 | 1801 | 14 | 301 s | 0.950 |
+| Muller2025 | 0-1800 | 1801 | 18 | 305 s | 0.949 |
+| Muller2022 | 0-1000 | 1001 | 18 | 224 s | 0.938 |
+| Merdith2021 | 0-1000 | 1001 | 14 | 224 s | 0.944 |
+| Domeier2014 | 250-410 | 161 | 17 | 91 s | 0.757 |
+| ScoteseWright2018, rotation only | 0-540 | 541 | 6 | 44 s | 0.974 |
+| Scotese2016, rotation only | 0-750 | 751 | 6 | 49 s | 0.968 |
+| TorsvikCocks2017, rotation only | 0-540 | 541 | 6 | 128 s | 0.957 |
+| Wu2024, rotation only | 0-540 | 541 | 5 | 81 s | 0.964 |
+| Li2008, rotation only | 530-1100 | 571 | 5 | 40 s | 0.936 |
 
-The same nine models at 5 Myr steps return a mean Q within 0.004 of these
-values and in the same order, so a pilot at 5 Myr steps is a fair preview of
-a full run.
+The models in a mantle frame are scored on four criteria more than the
+others, driving forces among them, so their mean Q is not comparable with
+that of the paleomagnetic-frame models; `compare` puts them on one basis.
+Runs at 5 Myr steps return a mean Q within 0.004 of the values at 1 Myr steps
+and the same order, so a pilot at 5 Myr steps is a fair preview of a full
+run. Two runs of Muller2022 differ in three of its 30,600 boundary-kinematics
+issues and in nothing else, far below the third decimal of Q.
 
 The five full-plate models evaluated with `--continents-only` (five to six
 criteria): Cao2024 0.972, Muller2025 0.974, Muller2022 0.969, Merdith2021
@@ -689,21 +694,21 @@ boundary kinematics (0.979), arc magmatism (0.879) and igneous zircon (0.951)
 it scores above the other full-plate models over 250-410 Ma (0.854-0.857,
 0.565 and 0.758).
 
-Mean scores of the criteria shared by six of the models:
+Mean scores of the criteria shared by seven of the models:
 
-| Criterion | Cao2024 | Muller2025 | Muller2022 | ScoteseWright2018 | TorsvikCocks2017 | Li2008 |
-|---|---|---|---|---|---|---|
-| Continental overlap | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 0.995 |
-| Kinematic continuity | 0.997 | 0.997 | 0.995 | 0.999 | 0.992 | 0.982 |
-| Paleolatitude | 0.822 | 0.822 | 0.796 | 0.876 | 0.866 | 0.678 |
-| Plate speed | 0.988 | 0.999 | 0.998 | 0.990 | 0.863 | 0.756 |
-| Climate lithologies | 0.985 | 0.985 | 0.985 | 0.993 | 0.994 | 1.000 |
+| Criterion | Cao2024 | Muller2025 | Muller2022 | ScoteseWright2018 | TorsvikCocks2017 | Wu2024 | Li2008 |
+|---|---|---|---|---|---|---|---|
+| Continental overlap | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 0.998 |
+| Kinematic continuity | 0.997 | 0.997 | 0.995 | 0.999 | 0.992 | 0.997 | 0.982 |
+| Paleolatitude | 0.822 | 0.822 | 0.796 | 0.876 | 0.866 | 0.873 | 0.678 |
+| Plate speed | 0.988 | 0.999 | 0.998 | 0.990 | 0.863 | 0.881 | 0.756 |
+| Climate lithologies | 0.985 | 0.985 | 0.985 | 0.993 | 0.994 | 0.994 | 1.000 |
 
 Cao2024 and Muller2025 are a like-for-like pair. Where they differ beyond the
 frame, the plate boundaries differ: topology scores 0.975 and 0.998, arc
 magmatism 0.646 and 0.611, igneous zircon 0.678 and 0.650, and the lowest
-quality factor is 0.73 at 1368 Ma in Cao2024 against 0.89 at 571 Ma in
-Muller2025. The low in Cao2024 is one defect: between 1380 and 1341 Ma two
+quality factor on the criteria the two share is 0.73 at 1368 Ma in Cao2024
+against 0.89 at 571 Ma in Muller2025. The low in Cao2024 is one defect: between 1380 and 1341 Ma two
 plate polygons (plates 911001 and 201) cover the same 10% of the surface.
 
 `python -m plateqc compare` puts runs on a common basis. For Muller2025 and
