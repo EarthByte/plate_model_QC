@@ -36,7 +36,7 @@ anything.
 | `anchor_plate_id` | the plate ID the model is reconstructed relative to | the frame of all maps, plate speeds, net rotation and trench motion |
 | `frame` | `mantle` if that frame is meant to be fixed to the mantle, `paleomag` if it is fixed to the spin axis | whether net rotation, trench migration, driving forces and hot-spot tracks are scored |
 | `frame_intervals` (optional) | the frame by age, for a model that changes it: `- {frame: mantle, min: 0, max: 95}` for a model tied to hot spots for the last 95 Myr and to paleomagnetic poles before | the times at which those four criteria are scored |
-| `paleomag_anchor_plate_id` or `paleomag_rotation` | where latitudes relative to the spin axis come from: an anchor plate of the same rotation file, or the rotation file of the companion model with the same relative motions | paleolatitude and climate lithologies; without it they are skipped |
+| `paleomag_anchor_plate_id` or `paleomag_rotation` | where latitudes relative to the spin axis come from: an anchor plate of the same rotation file, or the rotation file of the companion model with the same relative motions (with `via_plate_id`, only that plate is read from the companion and the others follow through the model's own relative motions) | paleolatitude and climate lithologies; without it they are skipped |
 | `max_age` and `time` | the oldest time with rotations, and the range to assess | no rotation is extrapolated beyond the model |
 
 Declare the frame the model was built in, not the one you would like it to
