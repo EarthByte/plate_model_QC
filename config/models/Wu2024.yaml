@@ -1,0 +1,30 @@
+# Wu et al. (2024) reconstruction of the Phanerozoic, 0-540 Ma, from the files
+# published with the paper (Tectonophysics 874, 230198): rotations and
+# continental outlines, no plate boundaries. The authors give plate 4 as the
+# anchor: it is the paleomagnetic frame of the model.
+model:
+  name: Wu2024
+  colour: "#999933"             # line colour of this model in comparisons
+  source: files
+  anchor_plate_id: 4
+  frame: paleomag
+  paleomag_anchor_plate_id: 4
+  max_age: 540
+  rotation_files:
+    - data/plate_models/Wu2024/rot_600-0Ma_EDRG.rot
+  static_polygons:
+    - data/plate_models/Wu2024/Continent_outlines.gpml
+  continental_polygons:
+    - data/plate_models/Wu2024/Continent_outlines.gpml
+
+time:
+  min: 0
+  max: 540
+  step: 1
+
+# The isochron set carries the plate IDs of the EarthByte global models. Switch
+# this on only after checking that this model uses the same IDs for the oceanic
+# plates; otherwise the wrong plates are compared.
+criteria:
+  seafloor_spreading:
+    enabled: false

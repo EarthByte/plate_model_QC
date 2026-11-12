@@ -371,6 +371,44 @@ def test_trenches_find_the_slab_beneath_them():
     assert a["n_times"] == 4 and len(curves) == 2 * 36
 
 
+def test_an_overlap_of_the_polygon_file_is_not_charged():
+    """Two blocks that overlap at the present day are charged only once they have moved relative to each other."""
+    import tempfile
+    import pygplates
+    import yaml
+    from plateqc.config import load_config
+    from plateqc.model import PlateModel
+    from plateqc.snapshot import Snap
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        (tmp / "m.rot").write_text(
+            "1 0.0 90.0 0.0 0.0 0 !A\n1 300.0 90.0 0.0 0.0 0 !A\n"
+            "2 0.0 90.0 0.0 0.0 0 !B\n2 100.0 90.0 0.0 0.0 0 !B\n2 200.0 90.0 0.0 -10.0 0 !B\n2 300.0 90.0 0.0 -10.0 0 !B\n")
+        feats = []
+        for pid, lon0 in ((1, -15.0), (2, 0.0)):                       # two 20 x 20 degree blocks, 5 degrees apart
+            ring = [(-10.0, lon0), (-10.0, lon0 + 20), (10.0, lon0 + 20), (10.0, lon0)]
+            f = pygplates.Feature.create_reconstructable_feature(
+                pygplates.FeatureType.gpml_continental_crust, pygplates.PolygonOnSphere(ring),
+                name=f"block {pid}", valid_time=(600.0, pygplates.GeoTimeInstant.create_distant_future()),
+                reconstruction_plate_id=pid)
+            feats.append(f)
+        pygplates.FeatureCollection(feats).write(str(tmp / "blocks.gpml"))
+        (tmp / "model.yaml").write_text(yaml.safe_dump({
+            "model": {"name": "T", "source": "files", "anchor_plate_id": 0, "frame": "paleomag",
+                      "paleomag_anchor_plate_id": 0, "max_age": 300, "rotation_files": [str(tmp / "m.rot")],
+                      "static_polygons": [str(tmp / "blocks.gpml")], "continental_polygons": [str(tmp / "blocks.gpml")]},
+            "time": {"min": 0, "max": 300, "step": 10}}))
+        cfg = load_config(tmp / "model.yaml", {})
+        model = PlateModel(cfg)
+        assert (1, 2) in model.present_day_overlap_pairs()
+        assert model.overlap_as_today((1, 2), 0) and model.overlap_as_today((1, 2), 80)
+        assert not model.overlap_as_today((1, 2), 250)
+        fixed, _ = Snap(model, 80.0, cfg).continental_overlaps()
+        moved, depth = Snap(model, 250.0, cfg).continental_overlaps()
+    assert not fixed                                                   # as today: belongs to the polygon file
+    assert (1, 2) in moved and np.nanmax(depth) > 300                  # after 10 degrees of relative motion: charged
+
+
 def test_a_frame_bound_criterion_counts_only_in_its_frame():
     """A model that is tied to the mantle for 0-80 Ma is scored on a mantle criterion there and nowhere else."""
     class Hybrid(_Model):

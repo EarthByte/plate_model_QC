@@ -8,6 +8,8 @@ present-day points, and fast reconstruction of many points at once.
 from __future__ import annotations
 
 import collections
+import itertools
+import math
 import sys
 from pathlib import Path
 
@@ -300,6 +302,36 @@ class PlateModel:
         pts = [pygplates.PointOnSphere(*p) for p in np.asarray(xyz, dtype=float)]
         found = points_in_polygons.find_polygons(pts, polys, pids, all_polygons=True)
         return [tuple(sorted(set(f))) if f else () for f in found]
+
+    def present_day_overlap_pairs(self):
+        """Pairs of plate IDs whose continental polygons overlap at the present day.
+
+        Such an overlap is a property of the polygon file (a terrane drawn
+        inside its continent, two outlines of one block under different plate
+        IDs) and not of the reconstruction. Found once on the equal-area grid."""
+        if getattr(self, "_present_pairs", None) is None:
+            pairs = set()
+            for c in self.continent_plates(geo.fibonacci_sphere(20000), 0.0):
+                if len(c) > 1:
+                    pairs.update(itertools.combinations(sorted(c), 2))
+            self._present_pairs = pairs
+        return self._present_pairs
+
+    def placed_as_today(self, a, b, t, tol_deg=0.1):
+        """Do plates `a` and `b` lie at `t` as they lie relative to each other today?"""
+        rel = self.rotation_model.get_rotation(float(t), int(a), 0.0, int(b))
+        if rel.represents_identity_rotation():
+            return True
+        return abs(math.degrees(rel.get_euler_pole_and_angle()[1])) < tol_deg
+
+    def overlap_as_today(self, plates, t):
+        """Is the overlap of these plates at `t` the one their polygons have at the present day?
+
+        True if every pair of them overlaps at the present day and has not
+        moved relative to each other between `t` and today."""
+        today = self.present_day_overlap_pairs()
+        return all(p in today and self.placed_as_today(p[0], p[1], t)
+                   for p in itertools.combinations(sorted(plates), 2))
 
     def overlap_depth(self, xyz, t):
         """How deep points lie inside overlapping continental blocks of different plates (km).

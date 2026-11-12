@@ -37,7 +37,7 @@ the Caribbean, and Australia beneath Java.
 
 ## Scoring machinery
 
-`tests/test_core.py` (24 tests, a few seconds, no plate model needed) checks
+`tests/test_core.py` (25 tests, a few seconds, no plate model needed) checks
 that:
 
 - the grid is equal-area and the declustering cells have equal area;
@@ -101,19 +101,37 @@ continental area, and depth of the grid nodes inside an overlap:
 | Muller2022 | 0.2% | 3.4% | 8.2% (240) | | |
 | ScoteseWright2018 | 0.0% | 4.9% | 6.4% (240) | 95-105 km | 189 km |
 | TorsvikCocks2017 | 0.2% | 1.3% | 2.3% | 46-63 km | 190 km |
-| Li2008 | 2.0% (530 Ma) | 3.3% | 4.1% (610) | 289-302 km | 387 km |
+| Li2008 | 0.9% (530 Ma) | 2.1% | 2.9% (610) | 50-315 km | 407 km |
 
 The 95th percentile of depth is given for reconstructed times. Three models
 overlap most at 230-240 Ma, in the Pangea fit, by 6-8% of the continental area,
 and their overlaps are shallow: 95% of the
 overlapping nodes lie within 135 km of the edge and none deeper than 215 km
 (South America and Africa, Australia and Antarctica, North America and
-Yucatan). In Li2008 about half of the overlapping area is deeper than 100 km and
-three pairs of blocks reach 340-390 km into each other (Laurentia and Baffin
-Island, Kalahari and Marie Byrd Land, Amazonia and Marie Byrd Land). The
-tolerance of 150 km and the failure depth of 300 km separate the two cases:
-deep overlap never exceeds 0.4% of the continental area in the first five
-models and reaches 1.3% in Li2008.
+Yucatan). In Li2008 two pairs of blocks reach 330-410 km into each other
+(Amazonia and Marie Byrd Land at 1090-635 Ma, Rio de la Plata and Marie Byrd
+Land at 700-540 Ma). The tolerance of 150 km and the failure depth of 300 km
+separate the two cases: deep overlap never exceeds 0.4% of the continental
+area in the first five models and reaches 0.8% in Li2008.
+
+Polygon files hold overlaps of their own, at the present day, where nothing
+has been reconstructed. Four of the polygon sets have such overlaps deeper
+than 150 km:
+
+| Model | Plates that overlap at the present day | Depth | Relative motion in the past |
+|---|---|---|---|
+| Li2008 | Laurentia (1101) and Baffin Island (1107) | 352 km | none |
+| Wu2024 | South China (602) and "S.China before Grenville" (60202) | 405 km | none |
+| TorsvikCocks2017 | Afghan (506) and Lut (583) | 190 km | from 100 Ma back |
+| Scotese2016 | plates 701 and 905 | 318 km | from 100 Ma back |
+
+The first two pairs never move relative to each other, so their overlap is
+the same at every time and is left out; charged, it would be the largest
+single issue of both models (in Li2008 the overlap score would be 0.995
+instead of 0.998). The other two pairs are charged at the times at which they have
+moved. The remaining six polygon sets have no present-day overlap deeper than
+150 km, and their scores do not depend on the rule (ScoteseWright2018 at
+5 Myr steps: identical with and without it).
 
 ## Kinematic continuity
 

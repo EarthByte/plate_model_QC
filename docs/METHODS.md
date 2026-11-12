@@ -61,6 +61,13 @@ from 300 km. The criterion score is the share of the continental area free of
 deep overlap. It applies to every model and is the internal-consistency test
 of a model without plate boundaries.
 
+Polygon files also contain overlaps of their own: a terrane drawn inside the
+outline of its continent, or one block outlined twice under two plate IDs.
+Two plates whose polygons overlap at the present day are therefore charged
+only at the times at which they have moved relative to each other (by more
+than 0.1°); while they lie as they lie today, their overlap is the one of the
+file and says nothing about the reconstruction.
+
 **Topology (rank 1).** Three properties are multiplied. (i) Coverage: the
 fraction f of the Earth's surface that lies in no plate polygon (gap) or in
 more than one (overlap) scores 1 for f ≤ 0.05% and falls linearly to 0 at

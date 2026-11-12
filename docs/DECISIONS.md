@@ -262,3 +262,12 @@ changed here first and in the code second.
     such a model presents its hot-spot interval as paleogeography too, so its
     latitudes are tested there, and the global mean pole reports the offset
     of the frame from the spin axis.
+
+43. **An overlap of the polygon file is not an error of the model.** Several
+    polygon sets hold blocks that overlap at the present day, where nothing
+    has been reconstructed. A pair of plates that overlaps today is charged
+    for overlap only once the two have moved relative to each other; as long
+    as their relative position is that of today the overlap is the same
+    geometry as in the file. The test is made per pair and per time, so a
+    block that sits inside another today and collides with it elsewhere in
+    the past is still found.

@@ -267,12 +267,19 @@ class Snap:
 
     def continental_overlaps(self):
         """Sets of plate IDs whose continental polygons overlap, with the grid nodes in each
-        overlap, and the depth of every grid node inside an overlap (km, NaN elsewhere)."""
+        overlap, and the depth of every grid node inside an overlap (km, NaN elsewhere).
+
+        An overlap that the polygons already have at the present day, between
+        plates that lie at this time as they lie today, is left out: it
+        belongs to the polygon file and not to the reconstruction."""
         g = self.grid
-        pairs = {}
+        pairs, as_today = {}, {}
         for i, c in enumerate(self._cont_sets):
             if len(c) > 1:
-                pairs.setdefault(c, []).append(i)
+                if c not in as_today:
+                    as_today[c] = self.model.overlap_as_today(c, self.t)
+                if not as_today[c]:
+                    pairs.setdefault(c, []).append(i)
         depth = np.full(len(g), np.nan)
         idx = [i for v in pairs.values() for i in v]
         if idx:
