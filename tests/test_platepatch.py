@@ -77,6 +77,107 @@ def test_a_plate_tied_to_the_frame_keeps_its_place_relative_to_africa():
         assert verify(base, tmp / "new.rot", [6000], TIMES) == []
 
 
+def _line(points, name, plate=1, kind=None):
+    import pygplates
+    points = [(lat, (lon + 180.0) % 360.0 - 180.0) for lat, lon in points]
+    f = pygplates.Feature.create_reconstructable_feature(
+        kind or pygplates.FeatureType.gpml_transform, pygplates.PolylineOnSphere(points), name=name,
+        valid_time=(100.0, pygplates.GeoTimeInstant.create_distant_future()), reconstruction_plate_id=plate)
+    return f
+
+
+def _polygon(lines, name, plate):
+    import pygplates
+    secs = [pygplates.GpmlTopologicalSection.create(f, topological_geometry_type=pygplates.GpmlTopologicalPolygon) for f in lines]
+    return pygplates.Feature.create_topological_feature(
+        pygplates.FeatureType.gpml_topological_closed_plate_boundary, pygplates.GpmlTopologicalPolygon(secs),
+        name=name, valid_time=(100.0, pygplates.GeoTimeInstant.create_distant_future()), other_properties=[
+            (pygplates.PropertyName.gpml_reconstruction_plate_id, pygplates.GpmlPlateId(plate))])
+
+
+def _globe_of_eight():
+    """Eight plates, one to each octant, bounded by the equator and four meridians; every line runs a
+    little past its ends so that neighbours cross. Plate IDs 1-8; all plates at rest."""
+    over = 3.0
+    equator = [_line([(0.0, lon) for lon in range(a - int(over), a + 90 + int(over) + 1, 3)], f"equator {a}") for a in (0, 90, 180, 270)]
+    north = [_line([(lat, float(lon)) for lat in range(-int(over), 91, 3)], f"north {lon}") for lon in (0, 90, 180, 270)]
+    south = [_line([(lat, float(lon)) for lat in range(int(over), -91, -3)], f"south {lon}") for lon in (0, 90, 180, 270)]
+    polys = []
+    for k in range(4):
+        polys.append(_polygon([north[k], equator[k], north[(k + 1) % 4]], f"north plate {k}", k + 1))
+        polys.append(_polygon([south[k], equator[k], south[(k + 1) % 4]], f"south plate {k}", k + 5))
+    return equator + north + south + polys
+
+
+def _box(lat0, lat1, lon0, lon1, plate=9):
+    """A four-sided plate whose sides run past its corners."""
+    e = 2.0
+    sides = [_line([(lat0, lon) for lon in (lon0 - e, (lon0 + lon1) / 2, lon1 + e)], "box south", plate),
+             _line([(lat, lon1) for lat in (lat0 - e, (lat0 + lat1) / 2, lat1 + e)], "box east", plate),
+             _line([(lat1, lon) for lon in (lon1 + e, (lon0 + lon1) / 2, lon0 - e)], "box north", plate),
+             _line([(lat, lon0) for lat in (lat1 + e, (lat0 + lat1) / 2, lat0 - e)], "box west", plate)]
+    return sides + [_polygon(sides, "box", plate)]
+
+
+def _at_rest(tmp, plates):
+    path = Path(tmp) / "rest.rot"
+    path.write_text("".join(f"{p} 0.0 90.0 0.0 0.0 0 !\n{p} 100.0 90.0 0.0 0.0 0 !\n" for p in plates))
+    import pygplates
+    return pygplates.RotationModel(str(path))
+
+
+def test_a_plate_laid_across_a_boundary_leaves_no_gap():
+    """A box across the boundary of two plates: both give up what it covers, the rest of the globe is untouched."""
+    from platepatch.insert import coverage, lay_in, polygon_feature, resolve
+    with tempfile.TemporaryDirectory() as tmp:
+        rot = _at_rest(tmp, range(1, 10))
+        base, donor = _globe_of_eight(), _box(20.0, 40.0, 75.0, 105.0)
+        changes, polygons, lines, package, measure = lay_in(base, donor, {9: (10, 0)}, rot, 5, anchor=0)
+        assert sorted(c.plate for c in changes) == [1, 2]                  # the two northern plates either side of 90 E
+        box = package[0].area()
+        for c in changes:
+            assert abs(c.area_before - c.areas_after[0] - box / 2) < 0.02 and not c.notes
+            assert {s.index for s in c.parts[0] if s.index is not None} == {0, 1, 2}      # its own three sections stay
+            assert sum(s.index is None for s in c.parts[0]) == 3                          # and three sides of the box come in
+        new = []
+        for f in base:
+            c = next((c for c in changes if c.feature_id == f.get_feature_id().get_string()), None)
+            new.extend([f] if c is None else [polygon_feature(f, part, polygons + base[-8:], 10, 0) for part in c.parts])
+        gaps, overlaps = coverage(resolve(new + polygons + lines, rot, 5, 0), 4000)
+        assert gaps == 0.0 and overlaps == 0.0
+
+
+def test_a_patch_over_a_span_of_ages():
+    """`apply` replaces the affected polygons for the ages of the package only, and the result has no gaps."""
+    from platepatch import patch as P
+    with tempfile.TemporaryDirectory() as tmp:
+        rot = _at_rest(tmp, range(1, 10))
+        base, donor = _globe_of_eight(), _box(20.0, 40.0, 75.0, 105.0)
+        features, report = P.apply(base, donor, {9: (10, 4)}, rot, anchor=0, log=lambda s: None)
+        rows = P.check(base, features, rot, [12, 10, 7, 4, 2], anchor=0, n=3000, log=lambda s: None)
+        assert all(g1 == 0.0 and o1 == 0.0 for _, _, _, g1, o1 in rows)
+        from platepatch.insert import resolve
+        assert len(resolve(features, rot, 7, 0)) == 9 and len(resolve(features, rot, 12, 0)) == 8 and len(resolve(features, rot, 2, 0)) == 8
+
+
+def test_a_line_that_stops_short_is_drawn_out_for_that_age_only():
+    """A side of the box that ends before the next one is drawn out in a copy; the donor line is not changed."""
+    import pygplates
+    from platepatch.insert import lay_in
+    with tempfile.TemporaryDirectory() as tmp:
+        rot = _at_rest(tmp, range(1, 10))
+        base, donor = _globe_of_eight(), _box(20.0, 40.0, 75.0, 105.0)
+        south = donor[0]
+        before = south.get_geometry().get_arc_length()
+        south.set_geometry(pygplates.PolylineOnSphere([(20.0, 73.0), (20.0, 90.0), (20.0, 102.0)]))   # 3 degrees short of the east side
+        short = south.get_geometry().get_arc_length()
+        changes, polygons, lines, package, measure = lay_in(base, donor, {9: (10, 0)}, rot, 5, anchor=0)
+        notes = [n for c in changes for n in c.notes]
+        assert any("drawn out" in n for n in notes) and not any("differs" in n for n in notes)
+        assert south.get_geometry().get_arc_length() == short < before          # the donor line itself is as it was
+        assert len(lines) == 5 and polygons[0].get_valid_time() == (5.0, 4.1)    # four sides and the copy; a polygon for this age
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:
