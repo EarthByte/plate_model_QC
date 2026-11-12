@@ -96,7 +96,8 @@ workbooks DB8 to DB10 are condensed once with
 ## Requirements
 
 `pygplates`, `gplately` (with `plate_model_manager`), `numpy`, `pandas`,
-`scipy`, `matplotlib` and `pyyaml`. The `gplately-pygmt` environment of the
+`scipy`, `matplotlib`, `pyyaml` and `xarray` (for the tomography slices); for
+the videos also `pygmt` and `ffmpeg`. The `gplately-pygmt` environment of the
 tutorial suite has all of them.
 
 ## Use
