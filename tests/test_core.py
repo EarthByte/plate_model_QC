@@ -371,6 +371,19 @@ def test_trenches_find_the_slab_beneath_them():
     assert a["n_times"] == 4 and len(curves) == 2 * 36
 
 
+def test_direction_is_named_only_when_the_data_agree():
+    from plateqc import recommend
+    def tab(offsets):
+        return {"paleolatitude": pd.DataFrame({"time": np.arange(len(offsets), dtype=float), "pid": 7.0,
+                                               "offset": offsets})}
+    d = recommend._direction(tab([-20, -25, -18, -30, 4]), "paleolatitude", 7.0, 10, 0)
+    assert d.startswith(" towards the north") and "20 deg too far south" in d
+    d = recommend._direction(tab([10, 12, 9, -30, -20, 11, 8, 10, -15, 12]), "paleolatitude", 7.0, 10, 0)
+    assert "disagree" in d and "70%" in d and "towards" not in d
+    assert recommend._direction(tab([2, -1, 3, 2, 1]), "paleolatitude", 7.0, 10, 0) == ""
+    assert recommend._direction(tab([0, 0]), "paleolatitude", 7.0, 10, 0) == ""
+
+
 def test_readable_plate_labels():
     from plateqc import scoring
     assert scoring.who({"plate_a": "Gondwana", "plate_a_id": 701.0, "plate_b": "", "plate_b_id": np.nan}) == "Gondwana (701)"

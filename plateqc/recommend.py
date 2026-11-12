@@ -32,6 +32,7 @@ ACTION = {
     "boundary_rates": "Check the rate across '{feature}' at {span} Ma ({where}): {detail}.",
     "seafloor_spreading": "Revise the rotation between {where} around {peak:g} Ma: {detail}.",
     "paleolatitude": "Move {where} at {span} Ma{direction}. Worst case: {detail}.",
+    "paleolatitude_undirected": "Check the latitude of {where} at {span} Ma{direction}. Worst case: {detail}.",
     "climate_lithology": "Check the latitude of {where} at {span} Ma{direction}. Worst case: {detail}.",
     "arc_magmatism": "Check the subduction zones near {where} at {span} Ma: {detail}. A trench is missing, "
                      "misplaced, or has the wrong polarity.",
@@ -46,17 +47,29 @@ ACTION = {
 }
 
 
-def _direction(signed, crit, pid, t_old, t_young):
-    """Words for the latitude offset of a plate over an episode, or '' if it has no clear sign."""
+def _direction(signed, crit, pid, t_old, t_young, agree=0.75):
+    """Words for the latitude offset of a plate over an episode.
+
+    A direction is named when the median offset is at least 5 degrees and at
+    least `agree` of the times with data have the plate off to the same side.
+    When the data pull both ways the text says so, because the remedy is then
+    a look at the data and not a move of the plate. '' if nothing can be said."""
     tab = signed.get(crit)
     if tab is None or pid is None or not np.isfinite(pid):
         return ""
     v = tab[(tab["pid"] == pid) & (tab["time"] <= t_old) & (tab["time"] >= t_young)]["offset"]
     v = v[v != 0]
-    if not len(v) or abs(v.median()) < 5.0:
+    if not len(v):
         return ""
-    way = "south" if v.median() > 0 else "north"
-    return f" towards the {way} (the model has it about {abs(v.median()):.0f} deg too far {'north' if way == 'south' else 'south'})"
+    north = float((v > 0).mean())
+    if abs(v.median()) >= 5.0 and max(north, 1 - north) >= agree:
+        way = "south" if v.median() > 0 else "north"
+        return (f" towards the {way} (the model has it about {abs(v.median()):.0f} deg too far "
+                f"{'north' if way == 'south' else 'south'})")
+    if len(v) >= 3 and min(north, 1 - north) > 1 - agree:
+        return (f" (the data disagree on the direction: at {100 * north:.0f}% of the times with data the model "
+                f"has it too far north, at the others too far south)")
+    return ""
 
 
 def recommendations(res, cfg, n=20):
@@ -75,10 +88,12 @@ def recommendations(res, cfg, n=20):
         for r in ep.sort_values("score", ascending=False).head(n).to_dict("records"):
             crit = r["criterion"]
             span = f"{r['t_old']:g}" if r["t_old"] == r["t_young"] else f"{r['t_old']:g}-{r['t_young']:g}"
-            text = ACTION.get(crit, "Check {where} at {span} Ma: {detail}.").format(
+            direction = _direction(signed, crit, r.get("plate_a_id"), r["t_old"], r["t_young"])
+            key = crit + "_undirected" if crit == "paleolatitude" and not direction.startswith(" towards") else crit
+            text = ACTION.get(key, "Check {where} at {span} Ma: {detail}.").format(
                 span=span, where=scoring.who(r), feature=str(r.get("feature") or "unnamed"),
                 detail=str(r.get("detail") or "").rstrip("."), peak=float(r.get("peak_time", r["t_old"])),
-                direction=_direction(signed, crit, r.get("plate_a_id"), r["t_old"], r["t_young"]))
+                direction=direction)
             rows.append(dict(share_pct=100 * r["score"] / total if total > 0 else np.nan, time=span,
                              criterion=figures.LABELS.get(crit, crit), where=scoring.who(r), action=text))
     rows += _from_diagnostics(res, cfg)

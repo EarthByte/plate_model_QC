@@ -881,6 +881,9 @@ def rerender(folder, log=print):
     res, cfg, manifest = load_results(folder)
     figs, checks = figures.make_all(res, cfg, folder / "figures", log)
     blocks = build_blocks(res, cfg, figs, checks)
+    rec = recommend.recommendations(res, cfg)       # derived text: kept in step with the report
+    if len(rec):
+        rec.round(2).to_csv(folder / "recommendations.csv", index=False)
     render_markdown(blocks, folder)
     render_html(blocks, folder, f"Plate model quality report: {cfg['model']['name']}")
     manifest["figure_checks"] = checks

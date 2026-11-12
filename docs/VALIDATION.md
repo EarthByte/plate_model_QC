@@ -37,7 +37,7 @@ the Caribbean, and Australia beneath Java.
 
 ## Scoring machinery
 
-`tests/test_core.py` (22 tests, a few seconds, no plate model needed) checks
+`tests/test_core.py` (23 tests, a few seconds, no plate model needed) checks
 that:
 
 - the grid is equal-area and the declustering cells have equal area;
