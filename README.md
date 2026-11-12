@@ -16,6 +16,7 @@ largest shortcomings of the model by time, plate and region.
 | 2 | Paleolatitude | site paleolatitudes from the Global Paleomagnetic Database against the model | GPMDB |
 | 3 | Plate speed | RMS plate speed against tectonic speed limits | model only |
 | 3 | Boundary rates | spreading and convergence rates below plausible maxima | model only |
+| 3 | Driving forces | each plate moves as the pull of its slabs requires (torque balance of slab pull and mantle drag); scored for models in a mantle reference frame | model only |
 | 3 | Seafloor spreading | conjugate isochrons coincide when reconstructed to their age | seafloor isochrons |
 | 3 | Arc magmatism | arc-type rocks on the overriding plate within reach of a trench | whole-rock geochemistry |
 | 4 | Climate lithologies | evaporites and calcretes, glacial deposits, bauxites and laterites, carbonate platforms in the latitude belt of their climate | lithology atlas, carbonate platforms |

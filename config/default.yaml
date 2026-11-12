@@ -143,6 +143,15 @@ criteria:
     ok_cm_yr: 3.0
     bad_cm_yr: 10.0
 
+  driving_forces:               # after Clennett et al. (2023): plates move as their slabs pull
+    enabled: true
+    needs: topology
+    rank: 3
+    frames: [mantle]
+    ok_misfit: 0.5              # smallest residual torque as a fraction of the slab-pull torque:
+    bad_misfit: 1.0             # sin of the angle between pull and motion; 1 = moving against the slabs
+    reference_score: 0.83       # level of the last 20 Myr (docs/VALIDATION.md)
+
   hotspot_tracks:
     enabled: true
     rank: 4

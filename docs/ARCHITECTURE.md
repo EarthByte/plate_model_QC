@@ -114,6 +114,7 @@ frame of the model at that time), `plate_a_id`, `plate_b_id`, `plate_a`,
 | `boundary_rates` | per time, `criteria_kinematic` | yes | any |
 | `arc_magmatism`, `arc_zircon`, `metamorphism`, `ophiolites` | distances per time, scored after the loop (`criteria_data`) | yes | any |
 | `climate_lithology` | after the loop, `criteria_data.score_lithologies` | no | paleomagnetic |
+| `driving_forces` | per time, `criteria_kinematic` | yes | scored in a mantle frame only; relative to the level of the last 20 Myr |
 | `net_rotation`, `trench_migration` | per time, `criteria_kinematic` | yes | scored in a mantle frame only (`scoring.restrict_to_frames` confines them to the times of that frame) |
 | `hotspot_tracks` | after the loop, `criteria_data.score_hotspots` | no | scored in a mantle frame only, likewise |
 | `seafloor_spreading` | after the loop, `criteria_data.score_isochrons` | no | any (relative motion of two plates) |

@@ -122,13 +122,42 @@ from 0.6°/Myr.
 normal to the trench, positive towards the overriding plate, scores 1 for
 speeds up to 3 cm/yr and 0 from 10 cm/yr, weighted by trench length.
 
-Net rotation and trench migration describe motion relative to the mantle. They
-enter the quality factor only for models whose reference frame is declared as
-`mantle`; for other models they are computed and reported as diagnostics. The
-same holds for the hot-spot tracks described below. These three criteria are
-what a mantle frame is judged by in addition to everything else: the first two
-ask whether the frame is geodynamically plausible, the third whether it agrees
-with the volcanic record of the mantle beneath.
+**Driving forces (rank 3, mantle frames).** Plate motions are prescribed in a
+reconstruction; nothing makes them obey the forces that move plates. The
+plate driving force consistency test of Clennett et al. (2023) balances, for
+each plate, the torque of slab pull against the torque of mantle drag and
+takes the residual as the measure of how implausible the motion is. The
+criterion uses that balance in the form that needs no uncertain parameter.
+The slab-pull torque of a plate is τ_SP = Σ r × n l over the trench points at
+which the plate subducts, n being the horizontal normal of the trench towards
+the overriding plate and l the length the point stands for; the pull per unit
+length is taken as uniform. The mantle-drag torque is τ_MD = -Σ r × v over the
+area of the plate, a resistance proportional and opposite to the motion
+relative to the mantle. The residual of the balance, as a fraction of the
+slab-pull torque, depends on the strength of the pull relative to the drag
+(slab length and thickness, the share of the pull that reaches the plate, the
+viscosity and thickness of the asthenosphere). At the strength that suits the
+plate best it equals sin θ, where θ is the angle between τ_SP and -τ_MD, and
+it cannot fall below 1 once θ exceeds 90°: the plate then moves against its
+slabs, and no choice of parameters balances it. This smallest residual is the
+misfit of the plate. It scores 1 up to 0.5 (θ = 30°) and 0 from 1 (θ ≥ 90°);
+plates are weighted by the length of trench at which they subduct, and the
+result is divided by the level of the last 20 Myr (0.83), because slab pull is
+not the only force on a plate. The forces left out are the ones Clennett et
+al. found to matter less or to be poorly known in the past: the lithospheric
+thickening force needs seafloor age grids, and active mantle flow is not
+known. A continent that approaches a trench and then turns away from it while
+its plate is still attached to the slab is the case this criterion exists
+for.
+
+Net rotation, trench migration and driving forces describe motion relative to
+the mantle. They enter the quality factor only for models whose reference
+frame is declared as `mantle`; for other models they are computed and reported
+as diagnostics. The same holds for the hot-spot tracks described below. These
+four criteria are what a mantle frame is judged by in addition to everything
+else: the first three ask whether the plate motions are geodynamically
+plausible, the fourth whether the frame agrees with the volcanic record of
+the mantle beneath.
 
 A model may change its frame with age: several published models tie Africa to
 hot spots for the Late Cretaceous and Cenozoic and to paleomagnetic poles
@@ -497,6 +526,8 @@ Cao, X., Collins, A.S., Pisarevsky, S., Flament, N., Li, S., Hasterok, D. & Mül
 Cohen, K.M., Finney, S.C., Gibbard, P.L. & Fan, J.-X. (2013, updated). The ICS International Chronostratigraphic Chart. *Episodes* 36, 199-204.
 
 Cawood, P.A., Hawkesworth, C.J. & Dhuime, B. (2012). Detrital zircon record and tectonic setting. *Geology* 40, 875-878.
+
+Clennett, E.J., Holt, A.F., Tetley, M.G., Becker, T.W. & Faccenna, C. (2023). Assessing plate reconstruction models using plate driving force consistency tests. *Scientific Reports* 13, 10191. https://doi.org/10.1038/s41598-023-37117-w
 
 Fisher, R.A. (1953). Dispersion on a sphere. *Proceedings of the Royal Society of London A* 217, 295-305. https://doi.org/10.1098/rspa.1953.0064
 

@@ -37,7 +37,7 @@ the Caribbean, and Australia beneath Java.
 
 ## Scoring machinery
 
-`tests/test_core.py` (25 tests, a few seconds, no plate model needed) checks
+`tests/test_core.py` (26 tests, a few seconds, no plate model needed) checks
 that:
 
 - the grid is equal-area and the declustering cells have equal area;
@@ -569,6 +569,62 @@ lowers the median misfit by 1.2°, the size of effect expected from
 inclination shallowing; before 540 Ma it removes half of an already thin
 record and the score falls. The default keeps the sediments, and
 `exclude_rocktype_keywords: [sediments]` gives the stricter test.
+
+## Driving forces
+
+Present-day plates of Muller2025 larger than 1 million km2 with more than
+1,000 km of trench at which they subduct, and the angle θ between the pull of
+their slabs and the torque their motion needs:
+
+| Plate | Trench (km) | θ | Misfit sin θ |
+|---|---|---|---|
+| Pacific | 14,950 | 15° | 0.25 |
+| Nazca | 7,150 | 5° | 0.09 |
+| Australia | 5,740 | 14° | 0.24 |
+| South Philippine Sea | 4,190 | 28° | 0.47 |
+| Owen Basin | 3,410 | 31° | 0.52 |
+| Central Indian Basin | 2,490 | 6° | 0.11 |
+| Cocos | 2,390 | 18° | 0.30 |
+| South America | 1,920 | 37° | 0.60 |
+| Northwest Caroline Sea | 1,710 | 95° | 1 |
+| Eurasia | 1,120 | 29° | 0.48 |
+| Caribbean | 1,100 | 59° | 0.86 |
+
+The large slab-bearing plates move within 15° of the pull of their slabs.
+With the parameters of Clennett et al. (2023) (slab 700 km long and 100 km
+thick, density contrast 119 kg/m3, drag coefficient 6.4 x 10^14 Pa s/m) the
+slab-pull reduction factor that balances a plate is 0.15 for the Pacific and
+Australian plates, 0.05 for Nazca and 0.02 for Cocos, against 0.2-0.25 found
+by Clennett et al. with slab thickness from seafloor age and the lithospheric
+thickening force included. One strength does not fit all plates, which is why
+the criterion scores the smallest residual, sin θ.
+
+Scored with 0.5 and 1 as limits and weighted by trench length, Muller2025
+reaches 0.827 over 0-20 Ma at 1 Myr steps (0.77-0.89); this is the reference
+level. Through time at 10 Myr steps (50 Myr before 400 Ma), before division by
+the reference level:
+
+| Interval (Ma) | Score | Trench length on plates moving against their slabs |
+|---|---|---|
+| 0 | 0.83 | 6% |
+| 10-100 | 0.82 | 9% |
+| 110-250 | 0.84 | 5% |
+| 260-400 | 0.73 | 7% |
+| 450-1000 | 0.55 | 16% |
+| 1050-1800 | 0.78 | 10% |
+
+The Mesozoic and Cenozoic plates obey slab pull as well as the present-day
+ones, with one exception that reproduces the main result of Clennett et al.:
+between 90 and 60 Ma the Pacific plate moves at 104-130° to the pull of its
+slabs, 5,700-8,500 km of trench. The Neoproterozoic and early Paleozoic
+plates of the model obey it least.
+
+The test depends on the reference frame. Merdith2021 and Muller2022 have the
+same plates and relative motions in a paleomagnetic and in a mantle frame;
+the mantle frame scores higher throughout: 0.82 against 0.75 (0-100 Ma), 0.83
+against 0.77 (110-250 Ma), 0.73 against 0.68 (260-400 Ma), 0.57 against 0.53
+(450-1000 Ma). The criterion is therefore scored in a mantle frame and
+reported as a diagnostic otherwise.
 
 ## Subducting plates and slab pull
 

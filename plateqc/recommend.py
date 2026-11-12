@@ -44,6 +44,9 @@ ACTION = {
     "trench_migration": "Check the absolute motion of the overriding plate along '{feature}' at {span} Ma "
                         "({where}): {detail}.",
     "hotspot_tracks": "Check the absolute motion of {where} at {span} Ma: {detail}.",
+    "driving_forces": "Check the subduction zones and the motion of {where} at {span} Ma: {detail}. Slab pull "
+                      "drives a plate towards its trenches; a trench may be missing or misplaced, its polarity "
+                      "reversed, or the absolute motion of the plate wrong.",
 }
 
 

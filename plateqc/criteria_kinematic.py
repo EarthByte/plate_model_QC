@@ -319,6 +319,83 @@ def trench_migration(snap, p):
     return row, issues
 
 
+# ------------------------------------------------------------------- driving forces
+def driving_forces(snap, p):
+    """Plates move as the pull of their slabs requires (after Clennett et al., 2023).
+
+    For every plate two torques are formed. The slab-pull torque sums
+    r x n over the trenches at which the plate subducts, n being the
+    horizontal normal of the trench that points to the overriding plate, with
+    the same pull per unit length of trench everywhere. The mantle-drag torque
+    is the sum of -r x v over the area of the plate: a resistance opposite to
+    the motion relative to the mantle. In equilibrium the two cancel. Their
+    residual, as a fraction of the slab-pull torque, depends on the strength
+    of the pull relative to the drag; at the strength that suits the plate
+    best it equals sin(theta), theta being the angle between the pull and the
+    torque that the motion needs, and it is at least 1 once theta exceeds 90
+    degrees, that is when the plate moves against its slabs. This smallest
+    residual is the misfit of a plate. It needs none of the uncertain
+    quantities (slab length, slab thickness, asthenospheric viscosity), only
+    where the trenches are, which plate goes down, and how the plate moves.
+
+    The misfit scores 1 up to `ok_misfit` and 0 from `bad_misfit`; plates are
+    weighted by the length of trench at which they subduct. The result is
+    expressed relative to `reference_score`, the level of the last 20 Myr,
+    because slab pull is not the only force that drives a plate.
+    """
+    tr = snap.trenches
+    tr = tr[(tr["over_sign"] != 0) & np.isfinite(tr["sub_pid"])]
+    g = snap.grid
+    g = g[np.isfinite(g["pid"])]
+    if not len(tr) or not len(g):
+        return dict(score=np.nan, n=0), []
+    drag = pd.DataFrame(-np.cross(g[["x", "y", "z"]].values, g[["vx", "vy", "vz"]].values),
+                        columns=["mx", "my", "mz"]).assign(pid=g["pid"].values).groupby("pid").sum()
+    pos = tr[["x", "y", "z"]].values
+    to_over = tr[["nx", "ny", "nz"]].values * tr["over_sign"].values[:, None]
+    w = tr["length_km"].values
+    pull = pd.DataFrame(np.cross(pos, to_over) * w[:, None], columns=["sx", "sy", "sz"]).assign(
+        pid=tr["sub_pid"].values).groupby("pid").sum()
+    rows = pull.join(drag, how="inner")
+    rows["trench_km"] = tr.groupby("sub_pid")["length_km"].sum().reindex(rows.index)
+    S, M = rows[["sx", "sy", "sz"]].values, rows[["mx", "my", "mz"]].values
+    ns, nm = np.linalg.norm(S, axis=1), np.linalg.norm(M, axis=1)
+    rows = rows[(ns > 0) & (nm > 0)]
+    if not len(rows):
+        return dict(score=np.nan, n=0), []
+    S, M = rows[["sx", "sy", "sz"]].values, rows[["mx", "my", "mz"]].values
+    cos = np.clip(-(S * M).sum(axis=1) / (np.linalg.norm(S, axis=1) * np.linalg.norm(M, axis=1)), -1, 1)
+    angle = np.degrees(np.arccos(cos))
+    misfit = np.where(angle < 90, np.sin(np.radians(angle)), 1.0)
+    deficit = 1 - ramp(misfit, p["ok_misfit"], p["bad_misfit"])
+    L = rows["trench_km"].values
+    total = float(L.sum())
+    raw = 1 - float((deficit * L).sum()) / total
+    ref = float(p.get("reference_score") or 1.0)
+    score = min(1.0, raw / ref)
+    scale = (1 - score) / (1 - raw) if raw < 1 else 0.0          # the issues account for 1 - score
+    issues = []
+    for pid, a, d, length in zip(rows.index, angle, deficit, L):
+        if d <= 0 or scale <= 0:
+            continue
+        mine = tr[tr["sub_pid"] == pid]
+        lon, lat = _centroid(mine, mine["length_km"].values)
+        what = ("plate moves away from the trenches at which it subducts" if a > 90 else
+                f"plate moves at {a:.0f} deg to the pull of its slabs")
+        issues.append(_issue(
+            snap, "driving_forces", d * length / total * scale, lon, lat, plate_a_id=pid,
+            plate_a=snap.model.plate_name(pid), feature="slab pull", value=float(a),
+            unit="deg between plate motion and slab pull", extent=float(length), extent_unit="km of trench",
+            detail=f"{what} ({length:.0f} km of trench)"))
+    order = np.argsort(angle)
+    cum = np.cumsum(L[order]) / total
+    row = dict(score=score, raw_score=raw, n=len(rows), trench_km=total,
+               misfit_mean=float((misfit * L).sum() / total),
+               angle_median_deg=float(angle[order][np.searchsorted(cum, 0.5)]),
+               against_slabs_pct=float(100 * L[angle > 90].sum() / total))
+    return row, issues
+
+
 # ------------------------------------------------------------- kinematic continuity
 CM_YR_PER_RAD_MYR = geo.EARTH_RADIUS_KM * 0.1        # |omega x r| on the unit sphere -> cm/yr
 
@@ -442,4 +519,5 @@ KINEMATIC = {
     "plate_speed": plate_speed,
     "net_rotation": net_rotation,
     "trench_migration": trench_migration,
+    "driving_forces": driving_forces,
 }

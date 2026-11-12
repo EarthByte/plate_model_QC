@@ -271,3 +271,16 @@ changed here first and in the code second.
     geometry as in the file. The test is made per pair and per time, so a
     block that sits inside another today and collides with it elsewhere in
     the past is still found.
+
+44. **Driving forces are tested by direction, not by magnitude.** The torque
+    balance of Clennett et al. (2023) has two free scales, the strength of
+    slab pull and the drag coefficient, and with one value for all plates the
+    present-day plates themselves do not balance: the pull that suits the
+    Pacific plate is six times the one that suits the Cocos plate. The
+    smallest residual over all strengths, sin θ, keeps what the balance says
+    about a reconstruction (where the trenches are, which plate goes down,
+    which way the plate moves) and drops what nobody knows for the past.
+    Plates are weighted by trench length, the amount of slab whose pull is or
+    is not honoured. The criterion is bound to a mantle frame, because drag
+    is motion relative to the mantle, and has rank 3 beside the speed limits:
+    both are rules that plate motions obey, not observations.

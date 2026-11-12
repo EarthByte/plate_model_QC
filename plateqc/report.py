@@ -31,6 +31,9 @@ DESCRIPTIONS = {
                      "zone at the time they crystallised.",
     "net_rotation": "Net rotation of the lithosphere relative to the mantle stays small.",
     "trench_migration": "Trenches advance or retreat slowly.",
+    "driving_forces": "Each plate moves in the direction in which the slabs attached to it pull, as the "
+                      "balance of slab pull and mantle drag requires (Clennett et al., 2023); scored by "
+                      "trench length, relative to the level of the last 20 Myr.",
     "arc_zircon": "Igneous zircon ages lie within reach of a subduction zone at the time of crystallisation.",
     "metamorphism": "Low T/P metamorphic rocks lie near a subduction zone and intermediate T/P rocks near "
                     "a convergent boundary at the time of metamorphism.",

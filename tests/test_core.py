@@ -371,6 +371,44 @@ def test_trenches_find_the_slab_beneath_them():
     assert a["n_times"] == 4 and len(curves) == 2 * 36
 
 
+class _PullSnap:
+    """A plate west of a trench along 40 E (overriding plate to the east) that turns about the spin axis."""
+    def __init__(self, omega):
+        """`omega` is the rotation rate about the north pole; positive carries the plate eastwards, to the trench."""
+        lat = np.arange(-30.0, 31.0)
+        pos = geo.lonlat_to_xyz(np.full(len(lat), 40.0), lat)
+        east = np.cross([0, 0, 1.0], pos)
+        east /= np.linalg.norm(east, axis=1)[:, None]
+        self.trenches = pd.DataFrame({"x": pos[:, 0], "y": pos[:, 1], "z": pos[:, 2], "nx": east[:, 0],
+                                      "ny": east[:, 1], "nz": east[:, 2], "over_sign": 1, "sub_pid": 7.0,
+                                      "length_km": 111.0})
+        xyz = geo.fibonacci_sphere(4000)
+        lon, la = geo.xyz_to_lonlat(xyz)
+        xyz = xyz[(lon > -40) & (lon < 40) & (np.abs(la) < 40)]
+        v = np.cross([0, 0, omega], xyz)
+        self.grid = pd.DataFrame({"x": xyz[:, 0], "y": xyz[:, 1], "z": xyz[:, 2], "pid": 7.0,
+                                  "vx": v[:, 0], "vy": v[:, 1], "vz": v[:, 2]})
+        self.t = 50.0
+        self.model = type("M", (), {"plate_name": staticmethod(lambda p: f"plate {int(p)}")})()
+
+
+def test_a_plate_follows_the_pull_of_its_slabs():
+    """Towards its trench a plate scores 1; away from it 0, with one issue that says so."""
+    p = {"ok_misfit": 0.5, "bad_misfit": 1.0, "reference_score": 1.0}
+    row, issues = criteria_kinematic.driving_forces(_PullSnap(+1.0), p)
+    assert row["score"] == 1 and not issues and row["angle_median_deg"] < 1 and row["against_slabs_pct"] == 0
+    row, issues = criteria_kinematic.driving_forces(_PullSnap(-1.0), p)
+    assert row["score"] == 0 and len(issues) == 1 and abs(issues[0]["loss"] - 1) < 1e-9
+    assert "away from the trenches" in issues[0]["detail"] and row["against_slabs_pct"] == 100
+    # relative to a reference level the loss shrinks with the score, and the issues still account for it
+    snap = _PullSnap(+1.0)
+    snap.grid[["vx", "vy", "vz"]] = np.cross([0.0, -1.0, 1.0], snap.grid[["x", "y", "z"]].values)   # oblique motion
+    raw, _ = criteria_kinematic.driving_forces(snap, p)
+    ref, issues = criteria_kinematic.driving_forces(snap, dict(p, reference_score=0.83))
+    assert 0 < raw["score"] < 1 and ref["score"] > raw["score"]
+    assert abs(sum(i["loss"] for i in issues) - (1 - ref["score"])) < 1e-9
+
+
 def test_an_overlap_of_the_polygon_file_is_not_charged():
     """Two blocks that overlap at the present day are charged only once they have moved relative to each other."""
     import tempfile
