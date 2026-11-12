@@ -9,6 +9,8 @@ to_delete/
 *.log
 !results/**/run.log
 
+# working files of the developers: kept in the folder, not published
+
 # local artefacts that do not belong in the repository
 *.tar.gz
 /*.html

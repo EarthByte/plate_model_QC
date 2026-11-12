@@ -59,7 +59,6 @@ and formula; `docs/VALIDATION.md` records how the workflow was benchmarked.
 | `docs/ARCHITECTURE.md` | flow of a run, modules, tables, reference frames, how to add a model, dataset or criterion |
 | `docs/OUTPUTS.md` | every output file and every column |
 | `config/default.yaml` | all settings, each with a comment |
-| `CHANGELOG.md` | what each version added |
 
 Every module, class and function carries a docstring; `Snap` in
 `plateqc/snapshot.py` documents the two tables all criteria work from.
