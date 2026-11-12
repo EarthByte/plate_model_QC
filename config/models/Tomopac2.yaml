@@ -1,0 +1,36 @@
+# Tomopac2 (Chen et al., 2025, Proc. R. Soc. A 481, 20240726), from the files
+# published with the paper (doi:10.25422/azu.data.28647359, CC BY 4.0). It is
+# the model of Mueller et al. (2022) with a revised history of subduction in
+# and around the Pacific since 200 Ma, built from slabs unfolded from seismic
+# tomography; before 200 Ma the two models are the same. The absolute frame is
+# that of Mueller et al. (2022). The present-day polygons of Mueller et al.
+# (2022) assign plate IDs to the data, so the two models are scored on the same
+# observations. Latitudes relative to the spin axis take the motion of Africa
+# from Merdith et al. (2021) and every other plate from Tomopac2 relative to
+# Africa.
+model:
+  name: Tomopac2
+  colour: "#44AA99"             # line colour of this model in comparisons
+  source: files
+  anchor_plate_id: 0
+  frame: mantle
+  pmm_data_dir: ../GPlately-pyGMT-tutorials/gplately_data
+  pmm_helper_dir: ../GPlately-pyGMT-tutorials/Notebooks
+  paleomag_rotation:
+    pmm_name: Merdith2021
+    anchor_plate_id: 0
+    via_plate_id: 701
+  max_age: 250
+  rotation_files:
+    - data/plate_models/Tomopac2/TomoPAC2.rot
+  topology_files:
+    - data/plate_models/Tomopac2/TomoPAC2.gpml
+  static_polygons:
+    - ../GPlately-pyGMT-tutorials/gplately_data/muller2022/StaticPolygons/shapes_static_polygons_Merdith_etal.gpml
+  continental_polygons:
+    - ../GPlately-pyGMT-tutorials/gplately_data/muller2022/ContinentalPolygons/shapes_continents.gpml
+
+time:
+  min: 0
+  max: 250
+  step: 1

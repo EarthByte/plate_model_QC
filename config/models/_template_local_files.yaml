@@ -15,6 +15,9 @@ model:
   # paleomag_rotation:          # alternative for a mantle-frame model: rotation file(s) of the
   #   files: [/path/to/paleomag_frame.rot]     # companion model with the same relative motions
   #   anchor_plate_id: 0        # (without either, paleolatitude and lithologies are skipped)
+  #   via_plate_id: 701         # optional: take only this plate from the companion file; all other
+  #                             # plates keep the model's own motion relative to it (needed when the
+  #                             # model has plates the companion file does not know)
   # topologies: false           # evaluate without plate boundaries (rotation-only criteria)
   max_age: 410                  # oldest time of the rotation model (Ma)
   rotation_files:

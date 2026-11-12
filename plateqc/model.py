@@ -125,8 +125,10 @@ class PlateModel:
             if self.has_topology else None)
 
         # Paleomagnetic frame: an anchor plate of the model's own rotations, or the rotation
-        # files of the companion model that shares the relative plate motions.
-        self._pm_rotation_model, self._pm_anchor = None, self.paleomag_anchor
+        # files of the companion model that shares the relative plate motions. With
+        # `via_plate_id` only the absolute motion of that one plate is taken from the
+        # companion and every other plate keeps the model's own motion relative to it.
+        self._pm_rotation_model, self._pm_anchor, self._pm_via = None, self.paleomag_anchor, None
         pr = m.get("paleomag_rotation")
         if pr:
             pf = (_files_from_pmm(cfg, pr["pmm_name"])["rotation_files"] if pr.get("pmm_name")
@@ -136,6 +138,8 @@ class PlateModel:
                     raise FileNotFoundError(f"model '{self.name}', paleomag_rotation: {p} does not exist")
             self._pm_rotation_model = pygplates.RotationModel(pf)
             self._pm_anchor = int(pr.get("anchor_plate_id", 0))
+            if pr.get("via_plate_id") is not None:
+                self._pm_via = int(pr["via_plate_id"])
             self.files["paleomag_rotation_files"] = pf
         self.has_paleomag_frame = self._pm_anchor is not None
 
@@ -242,13 +246,17 @@ class PlateModel:
         """3x3 rotation of plate `pid` at `t` in the paleomagnetic frame, or None."""
         if self._pm_rotation_model is None:
             return None if self._pm_anchor is None else self.rotation(t, pid, self._pm_anchor)
-        key = ("pm", float(t), int(pid))
+        via = self._pm_via
+        key = ("pm", float(t), int(pid) if via is None else via)
         if key not in self._rot_cache:
             rot = self._pm_rotation_model.get_rotation(
-                float(t), int(pid), anchor_plate_id=self._pm_anchor,
+                float(t), key[2], anchor_plate_id=self._pm_anchor,
                 use_identity_for_missing_plate_ids=False)
             self._rot_cache[key] = None if rot is None else geo.rotation_matrix(rot)
-        return self._rot_cache[key]
+        if via is None:
+            return self._rot_cache[key]
+        own = self.rotation(t, pid, via)              # the model's motion of the plate relative to `via`
+        return None if own is None or self._rot_cache[key] is None else self._rot_cache[key] @ own
 
     def stage_omega(self, pid, t_old, t_young):
         """Angular velocity (rad/Myr, forward in time) of plate `pid` over the stage

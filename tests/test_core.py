@@ -454,6 +454,40 @@ def test_an_overlap_of_the_polygon_file_is_not_charged():
     assert (1, 2) in moved and np.nanmax(depth) > 300                  # after 10 degrees of relative motion: charged
 
 
+def test_paleomagnetic_frame_through_one_plate():
+    """With `via_plate_id` the companion file supplies the motion of that plate only: a plate
+    the companion does not know keeps the model's own motion relative to it."""
+    import tempfile
+    import pygplates
+    import yaml
+    from plateqc import geo
+    from plateqc.config import load_config
+    from plateqc.model import PlateModel
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        (tmp / "mantle.rot").write_text(
+            "1 0.0 90.0 0.0 0.0 0 !A\n1 100.0 90.0 0.0 20.0 0 !A\n"
+            "2 0.0 90.0 0.0 0.0 1 !B\n2 100.0 0.0 90.0 10.0 1 !B\n")
+        (tmp / "pmag.rot").write_text("1 0.0 90.0 0.0 0.0 0 !A\n1 100.0 0.0 0.0 30.0 0 !A\n")
+        f = pygplates.Feature.create_reconstructable_feature(
+            pygplates.FeatureType.gpml_continental_crust,
+            pygplates.PolygonOnSphere([(-10.0, 0.0), (-10.0, 20.0), (10.0, 20.0), (10.0, 0.0)]),
+            name="block", valid_time=(600.0, pygplates.GeoTimeInstant.create_distant_future()), reconstruction_plate_id=2)
+        pygplates.FeatureCollection([f]).write(str(tmp / "blocks.gpml"))
+        base = {"name": "T", "source": "files", "anchor_plate_id": 0, "frame": "mantle", "max_age": 100,
+                "rotation_files": [str(tmp / "mantle.rot")], "static_polygons": [str(tmp / "blocks.gpml")]}
+        def model(**pm):
+            (tmp / "model.yaml").write_text(yaml.safe_dump({
+                "model": dict(base, paleomag_rotation=dict(files=[str(tmp / "pmag.rot")], anchor_plate_id=0, **pm)),
+                "time": {"min": 0, "max": 100, "step": 10}}))
+            return PlateModel(load_config(tmp / "model.yaml", {}))
+        assert model().pm_rotation(100.0, 2) is None                   # the companion alone does not know plate 2
+        got = model(via_plate_id=1).pm_rotation(100.0, 2)
+    want = geo.rotation_matrix(pygplates.FiniteRotation((0.0, 0.0), np.radians(30.0))
+                               * pygplates.FiniteRotation((0.0, 90.0), np.radians(10.0)))
+    assert np.allclose(got, want, atol=1e-9)
+
+
 def test_a_frame_bound_criterion_counts_only_in_its_frame():
     """A model that is tied to the mantle for 0-80 Ma is scored on a mantle criterion there and nowhere else."""
     class Hybrid(_Model):

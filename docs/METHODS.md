@@ -47,7 +47,12 @@ relative to the spin axis. A model in a paleomagnetic frame provides them
 through an anchor plate of its own rotation file. A model in a mantle frame
 names either such an anchor plate or the rotation file of the companion model
 that shares its relative plate motions (`paleomag_rotation`); the plate IDs of
-the data always come from the model under test.
+the data always come from the model under test. Where the two files do not
+hold the same plates, `via_plate_id` names one plate (Africa, 701, in the
+models of the EarthByte lineage) whose motion alone is taken from the
+companion file, and every other plate keeps the motion relative to that plate
+which the model under test gives it. The two ways agree to within 0.0001° for
+Muller2022 and its companion Merdith2021.
 
 ## Criteria computed from the model alone
 

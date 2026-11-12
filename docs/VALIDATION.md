@@ -730,6 +730,45 @@ In Cao2024 and Muller2022 the crust produced at ridges exceeds the crust
 consumed at trenches by 5-7% in the median (10th to 90th percentile of the
 ratio: 0.93 to 1.21), the part taken up by boundaries of other types.
 
+## A model and its revision: Muller2022 and Tomopac2
+
+Tomopac2 (Chen et al., 2025) is Muller2022 with the subduction history in and
+around the Pacific rebuilt since 200 Ma from slabs unfolded from mantle
+tomography; the frame and the motions of the large plates are the same. Both
+were evaluated at 26 times, 0-250 Ma in steps of 10 Myr, with the present-day
+polygons of Muller2022 assigning the data, so every difference below comes
+from the revised plates and plate boundaries.
+
+| Criterion | Muller2022 | Tomopac2 |
+|---|---|---|
+| Arc magmatism | 0.851 | 0.867 |
+| Igneous zircon | 0.719 | 0.744 |
+| Detrital zircon | 0.903 | 0.916 |
+| Metamorphism | 0.829 | 0.841 |
+| Ophiolites | 0.887 | 0.898 |
+| Trench migration | 0.921 | 0.943 |
+| Driving forces | 0.951 | 0.945 |
+| Seafloor spreading | 0.962 | 0.952 |
+| Boundary kinematics | 0.949 | 0.946 |
+| Net rotation | 1.000 | 0.967 |
+| Topology | 0.953 | 0.803 |
+| Q | 0.960 | 0.935 |
+
+The five criteria that hold a model against the geological record of
+subduction all rise, and the trenches migrate less. Q falls nevertheless, and
+the topology criterion accounts for it: 89 of the 754 subduction zones in the
+published file carry no polarity, among them the Mariana, Izu-Bonin, Kronotsky
+and Philippine Sea trenches, which amounts to 20-47% of the trench length at
+every evaluated time from 0 to 90 Ma. A trench without polarity cannot be
+tested for the side its arc lies on or for the plate it pulls. The net
+rotation fails at one time, 230 Ma. The remaining criteria differ by 0.003 or
+less.
+
+Chen, Y.-W., Wu, J., Bunge, H.-P., Stotz, I., Robl, G. & Schuberth, B.S.A.
+(2025). Tomopac2: an unfolded-slab plate reconstruction validated via mantle
+circulation models in a closed-loop experiment. *Proceedings of the Royal
+Society A* 481, 20240726. https://doi.org/10.1098/rspa.2024.0726
+
 ## Videos and summary figures
 
 The frames of the videos were drawn with PyGMT 0.19 and GMT 6.5 from frame

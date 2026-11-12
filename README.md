@@ -139,7 +139,9 @@ Model files provided: `Cao2024` (plate boundaries, paleomagnetic frame),
 frame, 0-1000 Ma), `Merdith2021` (0-1000 Ma) and `Domeier2014` (410-250 Ma);
 `ScoteseWright2018`, `Scotese2016`, `TorsvikCocks2017`, `Li2008` and `Wu2024`
 (rotation only; `Wu2024` is read from the files published with the paper,
-kept under `data/plate_models/Wu2024/`). The two PALEOMAP models have a hybrid frame, tied to hot
+kept under `data/plate_models/Wu2024/`); `Tomopac2` (plate boundaries, mantle frame, 0-250 Ma:
+Muller2022 with the subduction history of the Pacific realm revised from mantle tomography by
+Chen et al. 2025, read from the published files under `data/plate_models/Tomopac2/`). The two PALEOMAP models have a hybrid frame, tied to hot
 spots for 0-95 Ma and paleomagnetic before, declared with `frame_intervals`.
 
 ## Output of a run

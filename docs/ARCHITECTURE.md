@@ -134,7 +134,9 @@ Three settings of a model file decide how frames are handled.
   paleolatitude, its diagnostics and the lithology belts need. It is either an
   anchor plate of the model's own rotation file (`paleomag_anchor_plate_id`)
   or the rotation file of a companion model with the same relative plate
-  motions (`paleomag_rotation`). `PlateModel.pm_rotation` is the single place
+  motions (`paleomag_rotation`), read either plate by plate or, with
+  `via_plate_id`, for one plate only, the others following through the
+  model's own relative motions. `PlateModel.pm_rotation` is the single place
   where this choice is resolved.
 
 A mantle-frame model is therefore scored on the same criteria as a
