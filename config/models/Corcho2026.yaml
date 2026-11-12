@@ -1,0 +1,35 @@
+# Reconstruction of the western North American margin since the Devonian
+# (Rodriguez Corcho & Zahirovic, 2026, Zenodo, doi:10.5281/zenodo.21809464,
+# version 2.0.0, CC BY 4.0), from the GPlates files of that record. The margin
+# is rebuilt for 410-0 Ma, with intra-oceanic arcs and back-arc basins outboard
+# of North America, inside the global model of Zahirovic et al. (2022), which
+# is replaced by Merdith et al. (2021) before 400 Ma. The record holds the
+# model in two frames: the optimised mantle frame, evaluated here, and the
+# paleomagnetic frame of the same relative motions, which supplies the
+# latitudes relative to the spin axis.
+model:
+  name: Corcho2026
+  colour: "#AA4499"             # line colour of this model in comparisons
+  source: files
+  anchor_plate_id: 0
+  frame: mantle
+  paleomag_rotation:
+    files: [data/plate_models/Corcho2026/CombinedRotations.rot]
+    anchor_plate_id: 0
+  max_age: 410
+  rotation_files:
+    - data/plate_models/Corcho2026/optimised_rotation_model_CombinedRotations.rot
+  topology_files:
+    - data/plate_models/Corcho2026/Plate_Boundaries.gpml
+    - data/plate_models/Corcho2026/Feature_Geometries.gpml
+    - data/plate_models/Corcho2026/Deforming_Networks_Active.gpml
+    - data/plate_models/Corcho2026/Deforming_Networks_Inactive.gpml
+  static_polygons:
+    - data/plate_models/Corcho2026/StaticPolygons/Global_GPlates_PresentDay_StaticPlatePolygons.shp
+  continental_polygons:
+    - data/plate_models/Corcho2026/ContinentalPolygons/Global_GPlates_PresentDay_ContinentsAndArcs.shp
+
+time:
+  min: 0
+  max: 410
+  step: 1

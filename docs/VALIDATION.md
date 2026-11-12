@@ -730,7 +730,7 @@ In Cao2024 and Muller2022 the crust produced at ridges exceeds the crust
 consumed at trenches by 5-7% in the median (10th to 90th percentile of the
 ratio: 0.93 to 1.21), the part taken up by boundaries of other types.
 
-## A model and its revision: Muller2022 and Tomopac2
+## Models that revise the subduction history: Tomopac2 and Corcho2026
 
 Tomopac2 (Chen et al., 2025) is Muller2022 with the subduction history in and
 around the Pacific rebuilt since 200 Ma from slabs unfolded from mantle
@@ -764,10 +764,37 @@ tested for the side its arc lies on or for the plate it pulls. The net
 rotation fails at one time, 230 Ma. The remaining criteria differ by 0.003 or
 less.
 
+Corcho2026 (Rodriguez Corcho & Zahirovic, 2026) rebuilds the western margin
+of North America for 410-0 Ma, with intra-oceanic arcs and back-arc basins
+outboard of the continent, inside the global model of Zahirovic et al. (2022).
+It carries 12,000-34,000 km more trench than Muller2022 at 100-400 Ma, all of
+it with polarity. Evaluated at the same 10 Myr steps, with its own present-day
+polygons assigning the data:
+
+| Criterion | Muller2022, 0-250 Ma | Corcho2026, 0-250 Ma | Muller2022, 260-410 Ma | Corcho2026, 260-410 Ma |
+|---|---|---|---|---|
+| Boundary kinematics | 0.949 | 0.940 | 0.853 | 0.911 |
+| Topology | 0.953 | 0.986 | 0.998 | 0.978 |
+| Arc magmatism | 0.851 | 0.849 | 0.440 | 0.490 |
+| Igneous zircon | 0.719 | 0.687 | 0.653 | 0.726 |
+| Detrital zircon | 0.903 | 0.906 | 0.812 | 0.845 |
+| Driving forces | 0.951 | 0.938 | 0.869 | 0.877 |
+| Trench migration | 0.921 | 0.904 | 0.831 | 0.850 |
+| Seafloor spreading | 0.962 | 0.980 | | |
+
+The two models are level at 0-250 Ma. At 260-410 Ma Corcho2026 scores higher
+on the kinematics of its plate boundaries and on every criterion that holds
+the subduction zones against arc rocks and zircon ages. The global models beneath
+the two differ as well, so the table compares two models, not one margin.
+
 Chen, Y.-W., Wu, J., Bunge, H.-P., Stotz, I., Robl, G. & Schuberth, B.S.A.
 (2025). Tomopac2: an unfolded-slab plate reconstruction validated via mantle
 circulation models in a closed-loop experiment. *Proceedings of the Royal
 Society A* 481, 20240726. https://doi.org/10.1098/rspa.2024.0726
+
+Rodriguez Corcho, A.F. & Zahirovic, S. (2026). A GPlates tectonic
+reconstruction of the western North American margin since the Devonian
+(version 2.0.0). Zenodo. https://doi.org/10.5281/zenodo.21809464
 
 ## Videos and summary figures
 
