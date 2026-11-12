@@ -1,0 +1,171 @@
+"""Rotation files as sequences, and patches between them.
+
+A rotation file holds, for every moving plate, a sequence of total rotations
+relative to a fixed plate. `RotationFile` keeps the lines of each sequence as
+they are written, so that a patched file differs from its base only in the
+sequences that were meant to change.
+"""
+from __future__ import annotations
+
+import collections
+from pathlib import Path
+
+import numpy as np
+import pygplates
+
+AFRICA = 701
+
+
+class Row(collections.namedtuple("Row", "pid time lat lon angle fixed comment raw", defaults=(None,))):
+    """One line of a rotation file; `raw` is the line as it was read (None for a row made here)."""
+
+    def text(self):
+        if self.raw is not None:
+            return self.raw
+        return (f"{self.pid:>7d} {self.time:9.4f} {self.lat:9.4f} {self.lon:10.4f} {self.angle:10.4f} "
+                f"{self.fixed:>7d} !{self.comment}")
+
+
+class RotationFile:
+    """The sequences of one or more rotation files, in file order."""
+
+    def __init__(self, paths):
+        self.paths = [str(p) for p in ([paths] if isinstance(paths, (str, Path)) else paths)]
+        self.sequences = collections.OrderedDict()          # pid -> [Row]
+        self.other = []                                     # lines that are not rotations (kept)
+        for p in self.paths:
+            for line in Path(p).read_text(encoding="utf-8", errors="replace").splitlines():
+                row = self._parse(line)
+                if row is None:
+                    if line.strip():
+                        self.other.append(line)
+                else:
+                    self.sequences.setdefault(row.pid, []).append(row)
+        self.model = pygplates.RotationModel(self.paths)
+
+    @staticmethod
+    def _parse(line):
+        body, _, comment = line.partition("!")
+        a = body.split()
+        if len(a) < 6:
+            return None
+        try:
+            return Row(int(a[0]), float(a[1]), float(a[2]), float(a[3]), float(a[4]), int(a[5]), comment.rstrip(),
+                       line.rstrip())
+        except ValueError:
+            return None
+
+    def fixed_plates(self, pid, t_young=None, t_old=None):
+        """Fixed plates of the sequence of `pid`, optionally only those in use between two ages."""
+        rows = self.sequences.get(pid, [])
+        if t_young is not None:
+            rows = [r for r in rows if t_young <= r.time <= t_old] or rows
+        return sorted({r.fixed for r in rows})
+
+    def span(self, pid):
+        rows = self.sequences[pid]
+        return min(r.time for r in rows), max(r.time for r in rows)
+
+    def relative(self, t, pid, fixed=AFRICA):
+        """Total rotation of `pid` relative to `fixed` at `t`, or None if either has no rotation."""
+        return self.model.get_rotation(float(t), int(pid), fixed_plate_id=int(fixed),
+                                       use_identity_for_missing_plate_ids=False)
+
+    def write(self, path):
+        lines = [r.text() for rows in self.sequences.values() for r in rows]
+        Path(path).write_text("\n".join(lines + self.other) + "\n", encoding="utf-8")
+
+
+def angle_between(a, b):
+    """Angle in degrees of the rotation that separates two total rotations (0 when both are None)."""
+    if a is None or b is None:
+        return 0.0 if a is b else float("inf")
+    d = a * b.get_inverse()
+    return 0.0 if d.represents_identity_rotation() else float(np.degrees(abs(d.get_euler_pole_and_angle()[1])))
+
+
+def largest_difference(a, b, pid, times, fixed=AFRICA):
+    """Largest angle in degrees between the motions of `pid` relative to `fixed` in two rotation files."""
+    return max((angle_between(a.relative(t, pid, fixed), b.relative(t, pid, fixed)) for t in times), default=0.0)
+
+
+def closure(base, donor, plate_ids, times, tol_deg=0.01):
+    """The plates that have to be taken together with `plate_ids`.
+
+    A donor sequence can be placed in the base only if the plate it is fixed to
+    moves in the base as it does in the donor. Where it does not (the fixed
+    plate is new, or moves differently), that plate joins the group, and so on
+    up the tree. Returns (group, reasons): reasons maps each added plate to the
+    plate that needed it and to why."""
+    group, reasons, todo = set(), {}, list(plate_ids)
+    while todo:
+        pid = todo.pop()
+        if pid in group:
+            continue
+        if pid not in donor.sequences:
+            raise KeyError(f"plate {pid} has no sequence in the donor")
+        group.add(pid)
+        for fx in donor.fixed_plates(pid):
+            if fx in (0, pid) or fx in group:
+                continue
+            if fx not in base.sequences:
+                reasons[fx] = (pid, "not in the base")
+                todo.append(fx)
+            else:
+                diff = largest_difference(base, donor, fx, times)
+                if diff > tol_deg:
+                    reasons[fx] = (pid, f"moves differently in the base (up to {diff:.2f} deg relative to Africa)")
+                    todo.append(fx)
+    return sorted(group), reasons
+
+
+def patch(base, donor, plate_ids, africa=AFRICA, step=1.0):
+    """Place the donor sequences of `plate_ids` in the base; returns the patched file, ready to `write`.
+
+    A sequence tied to plate 0 is tied to the frame of its own file. It is
+    rewritten relative to Africa with the donor's rotations, so that the plate
+    keeps its motion relative to Africa and takes whichever absolute frame the
+    base has. The donor is sampled at the ages of the rows and every `step` Myr
+    between them, because a path that is smooth in one frame is not the
+    interpolation of its end points in another."""
+    def tied(pid, time, comment):
+        rot = donor.relative(time, pid, africa)
+        lat, lon, ang = (90.0, 0.0, 0.0) if rot.represents_identity_rotation() else \
+            rot.get_lat_lon_euler_pole_and_angle_degrees()
+        return Row(pid, time, lat, lon, ang, africa, comment + " (re-tied to Africa by platepatch)")
+
+    out = collections.OrderedDict((pid, list(rows)) for pid, rows in base.sequences.items())
+    for pid in plate_ids:
+        rows, previous = [], None
+        for r in donor.sequences[pid]:
+            if r.fixed != 0:
+                rows.append(r)
+            else:
+                if previous is not None and previous.fixed == 0:
+                    t = (np.floor(previous.time / step) + 1) * step
+                    while t < r.time - 1e-9:
+                        rows.append(tied(pid, float(t), r.comment))
+                        t += step
+                rows.append(tied(pid, r.time, r.comment))
+            previous = r
+        out[pid] = rows
+    patched = object.__new__(RotationFile)
+    patched.paths, patched.sequences, patched.other, patched.model = [], out, list(base.other), None
+    return patched
+
+
+def verify(base, patched_path, plate_ids, times, tol_deg=0.001, africa=AFRICA):
+    """Every plate of the base outside `plate_ids` must move as before relative to Africa, and Africa
+    as before in the frame of the file. Returns the list of plates that moved (empty when the patch is clean)."""
+    new = RotationFile(patched_path)
+    moved = []
+    for pid in base.sequences:
+        if pid in plate_ids:
+            continue
+        fixed = 0 if pid == africa else africa
+        d = max((angle_between(base.model.get_rotation(float(t), pid, fixed_plate_id=fixed, use_identity_for_missing_plate_ids=False),
+                               new.model.get_rotation(float(t), pid, fixed_plate_id=fixed, use_identity_for_missing_plate_ids=False))
+                 for t in times), default=0.0)
+        if d > tol_deg:
+            moved.append((pid, d))
+    return moved
