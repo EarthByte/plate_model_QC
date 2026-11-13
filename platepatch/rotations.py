@@ -169,3 +169,68 @@ def verify(base, patched_path, plate_ids, times, tol_deg=0.001, africa=AFRICA):
         if d > tol_deg:
             moved.append((pid, d))
     return moved
+
+
+def frame_rotations(ages, rates):
+    """Finite rotations of the frame at whole ages from angular velocities added to it.
+
+    `ages` (Ma, increasing) and `rates` (one vector per age, degrees/Myr, in the coordinates of the model
+    as it stands) say how fast the whole lithosphere is to turn, forward in time, in addition to what it
+    does. Outside the ages given the rate is zero. Returns {age: FiniteRotation} for every whole age from
+    the youngest to the oldest given: the rotation F by which every total rotation of that age is to be
+    multiplied, F(t) R(t). Beyond the oldest age F stays what it is there."""
+    ages, rates = np.asarray(ages, float), np.radians(np.asarray(rates, float))
+    young, old = int(np.floor(ages.min())), int(np.ceil(ages.max()))
+    out = {young: pygplates.FiniteRotation.create_identity_rotation()}
+    for t in range(young + 1, old + 1):
+        w = np.array([np.interp(t - 0.5, ages, rates[:, k], left=0.0, right=0.0) for k in range(3)])
+        before = out[t - 1]
+        size = float(np.linalg.norm(w))
+        if size < 1e-12:
+            out[t] = before
+            continue
+        # the rate is given in the model as it stands; by age t that model has itself been turned by F
+        axis = before * pygplates.PointOnSphere(*(w / size))
+        out[t] = pygplates.FiniteRotation(axis, -size) * before
+    return out
+
+
+def reframe(base, frame, anchor=0):
+    """The base with its absolute frame turned: every plate keeps its motion relative to every other.
+
+    `frame` maps whole ages to the rotation F of that age (see `frame_rotations`); younger than its
+    youngest age nothing changes, older than its oldest the last F holds. Only the rows tied to the anchor
+    are rewritten, and rows are added at every whole age inside the span, because a path that is turned by
+    a changing rotation is not the interpolation of its end points. Returns the new RotationFile."""
+    young, old = min(frame), max(frame)
+    identity = pygplates.FiniteRotation.create_identity_rotation()
+
+    def turn(t):
+        return identity if t <= young else frame[old] if t >= old else frame[int(t)] if float(t).is_integer() else None
+
+    def row(pid, t, comment):
+        f = turn(t)
+        if f is None:                                        # between two whole ages: half-way in the frame as well
+            lo, hi = frame[int(np.floor(t))], frame[int(np.ceil(t))]
+            f = pygplates.FiniteRotation.interpolate(lo, hi, np.floor(t), np.ceil(t), t)
+        rot = f * base.model.get_rotation(float(t), pid, fixed_plate_id=anchor)
+        lat, lon, ang = (90.0, 0.0, 0.0) if rot.represents_identity_rotation() else rot.get_lat_lon_euler_pole_and_angle_degrees()
+        return Row(pid, float(t), lat, lon, ang, anchor, comment)
+
+    out = collections.OrderedDict()
+    for pid, rows in base.sequences.items():
+        new = []
+        for i, r in enumerate(rows):
+            if r.fixed != anchor or r.time <= young:
+                new.append(r)
+                continue
+            prev = rows[i - 1] if i else None
+            if prev is not None and prev.fixed == anchor and prev.time < r.time:
+                for t in range(int(np.floor(max(prev.time, young - 1))) + 1, int(np.ceil(min(r.time, old + 1)))):
+                    if prev.time < t < r.time:
+                        new.append(row(pid, t, r.comment + " (frame turned by platepatch)"))
+            new.append(row(pid, r.time, r.comment + " (frame turned by platepatch)"))
+        out[pid] = new
+    turned = object.__new__(RotationFile)
+    turned.paths, turned.sequences, turned.other, turned.model = [], out, list(base.other), None
+    return turned

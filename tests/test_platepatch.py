@@ -5,7 +5,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from platepatch.rotations import RotationFile, closure, largest_difference, patch, verify  # noqa: E402
+from platepatch.rotations import (RotationFile, closure, frame_rotations, largest_difference, patch,  # noqa: E402
+                                  reframe, verify)
 
 TIMES = list(range(0, 101, 10))
 # Africa (701) carries the frame; 101 hangs from Africa; 901 from 101.
@@ -75,6 +76,25 @@ def test_a_plate_tied_to_the_frame_keeps_its_place_relative_to_africa():
         assert new.fixed_plates(6000) == [701]
         assert largest_difference(new, donor, 6000, [0, 33.3, 50, 77.7, 100]) < 0.01   # along the whole path
         assert verify(base, tmp / "new.rot", [6000], TIMES) == []
+
+
+def test_a_turned_frame_changes_no_relative_motion():
+    """The frame is turned at 1 degree/Myr about the pole between 20 and 40 Ma: Africa, at rest before, now
+    turns with it, 20 degrees in all, and no plate moves relative to Africa."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        (tmp / "base.rot").write_text("701 0.0 90.0 0.0 0.0 0 !Africa at rest\n701 100.0 90.0 0.0 0.0 0 !Africa at rest\n"
+                                      + "\n".join(BASE.splitlines()[2:]) + "\n")
+        base = RotationFile(tmp / "base.rot")
+        frame = frame_rotations([20.0, 40.0], [[0.0, 0.0, 1.0], [0.0, 0.0, 1.0]])
+        reframe(base, frame).write(tmp / "new.rot")
+        new = RotationFile(tmp / "new.rot")
+        assert all(largest_difference(base, new, p, TIMES + [25, 33.5], 701) < 1e-6 for p in (101, 901))
+        for t, turned in ((10, 0.0), (30, 10.0), (40, 20.0), (80, 20.0)):
+            rot = new.model.get_rotation(float(t), 701)
+            lat, _, angle = (90.0, 0.0, 0.0) if rot.represents_identity_rotation() else rot.get_lat_lon_euler_pole_and_angle_degrees()
+            # forward in time the plate turns at +1 degree/Myr about the north pole: back in time it is turned the other way
+            assert abs(abs(angle) - turned) < 1e-6 and (turned == 0 or (lat > 0) == (angle < 0)), (t, lat, angle)
 
 
 def _line(points, name, plate=1, kind=None):
