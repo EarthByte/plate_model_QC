@@ -315,3 +315,10 @@ changed here first and in the code second.
     model in addition where that frame is a mantle frame. The thresholds,
     2,000 km of trench and 10 Myr, were set after measuring what they select
     (docs/VALIDATION.md).
+
+48. **One tomography model.** The slab tests read REVEAL (Thrastarson et al.,
+    2024) and nothing else. No other global model resolves slabs in the lower
+    mantle as well, so a second one would not be a check of equal standing:
+    where the two differed, the difference would be the coarser model. The
+    code reads any model given as depth slices (decision 29), which is for a
+    successor of REVEAL, not for a vote.
