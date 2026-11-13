@@ -5,8 +5,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from platepatch.rotations import (RotationFile, closure, frame_rotations, largest_difference, patch,  # noqa: E402
-                                  reframe, verify)
+from platepatch.rotations import (RotationFile, angle_between, closure, frame_rotations,  # noqa: E402
+                                  largest_difference, patch, reframe, ride, verify)
 
 TIMES = list(range(0, 101, 10))
 # Africa (701) carries the frame; 101 hangs from Africa; 901 from 101.
@@ -97,6 +97,26 @@ def test_a_turned_frame_changes_no_relative_motion():
             assert abs(abs(angle) - turned) < 1e-6 and (turned == 0 or (lat > 0) == (angle < 0)), (t, lat, angle)
 
 
+def test_a_plate_rides_with_another_from_an_age_back():
+    """The arc collage (4252) rides with the Pacific (901) from 40 Ma back: it keeps its place on the Pacific,
+    moves as before at younger ages, and the arc that hangs from it (4254) keeps its own motion."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        (tmp / "donor.rot").write_text(DONOR)
+        base = RotationFile(tmp / "donor.rot")
+        ride(base, [4252], 901, 40.0).write(tmp / "new.rot")
+        new = RotationFile(tmp / "new.rot")
+        held = base.relative(40.0, 4252, 901)
+        assert all(angle_between(new.relative(t, 4252, 901), held) < 1e-6 for t in (40, 47.5, 60, 100))
+        assert all(angle_between(new.relative(t, 4252, 701), base.relative(t, 4252, 701)) < 1e-6 for t in (0, 10, 25, 40))
+        assert angle_between(new.relative(80, 4252, 701), base.relative(80, 4252, 701)) > 1.0       # it does move differently
+        assert verify(base, tmp / "new.rot", [4252], TIMES + [45, 55]) == []                        # 4254 included
+        assert largest_difference(base, new, 4254, [41.5, 73.5], 701) < 0.05                        # also between whole ages
+        # a sequence that begins in the middle of a stage of the plate it hangs from
+        ride(base, [4252], 901, 33.0).write(tmp / "new2.rot")
+        assert verify(base, tmp / "new2.rot", [4252], TIMES + [33, 34]) == []
+
+
 def _line(points, name, plate=1, kind=None):
     import pygplates
     points = [(lat, (lon + 180.0) % 360.0 - 180.0) for lat, lon in points]
@@ -178,6 +198,33 @@ def test_a_patch_over_a_span_of_ages():
         assert all(g1 == 0.0 and o1 == 0.0 for _, _, _, g1, o1 in rows)
         from platepatch.insert import resolve
         assert len(resolve(features, rot, 7, 0)) == 9 and len(resolve(features, rot, 12, 0)) == 8 and len(resolve(features, rot, 2, 0)) == 8
+
+
+def test_a_boundary_is_retired_for_a_span_of_ages():
+    """One plate takes in its neighbour from 10 to 4 Ma: one polygon with the area of both, the line between
+    them out of its section list, no gap or overlap, and eight plates again before and after."""
+    from platepatch import patch as P
+    from platepatch.insert import resolve
+    from platepatch.merge import retire
+    with tempfile.TemporaryDirectory() as tmp:
+        rot = _at_rest(tmp, range(1, 10))
+        base = _globe_of_eight()
+        features, report = retire(base, 1, 2, 10, 4, rot, anchor=0, log=lambda s: None)
+        assert not report
+        rows = P.check(base, features, rot, [12, 10, 7, 4, 2], anchor=0, n=3000, log=lambda s: None)
+        assert all(g1 == 0.0 and o1 == 0.0 for _, _, _, g1, o1 in rows)
+        assert [len(resolve(features, rot, t, 0)) for t in (12, 10, 7, 4, 3, 2)] == [8, 7, 7, 7, 8, 8]
+        octant = 4 * 3.141592653589793 * 6371.0 ** 2 / 8e6
+        merged = [r for r in resolve(features, rot, 7, 0) if r.plate == 1][0]
+        assert abs(merged.area() - 2 * octant) < 0.05 and not [r for r in resolve(features, rot, 7, 0) if r.plate == 2]
+        names = [f.get_name() for _, f, _, _ in merged.pieces]
+        assert "north 90" not in names and {"north 0", "equator 0", "equator 90", "north 180"} <= set(names)
+        # a plate that does not touch the keeper cannot be taken in
+        try:
+            retire(base, 1, 7, 10, 9, rot, anchor=0, log=lambda s: None)
+            raise AssertionError("plates 1 and 7 do not touch")
+        except ValueError:
+            pass
 
 
 def test_a_line_that_stops_short_is_drawn_out_for_that_age_only():

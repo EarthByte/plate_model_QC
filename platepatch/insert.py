@@ -234,14 +234,16 @@ def _sections(poly, lines, own, tol, min_run, notes):
     return out
 
 
-def _splice(own, runs, notes):
+def _splice(own, runs, notes, orientation=None):
     """The plate's own section list with the stretches that changed replaced.
 
     `own` is the list of feature IDs as the polygon feature has it, `runs` the new outline as
     (feature ID, reverse, km) in order. Wherever the outline leaves the plate's own boundaries, the entries
     of the own list between the last boundary before and the first after are replaced by the boundaries it
     follows instead; everything else stays as it is written, including entries that do not show in the
-    resolved outline. Returns a list of Section."""
+    resolved outline. `orientation` ({feature ID: reversed in the polygon as it stands}) settles which way
+    round the outline runs when the order of the own boundaries cannot (fewer than three of them left).
+    Returns a list of Section."""
     n = len(own)
     where = {}
     for i, fid in enumerate(own):
@@ -253,7 +255,11 @@ def _splice(own, runs, notes):
     # does the outline run in the direction of the list? compare the order of the plate's own boundaries
     first = [where[runs[k][0]][0] for k in mine]
     forward = sum(1 for a, b in zip(first, first[1:] + first[:1]) if 0 < (b - a) % n <= n // 2)
-    if forward < len(first) - forward:
+    backward = len(first) - forward
+    if orientation is not None:                              # by the direction in which the own lines are run
+        forward = sum(runs[k][2] for k in mine if runs[k][1] == orientation.get(runs[k][0], runs[k][1]))
+        backward = sum(runs[k][2] for k in mine) - forward
+    if forward < backward:
         runs = [(fid, not rev, length) for fid, rev, length in reversed(runs)]
         mine = [k for k, r in enumerate(runs) if r[0] in where]
     start = mine[0]

@@ -234,3 +234,54 @@ def reframe(base, frame, anchor=0):
     turned = object.__new__(RotationFile)
     turned.paths, turned.sequences, turned.other, turned.model = [], out, list(base.other), None
     return turned
+
+
+def ride(base, plates, carrier, youngest, africa=AFRICA):
+    """The base with `plates` moving with `carrier` from `youngest` back in time.
+
+    Each of the plates keeps, at every older age, the place it has relative to the carrier at `youngest`;
+    younger than that nothing changes. A plate that hangs from one of them over those ages keeps its own
+    motion: its rows on that plate are rewritten relative to Africa at every whole age. Returns the new
+    RotationFile; `verify` with `plates` shows that no other plate has moved."""
+    plates = [int(p) for p in plates]
+
+    def row(pid, t, rot, fixed, comment):
+        lat, lon, ang = (90.0, 0.0, 0.0) if rot.represents_identity_rotation() else rot.get_lat_lon_euler_pole_and_angle_degrees()
+        return Row(pid, float(t), lat, lon, ang, fixed, comment)
+
+    out = collections.OrderedDict()
+    for pid, rows in base.sequences.items():
+        if pid in plates:
+            new = [r for r in rows if r.time < youngest]
+            at = [r for r in rows if r.time == youngest]
+            fixed = new[-1].fixed if new else (at[0].fixed if at else None)
+            if fixed is not None:                            # the last row of the motion that is kept
+                same = [r for r in at if r.fixed == fixed]
+                new.append(same[0] if same else row(pid, youngest, base.relative(youngest, pid, fixed), fixed,
+                                                    " interpolated by platepatch"))
+            hold = base.relative(youngest, pid, carrier)
+            end = max(max(r.time for r in rows), youngest + 1.0)
+            note = f" rides with {carrier} from {youngest:g} Ma back (platepatch)"
+            new += [row(pid, youngest, hold, carrier, note), row(pid, end, hold, carrier, note)]
+            out[pid] = new
+            continue
+        new = []
+        for i, r in enumerate(rows):
+            prev = rows[i - 1] if i else None
+            on_rider = r.fixed in plates and r.time > youngest and prev is not None and prev.fixed == r.fixed
+            if not on_rider:
+                new.append(r)
+                continue
+            # the stage prev -> r lies on a plate that now moves differently: the same motion through Africa
+            start = max(prev.time, youngest)
+            note = r.comment + f" (kept as it was while {r.fixed} rides with {carrier}: platepatch)"
+            if start > prev.time:
+                new.append(row(pid, start, base.relative(start, pid, r.fixed), r.fixed, r.comment))
+            elif new and new[-1] is prev and i >= 2 and rows[i - 2].time == prev.time:
+                new.pop()                                    # prev only opened this stage at a cross-over
+            ages = [start] + [float(t) for t in range(int(np.floor(start)) + 1, int(np.ceil(r.time)))] + [r.time]
+            new += [row(pid, t, base.relative(t, pid, africa), africa, note) for t in ages]
+        out[pid] = new
+    ridden = object.__new__(RotationFile)
+    ridden.paths, ridden.sequences, ridden.other, ridden.model = [], out, list(base.other), None
+    return ridden

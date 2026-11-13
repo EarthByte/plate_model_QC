@@ -81,8 +81,34 @@ def apply(base_features, donor_features, plates, rotation_model, anchor=AFRICA, 
             lists[c.feature_id][t] = again.parts
             report[:] = [r for r in report if not (r[0] == t and r[1] == c.plate and r[2].startswith(MISFIT))]
             report.append((t, c.plate, again.notes[-1]))
+    out = slices(base_features, lists, oldest, youngest, sources.values())
+    for fid, (f, ages) in package_polygons.items():          # one feature for every unbroken run of ages
+        begin, end = f.get_valid_time()
+        runs = []
+        for t in ages:
+            if runs and runs[-1][1] == t + 1:
+                runs[-1][1] = t
+            else:
+                runs.append([t, t])
+        for t_old, t_young in runs:
+            g = f.clone()
+            g.set_valid_time(float(t_old), max(t_young - SLICE, end))
+            out.append(g)
+    out.extend(new_lines.values())
+    return out, report
+
+
+def slices(base_features, lists, oldest, youngest, sources=()):
+    """The base features with some of their polygons cut into time slices.
+
+    `lists` maps the feature ID of a base polygon to {whole age: section lists of the polygons the plate has
+    at that age}, an empty list for an age at which the polygon is given up; ages that are missing keep the
+    list of the feature. Each such polygon is replaced, between `oldest` and `youngest`, by one feature for
+    every run of ages over which its section lists stay the same (a slice that starts at age t ends at
+    t - 0.9), and keeps its own list before and after. New sections are copied from the polygons of the base
+    and of `sources`. All other features are passed on as they are."""
     out = []
-    all_polygons = [f for f in base_features if f.get_feature_type() == _POLYGON] + list(sources.values())
+    all_polygons = [f for f in base_features if f.get_feature_type() == _POLYGON] + list(sources)
     for f in base_features:
         fid = f.get_feature_id().get_string()
         if fid not in lists:
@@ -116,20 +142,7 @@ def apply(base_features, donor_features, plates, rotation_model, anchor=AFRICA, 
             younger = f.clone()
             younger.set_valid_time(float(youngest - 1), end)
             out.append(younger)
-    for fid, (f, ages) in package_polygons.items():          # one feature for every unbroken run of ages
-        begin, end = f.get_valid_time()
-        runs = []
-        for t in ages:
-            if runs and runs[-1][1] == t + 1:
-                runs[-1][1] = t
-            else:
-                runs.append([t, t])
-        for t_old, t_young in runs:
-            g = f.clone()
-            g.set_valid_time(float(t_old), max(t_young - SLICE, end))
-            out.append(g)
-    out.extend(new_lines.values())
-    return out, report
+    return out
 
 
 def plate_ids_used(donor_features, plates):
