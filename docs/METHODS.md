@@ -413,6 +413,33 @@ retreats. This is a kinematic statement about driving forces, not a torque
 balance, and the values in a mantle frame and in a paleomagnetic frame of the
 same plate motions are too close for it to be scored.
 
+**Plates that move against their slabs.** The criterion Driving forces grades
+how closely every plate follows the pull of its slabs. It is not a target to
+be driven to 1: slab pull is one force among several, and a moderate angle
+between pull and motion says little about a reconstruction. A plate that
+moves away from the trenches at which it subducts is a different matter. Its
+misfit is 1 whatever the strength of the pull, and one of five things holds:
+the motion of the plate is wrong, a trench has the wrong polarity, a trench
+is assigned to the wrong plate, the plate is in fact two plates with a
+boundary the model lacks, or a force other than slab pull moves the plate,
+which is plausible for a small plate caught between large ones and hard to
+defend for a large one. These cases are listed. For every subducting plate
+and time the angle θ of the criterion is formed twice: in the frame of the
+model, and after the net rotation of the lithosphere has been subtracted from
+all plate velocities. The second angle depends on the relative plate motions
+and the plate boundaries alone. It is the same for a model in a mantle frame
+and for its paleomagnetic twin, and it needs no decision about the absolute
+frame. A plate counts as moving against its slabs at a time when θ exceeds
+90° without net rotation and, where the model is in a mantle frame, in the
+frame of the model as well, so that an entry does not hang on the choice of
+frame. Times no further apart than the window of the quality factor form one
+entry. An entry is listed when its times add up to at least 10 Myr and the
+plate subducts along at least 2,000 km of trench (median over those times).
+The list is ordered by trench length x duration and gives the area of the
+plate, which tells how much plate those slabs would have to move. The
+thresholds are set in `diagnostics.against_slab_pull`; `docs/VALIDATION.md`
+shows what they select.
+
 **Subduction zones against mantle tomography.** Slabs sink through the lower
 mantle nearly vertically, at 1 to 1.5 cm/yr on average (van der Meer et al.,
 2010; Butterworth et al., 2014), so the seismically fast material at depth z

@@ -11,7 +11,7 @@ import pandas as pd
 from . import criteria_data as cd
 from . import datasets, mantle, paleomag, scoring
 from .config import resolve_path, times_from_config
-from .criteria_kinematic import KINEMATIC, global_budget
+from .criteria_kinematic import KINEMATIC, against_slab_pull, global_budget, slab_pull_plates
 from .model import PlateModel
 from .snapshot import Snap
 
@@ -29,7 +29,7 @@ def _init_worker(cfg, data):
 def _process_time(t):
     """All per-time work for one reconstruction time; never raises."""
     cfg, data, model = _W["cfg"], _W["data"], _W["model"]
-    out = dict(time=float(t), metrics=[], issues=[], dist=None, events=[], slab=[], error=None)
+    out = dict(time=float(t), metrics=[], issues=[], dist=None, events=[], slab=[], pull=[], error=None)
     try:
         snap = Snap(model, t, cfg)
         for name, func in KINEMATIC.items():
@@ -46,6 +46,9 @@ def _process_time(t):
         d = cfg.get("diagnostics", {}).get("slab_tomography", {})
         if d.get("enabled", False) and scoring.applicable(d, model):
             out["slab"] = mantle.slab_step(snap, d, cfg)
+        d = cfg.get("diagnostics", {}).get("against_slab_pull", {})
+        if d.get("enabled", False) and scoring.applicable(d, model):
+            out["pull"] = slab_pull_plates(snap)
         for name, func in (("subduction_support", cd.subduction_support), ("collisions", cd.collisions)):
             d = cfg.get("diagnostics", {}).get(name, {})
             if d.get("enabled", False) and scoring.applicable(d, model):
@@ -171,6 +174,10 @@ def run(cfg, nproc=1, log=print):
     if d.get("enabled", False) and scoring.applicable(d, model):
         mt["slab_tomography"], mt["slab_tomography_shifts"] = mantle.summarise(
             [(r["time"], r["slab"]) for r in results if r.get("slab")], d)
+    d = cfg.get("diagnostics", {}).get("against_slab_pull", {})
+    if d.get("enabled", False) and scoring.applicable(d, model):
+        mt["slab_pull"] = pd.DataFrame([x for r in results for x in r["pull"]])
+        mt["against_slab_pull"] = against_slab_pull(mt["slab_pull"], d, cfg)
 
     issues = pd.DataFrame(issues)
     crit = scoring.criterion_table(cfg, model, times)

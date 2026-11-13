@@ -416,6 +416,65 @@ def test_a_plate_follows_the_pull_of_its_slabs():
     assert criteria_kinematic.driving_forces(snap, p)[0]["n"] == 0
 
 
+def test_the_angle_without_net_rotation_ignores_the_frame():
+    """Turning the whole lithosphere changes the angle in the frame of the model, not the one without net
+    rotation."""
+    def snap(frame_rate):
+        s = _PullSnap(+1.0)
+        xyz = geo.fibonacci_sphere(6000)
+        lon, la = geo.xyz_to_lonlat(xyz)
+        mine = (lon > -40) & (lon < 40) & (np.abs(la) < 40)
+        v = np.where(mine[:, None], np.cross([0.3, 0.0, 1.0], xyz), np.cross([0.0, 0.5, -0.2], xyz))
+        v = v + np.cross(frame_rate, xyz)                                # the same rotation added to every plate
+        s.grid = pd.DataFrame({"x": xyz[:, 0], "y": xyz[:, 1], "z": xyz[:, 2], "pid": np.where(mine, 7.0, 8.0),
+                               "vx": v[:, 0], "vy": v[:, 1], "vz": v[:, 2]})
+        return s
+    a = criteria_kinematic.plate_torques(snap([0.0, 0.0, 0.0]))[0].loc[7.0]
+    b = criteria_kinematic.plate_torques(snap([1.0, -2.0, -3.0]))[0].loc[7.0]
+    assert abs(a["angle"] - b["angle"]) > 60 and abs(a["angle_nnr"] - b["angle_nnr"]) < 0.5
+    # a frame without net rotation to begin with: the two angles are one
+    s = snap([0.0, 0.0, 0.0])
+    r, v = s.grid[["x", "y", "z"]].values, s.grid[["vx", "vy", "vz"]].values
+    net = 1.5 * np.cross(r, v).mean(axis=0)
+    s.grid[["vx", "vy", "vz"]] = v - np.cross(net, r)
+    c = criteria_kinematic.plate_torques(s)[0].loc[7.0]
+    assert abs(c["angle"] - c["angle_nnr"]) < 0.5 and abs(c["angle_nnr"] - a["angle_nnr"]) < 0.5
+    rec = criteria_kinematic.slab_pull_plates(s)
+    assert len(rec) == 1 and rec[0]["plate"] == "plate 7" and abs(rec[0]["trench_km"] - 61 * 111.0) < 1e-6
+    # the plate spans 80 degrees of longitude between 40 S and 40 N
+    assert abs(rec[0]["area_mkm2"] - 510.1 * (80 / 360) * np.sin(np.radians(40))) < 1.0
+
+
+def test_plates_against_their_slabs_are_listed():
+    """Listed: against the slabs with and without net rotation, for long enough, along enough trench."""
+    cfg = {"time": {"step": 1}, "window_myr": 10}
+    p = {"min_angle_deg": 90, "min_trench_km": 2000, "min_duration_myr": 10}
+
+    def rows(pid, times, km, angle, nnr, frame="mantle"):
+        return pd.DataFrame({"time": np.asarray(times, float), "plate_id": float(pid), "plate": f"plate {pid}",
+                             "trench_km": km, "area_mkm2": 30.0, "angle_deg": angle, "angle_nnr_deg": nnr, "frame": frame,
+                             "lon": 10.0, "lat": 20.0})
+    plates = pd.concat([
+        rows(1, range(50, 80), 6000.0, 120.0, 130.0),            # the clear case: 30 Myr, 6000 km
+        rows(2, range(50, 55), 6000.0, 120.0, 130.0),            # too short
+        rows(3, range(50, 80), 500.0, 120.0, 130.0),             # too little trench
+        rows(4, range(50, 80), 6000.0, 120.0, 60.0),             # against its slabs in the frame of the model only
+        rows(5, range(50, 80), 6000.0, 60.0, 130.0),             # ... and without net rotation only
+        rows(6, range(50, 80), 6000.0, 40.0, 130.0, "paleomag"),   # a paleomagnetic frame says nothing: listed
+        rows(7, [50, 51, 52, 53, 54, 55, 60, 61, 62, 63, 64, 65], 3000.0, 100.0, 100.0),   # a pause: one entry
+        rows(8, [50, 51, 52, 53, 54, 55, 80, 81, 82, 83, 84, 85], 3000.0, 100.0, 100.0),   # two spells: none
+        rows(1, range(100, 120), 4000.0, 30.0, 30.0)], ignore_index=True)        # with its slabs: not a hit
+    out = criteria_kinematic.against_slab_pull(plates, p, cfg)
+    assert list(out["plate_id"]) == [1.0, 6.0, 7.0]                # ordered by trench length x duration
+    first = out.iloc[0]
+    assert (first["t_old"], first["t_young"], first["duration_myr"]) == (79.0, 50.0, 30.0)
+    assert first["angle_deg"] == 120 and first["angle_nnr_deg"] == 130 and first["trench_km"] == 6000
+    assert np.isnan(out.iloc[1]["angle_deg"]) and out.iloc[2]["duration_myr"] == 12
+    assert not len(criteria_kinematic.against_slab_pull(plates.iloc[:0], p, cfg))
+    assert list(criteria_kinematic.against_slab_pull(plates[plates["plate_id"] == 2], p, cfg).columns) == \
+        criteria_kinematic.AGAINST_COLUMNS
+
+
 def test_an_overlap_of_the_polygon_file_is_not_charged():
     """Two blocks that overlap at the present day are charged only once they have moved relative to each other."""
     import tempfile

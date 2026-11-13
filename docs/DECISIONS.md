@@ -290,3 +290,26 @@ changed here first and in the code second.
     continental blocks that nearly collide and then separate, was measured
     and set aside: it cannot tell whether a subduction zone lay between the
     blocks, and it is not worth its calibration.
+
+46. **The driving forces find contradictions; they are not a target.** A
+    paleomagnetic pole is an observation that a good model matches within
+    its uncertainty. The torque balance is not: slab pull is one force among
+    several, its strength differs from plate to plate, and a model that was
+    tuned until every plate followed its slabs would be fitted to an
+    assumption. What the balance can show beyond doubt is a plate that moves
+    away from the trenches at which it subducts for millions of years. The
+    report therefore lists these plates, and a model is improved by looking
+    at the entries, not by raising the score of the criterion.
+
+47. **A plate is listed only if it moves against its slabs with and without
+    net rotation.** A mantle frame is the result of an optimisation over the
+    plate boundaries of the model and has an uncertainty of its own; a
+    contradiction that appeared in one frame and vanished in another would
+    say more about the frame than about the plate. The angle after removal
+    of the net rotation depends on relative plate motions and plate
+    boundaries alone, so it is the same for every absolute frame of one
+    model, and it is available for a model in a paleomagnetic frame. The
+    list requires it everywhere and requires the angle in the frame of the
+    model in addition where that frame is a mantle frame. The thresholds,
+    2,000 km of trench and 10 Myr, were set after measuring what they select
+    (docs/VALIDATION.md).

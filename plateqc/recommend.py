@@ -86,10 +86,11 @@ def recommendations(res, cfg, n=20):
     step = float(cfg["time"]["step"])
     total = float(issues["qloss"].sum() * step) if len(issues) else 0.0
     signed = signed_latitude_offsets(res, cfg) if len(issues) else {}
-    rows = []
+    rows, covered = [], []
     if len(ep):
         for r in ep.sort_values("score", ascending=False).head(n).to_dict("records"):
             crit = r["criterion"]
+            against = _overlapping(res, r) if crit == "driving_forces" else []
             span = f"{r['t_old']:g}" if r["t_old"] == r["t_young"] else f"{r['t_old']:g}-{r['t_young']:g}"
             direction = _direction(signed, crit, r.get("plate_a_id"), r["t_old"], r["t_young"])
             key = crit + "_undirected" if crit == "paleolatitude" and not direction.startswith(" towards") else crit
@@ -97,17 +98,60 @@ def recommendations(res, cfg, n=20):
                 span=span, where=scoring.who(r), feature=str(r.get("feature") or "unnamed"),
                 detail=str(r.get("detail") or "").rstrip("."), peak=float(r.get("peak_time", r["t_old"])),
                 direction=direction)
+            for x in against:                      # the part of the episode in which the plate moves against its slabs
+                covered.append(x["_row"])
+                text += " " + _against_text(x)
             rows.append(dict(share_pct=100 * r["score"] / total if total > 0 else np.nan, time=span,
                              criterion=figures.LABELS.get(crit, crit), where=scoring.who(r), action=text))
-    rows += _from_diagnostics(res, cfg)
+    rows += _from_diagnostics(res, cfg, covered)
     out = pd.DataFrame(rows, columns=["share_pct", "time", "criterion", "where", "action"])
     out.insert(0, "priority", np.arange(1, len(out) + 1))
     return out
 
 
-def _from_diagnostics(res, cfg):
-    """Recommendations that follow from the diagnostics of the model as a whole."""
+def _overlapping(res, episode):
+    """Entries of the list of plates that move against their slabs for the plate and interval of an episode."""
+    tab = res.get("mantle", {}).get("against_slab_pull")
+    if tab is None or not len(tab):
+        return []
+    hit = tab[(tab["plate_id"] == episode.get("plate_a_id")) & (tab["t_old"] >= episode["t_young"])
+              & (tab["t_young"] <= episode["t_old"])]
+    return [dict(x, _row=i) for i, x in zip(hit.index, hit.to_dict("records"))]
+
+
+def _against_text(x):
+    """What the list says about one entry: where the plate moves against its slabs, for how long, at what angle."""
+    span = f"{x['t_old']:g}" if x["t_old"] == x["t_young"] else f"{x['t_old']:g}-{x['t_young']:g}"
+    own = "" if pd.isna(x["angle_deg"]) else f"{x['angle_deg']:.0f} deg in the frame of the model and "
+    return (f"At {span} Ma the plate moves away from the trenches at which it subducts ({x['trench_km']:.0f} km) for "
+            f"{x['duration_myr']:g} Myr, at {own}{x['angle_nnr_deg']:.0f} deg without net rotation to the pull of its "
+            f"slabs.")
+
+
+def _against_slab_pull(res, covered, n=5):
+    """One recommendation per plate that moves against its slabs, from the largest `n` entries of the list.
+
+    Entries that an episode of the criterion Driving forces has already taken up (`covered`, their row
+    numbers in the list) are left out."""
+    tab = res.get("mantle", {}).get("against_slab_pull")
     rows = []
+    if tab is None or not len(tab):
+        return rows
+    for i, x in zip(tab.index[:n], tab.head(n).to_dict("records")):
+        if i in covered:
+            continue
+        span = f"{x['t_old']:g}" if x["t_old"] == x["t_young"] else f"{x['t_old']:g}-{x['t_young']:g}"
+        where = scoring.who(dict(plate_a=x["plate"], plate_a_id=x["plate_id"]))
+        rows.append(dict(share_pct=np.nan, time=span, criterion="Plates against their slabs", where=where,
+                         action=f"Check the subduction zones and the motion of {where}. {_against_text(x)} Its "
+                                f"motion, the polarity of those trenches or the plate they are assigned to may "
+                                f"be wrong, or the plate should be divided."))
+    return rows
+
+
+def _from_diagnostics(res, cfg, covered=()):
+    """Recommendations that follow from the diagnostics of the model as a whole."""
+    rows = _against_slab_pull(res, covered)
     m = res["metrics"]
     slab = res.get("mantle", {}).get("slab_tomography")
     if slab is not None and len(slab) and res["model"].frame == "mantle":

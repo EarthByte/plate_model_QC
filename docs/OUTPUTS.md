@@ -171,7 +171,24 @@ from the present position of the hot spot to the polygon at its eruption age,
 isochrons at their age), `plon`, `plat` (position in the frame of the model),
 `label`, `region`, `p` (score).
 
-## Mantle frame
+## Mantle frame and slab pull
+
+**`slab_pull.csv`**, one row per subducting plate and time: `time`,
+`plate_id`, `plate`, `trench_km` (length of trench at which the plate
+subducts), `area_mkm2` (area of the plate, million km2), `angle_deg` (angle
+between the pull of its slabs and the torque its motion needs, in the frame
+of the model; above 90 the plate moves away from its trenches),
+`angle_nnr_deg` (the same angle after the net rotation of the lithosphere has
+been removed), `frame` (frame of the model at that time), `lon`, `lat` (mean
+position of those trenches).
+
+**`against_slab_pull.csv`**, the plates that move against their slabs, largest
+first (written when there is at least one): `plate_id`, `plate`, `t_old`,
+`t_young`, `duration_myr` (number of times in the entry x time step),
+`trench_km`, `area_mkm2`, `angle_deg`, `angle_nnr_deg` (medians over the
+entry; `angle_deg` over the times in a mantle frame, empty for a model in a
+paleomagnetic frame), `trench_km_max`, and `lon`, `lat` of the trenches at
+the time of the longest trench.
 
 **`slab_tomography.csv`**, one row per depth slice and one for all of them
 (`slice` = `all`): `slice`, `depth_km`, `age_old`, `age_young` (trench ages

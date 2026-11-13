@@ -691,7 +691,57 @@ def _slab_pull_blocks(res, cfg):
                   f"percentile {v.quantile(0.1):.0f}-{v.quantile(0.9):.0f}%), and along {v.min():.0f}% at "
                   f"{t:g} Ma, the lowest value. Where it does not, subduction is driven by the overriding "
                   f"plate advancing over a plate that stands still or retreats; long-lived cases deserve a "
-                  f"look.{note}")]
+                  f"look.{note}")] + _against_slab_pull_blocks(res, cfg)
+
+
+def _against_slab_pull_blocks(res, cfg, rows=12):
+    """The plates that move against the pull of their slabs, as a table."""
+    mt = res.get("mantle", {})
+    plates = mt.get("slab_pull")
+    if plates is None or not len(plates):
+        return []
+    d = cfg["diagnostics"]["against_slab_pull"]
+    tab = mt.get("against_slab_pull")
+    n = 0 if tab is None else len(tab)
+    mantle = bool((plates["frame"] == "mantle").any())
+    frames = ("both in the frame of the model and after the net rotation of the lithosphere has been taken "
+              "out of all plate motions. The second angle depends on the relative plate motions and the plate "
+              "boundaries alone, so an entry does not hang on the absolute reference frame"
+              if mantle else
+              "after the net rotation of the lithosphere has been taken out of all plate motions, which "
+              "leaves an angle that depends on the relative plate motions and the plate boundaries alone; the "
+              "frame of the model is paleomagnetic and is not used")
+    found = ("No plate does." if n == 0 else
+             f"{n} such interval{'s were' if n > 1 else ' was'} found"
+             + (f"; the {rows} largest by trench length x duration are listed." if n > rows else "."))
+    B = [("p", f"Slab pull is not the only force on a plate, and a plate need not follow it closely. A plate "
+               f"that moves away from the trenches at which it subducts is another matter: it moves against "
+               f"the largest force on it. For every subducting plate the pull of its slabs, the same per "
+               f"kilometre of trench everywhere, is compared with the motion of the plate as in the criterion "
+               f"Driving forces. Listed are the plates whose motion lies more than {d['min_angle_deg']:g} deg "
+               f"from that pull {frames}. A plate is listed if it subducts along at least "
+               f"{d['min_trench_km']:g} km of trench and does so at times that add up to at least "
+               f"{d['min_duration_myr']:g} Myr. {found}")]
+    if n:
+        out = []
+        for x in tab.head(rows).to_dict("records"):
+            row = {"Time (Ma)": _span(x), "Plate": scoring.who(dict(plate_a=x["plate"], plate_a_id=x["plate_id"])),
+                   "Against its slabs for (Myr)": f"{x['duration_myr']:g}",
+                   "Trench (km)": f"{x['trench_km']:.0f}",
+                   "Plate area (million km2)": f"{x['area_mkm2']:.{0 if x['area_mkm2'] >= 10 else 1}f}"}
+            if mantle:
+                row["Angle to slab pull (deg)"] = "" if pd.isna(x["angle_deg"]) else f"{x['angle_deg']:.0f}"
+                row["Same without net rotation (deg)"] = f"{x['angle_nnr_deg']:.0f}"
+            else:
+                row["Angle to slab pull, net rotation removed (deg)"] = f"{x['angle_nnr_deg']:.0f}"
+            out.append(row)
+        B.append(("table", pd.DataFrame(out)))
+        B.append(("p", "For each entry the motion of the plate, the polarity of its trenches and the plate "
+                       "they are assigned to are worth checking, and so is the possibility that the plate "
+                       "is in fact two plates with a boundary the model does not have. The area tells how "
+                       "much plate those slabs would have to move: a small plate may be carried along by "
+                       "its neighbours, a large one may not. The list does not enter Q."))
+    return B
 
 
 def _slab_blocks(res, cfg, figs):
@@ -872,7 +922,8 @@ def load_results(folder):
                event_episodes=rd("diagnostic_episodes.csv", text), failures=failures,
                tables={n: rd(f"data_{n}.csv.gz", text) for n in names},
                paleomag={n: rd(f"paleomag_{n}.csv", ("plate",)) for n in ("frame", "plates", "hemisphere")},
-               mantle={n: rd(f"{n}.csv", ("slice",)) for n in ("slab_tomography", "slab_tomography_shifts")},
+               mantle={n: rd(f"{n}.csv", ("slice", "plate", "frame"))
+                       for n in ("slab_tomography", "slab_tomography_shifts", "slab_pull", "against_slab_pull")},
                model=PlateModel(cfg),
                info=manifest["info"])
     return res, cfg, manifest

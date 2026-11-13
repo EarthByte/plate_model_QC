@@ -320,6 +320,65 @@ def trench_migration(snap, p):
 
 
 # ------------------------------------------------------------------- driving forces
+def _angle(S, M):
+    """Angle in degrees between the slab-pull torques S and the torques the motion needs, -M (rows)."""
+    cos = np.clip(-(S * M).sum(axis=1) / (np.linalg.norm(S, axis=1) * np.linalg.norm(M, axis=1)), -1, 1)
+    return np.degrees(np.arccos(cos))
+
+
+def plate_torques(snap):
+    """Slab-pull and mantle-drag torque of every plate that subducts.
+
+    Returns (rows, trenches). `rows` has one row per subducting plate, indexed
+    by plate ID: the slab-pull torque (sx, sy, sz), the drag torque in the
+    frame of the model (mx, my, mz), the length of trench at which the plate
+    subducts (`trench_km`), the area of the plate in million km2
+    (`area_mkm2`), the angle between the pull and the torque that the
+    motion needs (`angle`, degrees), and the same angle after the net rotation
+    of the lithosphere has been taken out of all plate velocities
+    (`angle_nnr`). The second angle depends on the relative plate motions and
+    the plate boundaries alone, not on the absolute frame of the model.
+    `trenches` are the trench points with a polarity and a subducting plate.
+    Both are None where there is nothing to evaluate."""
+    tr = snap.trenches
+    if len(tr):                                   # a time without trenches yields an empty, untyped table
+        tr = tr.assign(sub_pid=pd.to_numeric(tr["sub_pid"], errors="coerce"))
+        tr = tr[(tr["over_sign"] != 0) & tr["sub_pid"].notna()]
+    g = snap.grid
+    g = g[np.isfinite(g["pid"])]
+    if not len(tr) or not len(g):
+        return None, None
+    r, v = g[["x", "y", "z"]].values, g[["vx", "vy", "vz"]].values
+    drag = pd.DataFrame(-np.cross(r, v),
+                        columns=["mx", "my", "mz"]).assign(pid=g["pid"].values).groupby("pid").sum()
+    pos = tr[["x", "y", "z"]].values
+    to_over = tr[["nx", "ny", "nz"]].values * tr["over_sign"].values[:, None]
+    w = tr["length_km"].values
+    pull = pd.DataFrame(np.cross(pos, to_over) * w[:, None], columns=["sx", "sy", "sz"]).assign(
+        pid=tr["sub_pid"].values).groupby("pid").sum()
+    rows = pull.join(drag, how="inner")
+    rows["trench_km"] = tr.groupby("sub_pid")["length_km"].sum().reindex(rows.index)
+    earth = 4 * math.pi * geo.EARTH_RADIUS_KM ** 2 / 1e6
+    rows["area_mkm2"] = g.groupby("pid").size().reindex(rows.index) * earth / len(snap.grid)
+    S, M = rows[["sx", "sy", "sz"]].values, rows[["mx", "my", "mz"]].values
+    ns, nm = np.linalg.norm(S, axis=1), np.linalg.norm(M, axis=1)
+    rows = rows[(ns > 0) & (nm > 0)]
+    if not len(rows):
+        return None, None
+    S, M = rows[["sx", "sy", "sz"]].values, rows[["mx", "my", "mz"]].values
+    rows = rows.assign(angle=_angle(S, M), angle_nnr=np.nan)
+    # the same without the net rotation w of the lithosphere: v - w x r, and r x (w x r) = w - r (r.w)
+    a = snap.grid
+    a = a[np.isfinite(a[["vx", "vy", "vz"]].values).all(axis=1)]
+    if len(a):
+        net = 1.5 * np.cross(a[["x", "y", "z"]].values, a[["vx", "vy", "vz"]].values).mean(axis=0)
+        still = pd.DataFrame(-np.cross(r, v) + net[None, :] - r * (r @ net)[:, None]).assign(
+            pid=g["pid"].values).groupby("pid").sum().reindex(rows.index).values
+        ok = np.linalg.norm(still, axis=1) > 0
+        rows.loc[rows.index[ok], "angle_nnr"] = _angle(S[ok], still[ok])
+    return rows, tr
+
+
 def driving_forces(snap, p):
     """Plates move as the pull of their slabs requires (after Clennett et al., 2023).
 
@@ -343,31 +402,10 @@ def driving_forces(snap, p):
     expressed relative to `reference_score`, the level of the last 20 Myr,
     because slab pull is not the only force that drives a plate.
     """
-    tr = snap.trenches
-    if len(tr):                                   # a time without trenches yields an empty, untyped table
-        tr = tr.assign(sub_pid=pd.to_numeric(tr["sub_pid"], errors="coerce"))
-        tr = tr[(tr["over_sign"] != 0) & tr["sub_pid"].notna()]
-    g = snap.grid
-    g = g[np.isfinite(g["pid"])]
-    if not len(tr) or not len(g):
+    rows, tr = plate_torques(snap)
+    if rows is None:
         return dict(score=np.nan, n=0), []
-    drag = pd.DataFrame(-np.cross(g[["x", "y", "z"]].values, g[["vx", "vy", "vz"]].values),
-                        columns=["mx", "my", "mz"]).assign(pid=g["pid"].values).groupby("pid").sum()
-    pos = tr[["x", "y", "z"]].values
-    to_over = tr[["nx", "ny", "nz"]].values * tr["over_sign"].values[:, None]
-    w = tr["length_km"].values
-    pull = pd.DataFrame(np.cross(pos, to_over) * w[:, None], columns=["sx", "sy", "sz"]).assign(
-        pid=tr["sub_pid"].values).groupby("pid").sum()
-    rows = pull.join(drag, how="inner")
-    rows["trench_km"] = tr.groupby("sub_pid")["length_km"].sum().reindex(rows.index)
-    S, M = rows[["sx", "sy", "sz"]].values, rows[["mx", "my", "mz"]].values
-    ns, nm = np.linalg.norm(S, axis=1), np.linalg.norm(M, axis=1)
-    rows = rows[(ns > 0) & (nm > 0)]
-    if not len(rows):
-        return dict(score=np.nan, n=0), []
-    S, M = rows[["sx", "sy", "sz"]].values, rows[["mx", "my", "mz"]].values
-    cos = np.clip(-(S * M).sum(axis=1) / (np.linalg.norm(S, axis=1) * np.linalg.norm(M, axis=1)), -1, 1)
-    angle = np.degrees(np.arccos(cos))
+    angle = rows["angle"].values
     misfit = np.where(angle < 90, np.sin(np.radians(angle)), 1.0)
     deficit = 1 - ramp(misfit, p["ok_misfit"], p["bad_misfit"])
     L = rows["trench_km"].values
@@ -394,8 +432,92 @@ def driving_forces(snap, p):
     row = dict(score=score, raw_score=raw, n=len(rows), trench_km=total,
                misfit_mean=float((misfit * L).sum() / total),
                angle_median_deg=float(angle[order][np.searchsorted(cum, 0.5)]),
-               against_slabs_pct=float(100 * L[angle > 90].sum() / total))
+               against_slabs_pct=float(100 * L[angle > 90].sum() / total),
+               against_slabs_nnr_pct=float(100 * L[rows["angle_nnr"].values > 90].sum() / total))
     return row, issues
+
+
+def slab_pull_plates(snap):
+    """Every subducting plate of one reconstruction time against the pull of its slabs.
+
+    One record per plate: the length of trench at which it subducts, its area, the angle
+    between the pull of its slabs and the torque its motion needs in the frame
+    of the model (`angle_deg`), the same angle after the net rotation of the
+    lithosphere has been removed (`angle_nnr_deg`), the frame of the model at
+    this time and the mean position of the trenches. A plate without a
+    present-day polygon, an ocean basin that has since been subducted, takes
+    the name of its plate polygon. `against_slab_pull` turns the records of a
+    run into the list of contradictions."""
+    rows, tr = plate_torques(snap)
+    if rows is None:
+        return []
+    frame = snap.model.frame_at(snap.t) if hasattr(snap.model, "frame_at") else getattr(snap.model, "frame", "")
+    out = []
+    for pid, r in zip(rows.index, rows.itertuples()):
+        mine = tr[tr["sub_pid"] == pid]
+        lon, lat = _centroid(mine, mine["length_km"].values)
+        name = snap.model.plate_name(pid)
+        if name == str(int(pid)) and "sub_name" in mine:      # no present-day polygon: the name of the plate polygon
+            own = mine["sub_name"].dropna().astype(str)
+            own = own[own != ""]
+            name = own.mode().iloc[0] if len(own) else name
+        out.append(dict(time=snap.t, plate_id=pid, plate=name, trench_km=float(r.trench_km),
+                        area_mkm2=float(r.area_mkm2), angle_deg=float(r.angle),
+                        angle_nnr_deg=float(r.angle_nnr), frame=frame, lon=lon, lat=lat))
+    return out
+
+
+AGAINST_COLUMNS = ["plate_id", "plate", "t_old", "t_young", "duration_myr", "trench_km", "trench_km_max",
+                   "area_mkm2", "angle_deg", "angle_nnr_deg", "lon", "lat"]
+
+
+def against_slab_pull(plates, p, cfg):
+    """Plates that move against the pull of their slabs: a list of contradictions, not a score.
+
+    Slab pull is one force among several, so a plate is not expected to follow
+    it closely, and a moderate angle between the two says little. A plate that
+    moves away from the trenches at which it subducts is another matter: the
+    largest force on it points the other way. `plates` holds the records of
+    `slab_pull_plates` for all times of a run. A plate is against its slabs at
+    a time when the angle exceeds `min_angle_deg` after the net rotation has
+    been removed and, where the model is in a mantle frame, in the frame of
+    the model as well: the first of the two angles does not depend on the
+    absolute frame at all, so a contradiction that holds in both does not hang
+    on the choice of frame. Times no further apart than the window of the
+    quality factor (or two time steps) form one entry, as for the episodes of
+    the criteria. An entry is listed when its times add up to at least
+    `min_duration_myr` and the plate subducts along at least `min_trench_km`
+    of trench (median over those times). The list is ordered by trench length
+    x duration; trench length, plate area and angles are medians, the angle in
+    the frame of the model over the times in a mantle frame."""
+    if not len(plates):
+        return pd.DataFrame(columns=AGAINST_COLUMNS)
+    step = float(cfg["time"]["step"])
+    gap = max(float(cfg["window_myr"]), 2 * step)
+    limit = float(p["min_angle_deg"])
+    mantle = (plates["frame"] == "mantle").values
+    hit = plates[(plates["angle_nnr_deg"].values > limit) & (~mantle | (plates["angle_deg"].values > limit))]
+    rows = []
+    for pid, g in hit.groupby("plate_id"):
+        g = g.sort_values("time")
+        run = np.concatenate([[0], np.cumsum(np.diff(g["time"].values) > gap)])
+        for _, e in g.groupby(run):
+            duration = e["time"].nunique() * step
+            km = float(e["trench_km"].median())
+            if duration < float(p["min_duration_myr"]) or km < float(p["min_trench_km"]):
+                continue
+            peak = e.loc[e["trench_km"].idxmax()]
+            own = e.loc[e["frame"] == "mantle", "angle_deg"]
+            rows.append(dict(plate_id=pid, plate=e["plate"].mode().iloc[0], t_old=float(e["time"].max()),
+                             t_young=float(e["time"].min()), duration_myr=float(duration), trench_km=km,
+                             trench_km_max=float(e["trench_km"].max()),
+                             area_mkm2=float(e["area_mkm2"].median()),
+                             angle_deg=float(own.median()) if len(own) else np.nan,
+                             angle_nnr_deg=float(e["angle_nnr_deg"].median()),
+                             lon=float(peak["lon"]), lat=float(peak["lat"])))
+    out = pd.DataFrame(rows, columns=AGAINST_COLUMNS)
+    order = (out["trench_km"] * out["duration_myr"]).sort_values(ascending=False).index
+    return out.loc[order].reset_index(drop=True)
 
 
 # ------------------------------------------------------------- kinematic continuity

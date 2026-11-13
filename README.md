@@ -38,7 +38,8 @@ change of hemisphere between successive data windows; continental plates that
 stay above 15 cm/yr for more than 10 Myr; the plate mosaic as a whole
 (plate count and sizes, boundary lengths, crust produced and consumed); the
 share of the trench length whose subducting plate moves towards its trench,
-as slab pull requires; and
+as slab pull requires; the plates that move away from the trenches at which
+they subduct for 10 Myr or more, whatever the reference frame; and
 the fit of the trenches to the fast seismic anomalies in the lower mantle,
 measured against the same model turned about the spin axis.
 
@@ -175,6 +176,7 @@ plateqc needs.
 | `diagnostic_events.csv.gz`, `diagnostic_episodes.csv` | unsupported subduction and modelled collisions |
 | `data_<criterion>.csv.gz` | per-datum results of the data criteria (for example every pole with observed and modelled paleolatitude) |
 | `paleomag_frame.csv`, `paleomag_plates.csv`, `paleomag_hemisphere.csv` | global mean pole of each window; each plate's paleolatitude residual with and without the common offset; signed latitude of each plate and its changes of hemisphere |
+| `slab_pull.csv`, `against_slab_pull.csv` | every subducting plate at every time against the pull of its slabs, with and without net rotation; the plates that move against their slabs for 10 Myr or more |
 | `slab_tomography.csv`, `slab_tomography_shifts.csv` | seismic anomaly beneath the trenches per depth, for the model and for the model turned about the spin axis |
 | `issues_overlay.gpmlz` | the largest issues of every time as point features; load into GPlates on top of the model, each feature shows only at its own time |
 | `figures/` | figures of the report as PNG and PDF |

@@ -249,6 +249,12 @@ diagnostics:
     sinking_cm_yr: [1.0, 1.5]   # slab sinking rate: slowest and fastest considered
     offset_km: 300              # sampled this far from the trench on the overriding side
     shift_step_deg: 10          # spacing of the longitude shifts the model is compared with
+  against_slab_pull:            # plates that move away from the trenches at which they subduct, listed
+    enabled: true
+    needs: topology
+    min_angle_deg: 90           # plate motion and slab pull further apart than this, with and without net rotation
+    min_trench_km: 2000         # ... for a plate that subducts along at least this length of trench
+    min_duration_myr: 10        # ... at times that add up to at least this long (docs/VALIDATION.md)
   collisions:
     enabled: true
     needs: topology

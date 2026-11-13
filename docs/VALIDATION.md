@@ -634,6 +634,66 @@ median over all times with the 10th and 90th percentile: Muller2025 87%
 the paleomagnetic frame of the same plate motions differ by 2 points, so the
 quantity describes a model and does not test its frame.
 
+## Plates that move against their slabs
+
+Measured with the records behind `slab_pull.csv`: Muller2025 and Cao2024 at
+0-250 Ma every 1 Myr, Muller2025 at 255-1000 Ma every 5 Myr, Corcho2026 at
+0-250 Ma every 5 Myr.
+
+The angle without net rotation does not depend on the frame. Cao2024 and
+Muller2025 have the same plates and relative motions in a paleomagnetic and
+in a mantle frame. Over the 3,076 plate-times the two share at 0-250 Ma, the
+angle between slab pull and plate motion differs by a median of 14° in the
+frames of the two models (90th percentile 61°) and by a median of 0.1° once
+the net rotation is removed; 94% of the plate-times agree within 1°. The
+remainder are places in which the two models differ in content: in 106
+plate-times the plate does not subduct along the same length of trench.
+
+In Muller2025 at 0-250 Ma the plates that move at more than 90° to the pull
+of their slabs hold 5.9% of the trench length in the frame of the model (mean
+over time), 7.4% without net rotation and 5.5% in both. At 255-1000 Ma the
+three numbers are 14.3%, 14.1% and 12.9%.
+
+Entries of the list for Muller2025 at 0-250 Ma, by threshold:
+
+| Trench of at least | 5 Myr | 10 Myr | 20 Myr |
+|---|---|---|---|
+| 1,000 km | 15 | 12 | 2 |
+| 2,000 km | 9 | 8 | 2 |
+| 3,000 km | 6 | 6 | 1 |
+
+With 2,000 km and 10 Myr the list of Muller2025 at 0-250 Ma has eight
+entries, ordered by trench length x duration:
+
+| Time (Ma) | Plate | Against its slabs for | Trench (km) | Plate area (million km2) | θ | θ without net rotation |
+|---|---|---|---|---|---|---|
+| 85-57 | Pacific | 29 Myr | 6,070 | 104 | 114° | 117° |
+| 219-210 | Cache Creek/Mezcalera Ocean (131) | 10 Myr | 14,060 | 14 | 96° | 103° |
+| 163-135 | Eurasia | 24 Myr | 2,210 | 39 | 155° | 148° |
+| 169-150 | Mongol-Okhotsk Ocean (380) | 16 Myr | 2,930 | 30 | 101° | 99° |
+| 54-45 | South Philippine Sea | 10 Myr | 3,640 | 5 | 154° | 152° |
+| 100-90 | Woyla back-arc (787) | 11 Myr | 3,050 | 4 | 99° | 106° |
+| 200-190 | Mongol-Okhotsk Ocean (380) | 11 Myr | 3,000 | 22 | 110° | 151° |
+| 110-101 | North Woyla (789) | 10 Myr | 3,140 | 2 | 149° | 153° |
+
+Cao2024 yields the same eight plates and intervals from the angle without net
+rotation alone; the Cache Creek entry begins at 229 Ma there and lasts 19
+Myr, because Muller2025 has that plate within 90° of its slabs in its own
+frame before 219 Ma. Corcho2026 has 14 entries at 0-250 Ma, the Pacific plate
+at 85-65 Ma first among them (25 Myr, 7,950 km of trench, 120° and 110°).
+Muller2025 at 255-1000 Ma has 48 entries.
+
+What an entry holds, for the first of them. At 85-64 Ma the Pacific plate of
+Muller2025 subducts only east of Australia, along 5,560-6,180 km of the
+subduction zones that open the South Loyalty Basin and of the Melanesian
+(Vityaz) trench. The plate moves away from these trenches at 0.2-3.4 cm/yr
+and the trenches retreat at 2.1-4.8 cm/yr, which leaves 0.6-2.8 cm/yr of
+convergence. From 63 Ma the plate also subducts beneath north-east Siberia
+and from 57 Ma beneath Japan, and at 56 Ma its motion is back within 90° of
+the pull of its slabs (76°). The entry does not hang on the frame, since the
+angle is the same without net rotation; it points at the subduction zones of
+the south-west Pacific between 85 and 57 Ma.
+
 ## Global mean pole and hemispheres
 
 A global mean pole could be determined for 130 of the 181 windows of 0-1800 Ma

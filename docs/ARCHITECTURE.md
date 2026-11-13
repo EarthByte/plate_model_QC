@@ -52,7 +52,7 @@ missing: datasets, the hot-spot table and the tomography slices
 | `model.py` | `PlateModel`: files, rotations, paleomagnetic frame, partitioning of data, reconstruction of points, continental polygons, overlap depth; state of the plate-model server |
 | `snapshot.py` | `Snap`: boundary points and grid of one reconstruction time |
 | `geo.py` | spherical geometry, the scoring ramp, equal-area cells, region labels |
-| `criteria_kinematic.py` | criteria that need the model only; the plate-mosaic diagnostic |
+| `criteria_kinematic.py` | criteria that need the model only; the plate-mosaic diagnostic; every subducting plate against the pull of its slabs, and the list of plates that move against them |
 | `criteria_data.py` | criteria that use observations, hot-spot tracks among them; subduction-support and collision diagnostics |
 | `paleomag.py` | global mean pole, plate residuals, hemisphere tracks |
 | `mantle.py` | subduction zones against tomography: loading of the depth slices, sampling beneath the trenches per time, comparison with the turned copies |
@@ -130,6 +130,9 @@ Three settings of a model file decide how frames are handled.
   configuration and are scored only for a model that declares a mantle frame;
   for any other model they are computed and reported with weight zero. The
   tomography diagnostic is computed for every model with plate boundaries.
+  So is the list of plates that move against their slabs: it rests on the
+  angle without net rotation, which no frame enters, and adds the angle in
+  the frame of the model only at times at which that is a mantle frame.
 - The paleomagnetic frame gives latitudes relative to the spin axis, which
   paleolatitude, its diagnostics and the lithology belts need. It is either an
   anchor plate of the model's own rotation file (`paleomag_anchor_plate_id`)

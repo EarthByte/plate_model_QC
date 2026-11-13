@@ -111,7 +111,11 @@ Open `results/MyModel/pilot/report.html`.
    where it has it too far south.
 6. **Diagnostics.** They are not part of Q. Use them as pointers: a missing
    rock record is weak evidence, and the frame tests there give one number
-   for the whole model.
+   for the whole model. The table of plates that move against their slabs
+   is the most specific of them: each row names a plate, an interval and a
+   length of trench, and `slab_pull.csv` holds the angle of every subducting
+   plate at every time. Load the model in GPlates at the middle of the
+   interval and look at the trenches at which that plate goes down.
 
 ## 6. Look at the shortcomings in GPlates
 
