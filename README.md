@@ -161,6 +161,10 @@ new boundaries, type and subduction polarity, after the motion of the plates.
 It also takes a boundary out: `merge` lets one plate take in another over a
 span of ages, and `rotations.ride` makes a plate move with another from a
 given age back while every plate that hangs from it keeps its own motion.
+`reverse` turns a subduction zone round where the geological record has the
+other plate going down: the line changes polarity and carrier and lies at the
+other margin of the ocean until the ocean has closed, and a neighbouring
+boundary that then stops short of it is drawn out to meet it.
 `rotations.retime` runs a motion earlier: the path a plate takes between two
 ages is taken between an older pair instead and the plate holds its place
 afterwards, for a basin that the geological record closes earlier than the

@@ -122,6 +122,69 @@ def test_a_plate_rides_with_another_from_an_age_back():
         assert verify(long, tmp / "new3.rot", [4252], TIMES) == []
 
 
+def test_a_subduction_zone_is_reversed():
+    """A trench carried by an arc (4252) that closes on a continent (101) by 40 Ma. The record has the ocean
+    going down beneath the continent: the line changes polarity and carrier, lies where it lay at 40 Ma, when
+    the ocean has closed, and at the continent's margin before, and keeps its ID."""
+    import pygplates
+    from platepatch.reverse import reverse
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        (tmp / "donor.rot").write_text(DONOR)
+        rot = pygplates.RotationModel(str(tmp / "donor.rot"))
+        trench = pygplates.Feature.create_reconstructable_feature(
+            pygplates.FeatureType.gpml_subduction_zone, pygplates.PolylineOnSphere([(10.0, 150.0), (20.0, 152.0), (30.0, 150.0)]),
+            name="trench", valid_time=(80.0, 40.0), reconstruction_plate_id=4252)
+        trench.set_enumeration(pygplates.PropertyName.gpml_subduction_polarity, "Left")
+        fid = trench.get_feature_id().get_string()
+
+        def where(t):
+            out = []
+            pygplates.reconstruct([trench], rot, out, float(t), anchor_plate_id=701)
+            return out[0].get_reconstructed_geometry()
+        before = {t: where(t) for t in (40, 60, 80)}
+        said = reverse([trench], fid, rot, 101, 40.0)
+        assert "Left -> Right" in said and trench.get_feature_id().get_string() == fid
+        assert trench.get_enumeration(pygplates.PropertyName.gpml_subduction_polarity) == "Right"
+        assert trench.get_reconstruction_plate_id() == 101
+        assert pygplates.GeometryOnSphere.distance(where(40), before[40]) * 6371.0 < 1e-3 and max(
+            pygplates.GeometryOnSphere.distance(a, b) for a, b in zip(where(40).get_points(), before[40].get_points())) * 6371.0 < 1e-3
+        moved = [max(pygplates.GeometryOnSphere.distance(a, b) for a, b in zip(where(t).get_points(), before[t].get_points())) * 6371.0 for t in (60, 80)]
+        assert 100.0 < moved[0] < moved[1], moved                # at the other margin of the ocean, the wider the older
+        for wrong in (lambda: reverse([trench], fid, rot, 101, 20.0), lambda: reverse([trench], "none", rot, 101, 40.0)):
+            try:
+                wrong()
+                raise AssertionError("a wrong age or ID was accepted")
+            except ValueError:
+                pass
+
+
+def test_a_neighbour_that_stops_short_is_drawn_out_to_meet_the_line():
+    """A four-sided plate whose south side ends 33 km before its east side: the south side is drawn out to cross
+    it, the north side, which crosses already, is left alone, and a side that ends 330 km short is not mended."""
+    import pygplates
+    from platepatch.reverse import meet
+    with tempfile.TemporaryDirectory() as tmp:
+        rot = _at_rest(tmp, [9])
+
+        def box(gap):
+            sides = [_line([(0.0, -2.0), (0.0, 5.0), (0.0, 10.0 - gap)], "south", 9), _line([(-2.0, 10.0), (5.0, 10.0), (12.0, 10.0)], "east", 9),
+                     _line([(10.0, 12.0), (10.0, 5.0), (10.0, -2.0)], "north", 9), _line([(12.0, 0.0), (5.0, 0.0), (-2.0, 0.0)], "west", 9)]
+            return sides + [_polygon(sides, "box", 9)]
+        features = box(0.3)
+        south, east, north = features[0], features[1], features[2]
+        north_before = north.get_geometry().get_points().to_lat_lon_list()
+        said = meet(features, east.get_feature_id().get_string(), rot, [50])
+        assert len(said) == 1 and "south drawn out by 58 km at its last point" in said[0], said
+        assert pygplates.GeometryOnSphere.distance(south.get_geometry(), east.get_geometry()) == 0.0
+        assert north.get_geometry().get_points().to_lat_lon_list() == north_before
+        tip = south.get_geometry().get_points()[-1].to_lat_lon()
+        assert abs(tip[0]) < 1e-6 and 10.0 < tip[1] < 10.5                 # along its own trend, a little past the line
+        features = box(3.0)
+        said = meet(features, features[1].get_feature_id().get_string(), rot, [50])
+        assert len(said) == 1 and "not mended" in said[0], said
+
+
 def test_a_motion_is_run_earlier():
     """An arc (8000) leaves its continent (101), comes back and docks at 20 Ma; the floor of the basin behind it
     (8001) spreads on the arc. The record says the basin was closed by 45 Ma: the same path, run between 90 and
