@@ -275,12 +275,19 @@ def ride(base, plates, carrier, youngest, africa=AFRICA):
             # the stage prev -> r lies on a plate that now moves differently: the same motion through Africa
             start = max(prev.time, youngest)
             note = r.comment + f" (kept as it was while {r.fixed} rides with {carrier}: platepatch)"
+            ages = [start] + [float(t) for t in range(int(np.floor(start)) + 1, int(np.ceil(r.time)))] + [r.time]
+            kept = [(t, base.relative(t, pid, africa)) for t in ages]
+            kept = [(t, rot) for t, rot in kept if rot is not None]   # beyond the reach of its parents there is no motion to keep
+            if not kept:
+                new.append(r)
+                continue
             if start > prev.time:
                 new.append(row(pid, start, base.relative(start, pid, r.fixed), r.fixed, r.comment))
             elif new and new[-1] is prev and i >= 2 and rows[i - 2].time == prev.time:
                 new.pop()                                    # prev only opened this stage at a cross-over
-            ages = [start] + [float(t) for t in range(int(np.floor(start)) + 1, int(np.ceil(r.time)))] + [r.time]
-            new += [row(pid, t, base.relative(t, pid, africa), africa, note) for t in ages]
+            new += [row(pid, t, rot, africa, note) for t, rot in kept]
+            if kept[-1][0] < r.time:
+                new.append(r)
         out[pid] = new
     ridden = object.__new__(RotationFile)
     ridden.paths, ridden.sequences, ridden.other, ridden.model = [], out, list(base.other), None

@@ -115,6 +115,11 @@ def test_a_plate_rides_with_another_from_an_age_back():
         # a sequence that begins in the middle of a stage of the plate it hangs from
         ride(base, [4252], 901, 33.0).write(tmp / "new2.rot")
         assert verify(base, tmp / "new2.rot", [4252], TIMES + [33, 34]) == []
+        # a plate whose sequence runs on beyond that of the plate it hangs from: nothing to keep out there
+        (tmp / "long.rot").write_text(DONOR + "7000 0.0 90.0 0.0 0.0 4252 !rider's child\n7000 150.0 10.0 10.0 10.0 4252 !rider's child\n")
+        long = RotationFile(tmp / "long.rot")
+        ride(long, [4252], 901, 40.0).write(tmp / "new3.rot")
+        assert verify(long, tmp / "new3.rot", [4252], TIMES) == []
 
 
 def _line(points, name, plate=1, kind=None):
