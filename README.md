@@ -161,6 +161,10 @@ new boundaries, type and subduction polarity, after the motion of the plates.
 It also takes a boundary out: `merge` lets one plate take in another over a
 span of ages, and `rotations.ride` makes a plate move with another from a
 given age back while every plate that hangs from it keeps its own motion.
+`rotations.retime` runs a motion earlier: the path a plate takes between two
+ages is taken between an older pair instead and the plate holds its place
+afterwards, for a basin that the geological record closes earlier than the
+model does.
 The result is a rotation file and a topology file that plateqc evaluates like
 any other model. `tests/test_platepatch.py` holds its tests (`python
 tests/test_platepatch.py`). It needs `shapely` in addition to the packages

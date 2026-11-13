@@ -7,11 +7,11 @@ in the base as it is.
 
 rotations   the plates that have to travel together, their sequences placed in
             the base, and the check that no other plate has moved; the frame
-            turned; a plate made to ride with another
+            turned; a plate made to ride with another; a motion run earlier
 insert      the plates laid into the plate boundaries of the base at one age
 patch       the same over a span of ages, written as time slices
 merge       a boundary retired: one plate takes in another over a span of ages
 kinematics  boundary type and subduction polarity from the motion of the plates
 topology    the section lists of two models compared
 """
-__version__ = "0.2.0"
+__version__ = "0.3.0"

@@ -6,7 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from platepatch.rotations import (RotationFile, angle_between, closure, frame_rotations,  # noqa: E402
-                                  largest_difference, patch, reframe, ride, verify)
+                                  descendants, largest_difference, patch, reframe, retime, ride, verify)
 
 TIMES = list(range(0, 101, 10))
 # Africa (701) carries the frame; 101 hangs from Africa; 901 from 101.
@@ -120,6 +120,49 @@ def test_a_plate_rides_with_another_from_an_age_back():
         long = RotationFile(tmp / "long.rot")
         ride(long, [4252], 901, 40.0).write(tmp / "new3.rot")
         assert verify(long, tmp / "new3.rot", [4252], TIMES) == []
+
+
+def test_a_motion_is_run_earlier():
+    """An arc (8000) leaves its continent (101), comes back and docks at 20 Ma; the floor of the basin behind it
+    (8001) spreads on the arc. The record says the basin was closed by 45 Ma: the same path, run between 90 and
+    45 Ma, the arc docked from 45 Ma on, the floor in step with it, and a block on the arc (8002) carried along."""
+    arc = DONOR + """8000 0.0 90.0 0.0 0.0 101 !arc
+8000 20.0 90.0 0.0 0.0 101 !arc docked
+8000 40.0 30.0 100.0 -18.0 101 !arc, basin widest
+8000 60.0 20.0 -100.0 -11.0 101 !arc
+8000 90.0 70.0 -80.0 -1.5 101 !arc
+8001 0.0 90.0 0.0 0.0 8000 !floor of the basin
+8001 40.0 -50.0 35.0 6.0 8000 !floor of the basin
+8001 60.0 -55.0 40.0 2.5 8000 !floor of the basin
+8001 90.0 90.0 0.0 0.0 8000 !floor of the basin
+8002 0.0 90.0 0.0 0.0 8000 !block on the arc
+8002 100.0 90.0 0.0 0.0 8000 !block on the arc
+"""
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        (tmp / "arc.rot").write_text(arc)
+        base = RotationFile(tmp / "arc.rot")
+        retime(base, [8000, 8001], 20.0, 90.0, 45.0).write(tmp / "new.rot")
+        new = RotationFile(tmp / "new.rot")
+
+        def then(t):                                         # the age at which the place of age t is now taken
+            return 45.0 + (t - 20.0) * 45.0 / 70.0
+        for pid, on in ((8000, 101), (8001, 8000)):
+            docked = base.relative(20.0, pid, on)
+            assert all(angle_between(new.relative(t, pid, on), docked) < 1e-6 for t in (20, 30, 45))
+            assert all(angle_between(new.relative(then(t), pid, on), base.relative(t, pid, on)) < 0.01 for t in (30, 40, 55, 60, 75))
+            assert all(angle_between(new.relative(t, pid, on), base.relative(t, pid, on)) < 1e-6 for t in (0, 10, 90, 100))
+        assert angle_between(new.relative(40, 8000, 101), base.relative(40, 8000, 101)) > 5.0       # it does move differently
+        assert descendants(base, [8000, 8001], 20.0, 90.0) == [8002]
+        assert all(new.relative(t, 8002, 8000).represents_identity_rotation() for t in (30, 60))
+        assert verify(base, tmp / "new.rot", [8000, 8001, 8002], TIMES + [45, 55]) == []
+        # a plate whose rows change the plate they are fixed to within the span cannot be run early as one motion
+        (tmp / "two.rot").write_text(arc + "8003 0.0 90.0 0.0 0.0 101 !\n8003 50.0 10.0 10.0 10.0 101 !\n8003 50.0 20.0 20.0 20.0 901 !\n8003 100.0 30.0 30.0 30.0 901 !\n")
+        try:
+            retime(RotationFile(tmp / "two.rot"), [8003], 20.0, 90.0, 45.0)
+            raise AssertionError("two fixed plates were accepted")
+        except ValueError:
+            pass
 
 
 def _line(points, name, plate=1, kind=None):

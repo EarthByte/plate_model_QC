@@ -292,3 +292,60 @@ def ride(base, plates, carrier, youngest, africa=AFRICA):
     ridden = object.__new__(RotationFile)
     ridden.paths, ridden.sequences, ridden.other, ridden.model = [], out, list(base.other), None
     return ridden
+
+
+def retime(base, plates, young, old, new_young):
+    """The base with the motion of `plates` between `young` and `old` run between `new_young` and `old`.
+
+    Each of the plates takes, relative to the plate its rows are fixed to, the path it took before, but
+    earlier and faster: what it did between `young` and `old` (Ma, `young` < `new_young` < `old`) it now does
+    between `new_young` and `old`, and from `new_young` to `young` it holds the place it has at `young`.
+    Younger than `young` and older than `old` nothing changes. A plate that hangs from one of them follows
+    it; if it is listed too, its own motion on that plate is run early in the same way, so that the two stay
+    in step. The rows of a listed plate must be fixed to one plate over the span. Returns the new
+    RotationFile; `descendants` names the plates that move with the listed ones."""
+    if not young < new_young < old:
+        raise ValueError("retime needs young < new_young < old")
+    plates = [int(p) for p in plates]
+    note = f" motion of {young:g}-{old:g} Ma run at {new_young:g}-{old:g} Ma (platepatch)"
+
+    def row(pid, t, rot, fixed, comment):
+        lat, lon, ang = (90.0, 0.0, 0.0) if rot.represents_identity_rotation() else rot.get_lat_lon_euler_pole_and_angle_degrees()
+        return Row(pid, float(t), lat, lon, ang, fixed, comment)
+
+    out = collections.OrderedDict()
+    for pid, rows in base.sequences.items():
+        if pid not in plates:
+            out[pid] = list(rows)
+            continue
+        before, after = [r for r in rows if r.time < young], [r for r in rows if r.time > old]
+        span = [r for r in rows if young <= r.time <= old]
+        fixed = {r.fixed for r in span + before[-1:] + after[:1]}
+        if len(fixed) != 1:
+            raise ValueError(f"plate {pid} is fixed to {sorted(fixed)} between {young:g} and {old:g} Ma: retime needs one")
+        fixed = fixed.pop()
+        at_young, at_old = base.relative(young, pid, fixed), base.relative(old, pid, fixed)
+        if at_young is None or at_old is None:
+            raise ValueError(f"plate {pid} has no rotation at {young:g} or {old:g} Ma")
+        new = before + [row(pid, young, at_young, fixed, note), row(pid, new_young, at_young, fixed, note)]
+        for r in span:
+            if young < r.time < old:
+                t = round(new_young + (r.time - young) * (old - new_young) / (old - young), 2)
+                new.append(Row(pid, t, r.lat, r.lon, r.angle, fixed, r.comment + f" (was at {r.time:g} Ma;{note})"))
+        out[pid] = new + [row(pid, old, at_old, fixed, note)] + after
+    made = object.__new__(RotationFile)
+    made.paths, made.sequences, made.other, made.model = [], out, list(base.other), None
+    return made
+
+
+def descendants(base, plates, young, old):
+    """The plates that hang, directly or through others, from any of `plates` between two ages."""
+    found, grew = set(int(p) for p in plates), True
+    while grew:
+        grew = False
+        for pid, rows in base.sequences.items():
+            if pid not in found and any(a.fixed == b.fixed and a.fixed in found and a.time <= old and b.time >= young
+                                        for a, b in zip(rows, rows[1:])):          # a stage on one of them meets the span
+                found.add(pid)
+                grew = True
+    return sorted(found - set(int(p) for p in plates))
