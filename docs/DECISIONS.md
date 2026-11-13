@@ -299,7 +299,9 @@ changed here first and in the code second.
     assumption. What the balance can show beyond doubt is a plate that moves
     away from the trenches at which it subducts for millions of years. The
     report therefore lists these plates, and a model is improved by looking
-    at the entries, not by raising the score of the criterion.
+    at the entries, not by raising the score of the criterion. The criterion
+    itself keeps its grading and its place in Q: it describes how a model
+    stands against the forces as a whole, the list says where to look.
 
 47. **A plate is listed only if it moves against its slabs with and without
     net rotation.** A mantle frame is the result of an optimisation over the
