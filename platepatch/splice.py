@@ -13,7 +13,9 @@ their plates differently, is for the caller to say; every other plate of the
 old model keeps its rows untouched.
 
 `cut` does the same for the features: those of the young model live up to the
-join, those of the old model before it.
+join, those of the old model before it. The plate boundaries of the old model
+stay where the old model has them: `realias` puts them on plate numbers that
+keep the old paths untouched.
 
 Everything is worked out from the rows of the files, down the tree to the spin
 axis. (pygplates returns total rotations relative to the present day, which is
@@ -78,6 +80,15 @@ def _row(pid, time, rotation, fixed, comment):
     return Row(pid, float(time), lat, lon, angle, fixed, comment, text)
 
 
+def _renumber(row, pid, fixed):
+    """A row as it is written, under another plate number and fixed plate."""
+    if row.raw is None:
+        return Row(pid, row.time, row.lat, row.lon, row.angle, fixed, row.comment)
+    body, _, comment = row.raw.partition("!")
+    a = body.split()
+    return Row(pid, row.time, row.lat, row.lon, row.angle, fixed, row.comment, f"{pid:>9d} {a[1]} {a[2]} {a[3]} {a[4]} {fixed:>9d} !{comment}")
+
+
 def _angle(rotation):
     return 0.0 if rotation.represents_identity_rotation() else abs(float(np.degrees(rotation.get_euler_pole_and_angle()[1])))
 
@@ -97,9 +108,11 @@ def splice(young, old, age, hung=(), source=None, host=None):
 
     Returns (file, report). The report holds, by plate: `turned` (the angle in degrees by which the older
     path of a hung plate was turned; 0 where the two models agree at the join), `not_hung` (hung plates
-    that could not be hung, with the reason) and `tangled` (plates for which the young file holds two blocks
+    that could not be hung, with the reason), `tangled` (plates for which the young file holds two blocks
     of rows on one fixed plate for the same ages; they are closed at the join with what the model gives
-    there, which is exact where plate and fixed plate have no rotation at the present day)."""
+    there, which is exact where plate and fixed plate have no rotation at the present day) and `alias`
+    (old plate number -> new number under which the old model's own path is kept, for every plate whose
+    path before the join is no longer the old model's; see `realias`)."""
     age = float(age)
     source = {int(k): int(v) for k, v in (source or {}).items()}
     host = {int(k): int(v) for k, v in (host or {}).items()}
@@ -150,18 +163,18 @@ def splice(young, old, age, hung=(), source=None, host=None):
             failed[p] = "no rotation at the join in the " + ("old" if block is None else "young" if target(p) is None else "old model down to the spin axis")
         if block is not None:
             old_place(p)
-            c = turn.get(p)
-            q = source.get(p, p) if p in hung else p
-            for b in ob[q]:
-                if min(r.time for r in b) <= age < max(r.time for r in b):
-                    rotation, as_is = _at(b, age)
-                    if c is None and as_is is not None and q == p:
-                        rows.append(as_is)
-                    else:
-                        rows.append(_row(p, age, rotation if c is None else rotation * c, b[0].fixed, note))
-                for r in b:
-                    if r.time > age:
-                        rows.append(r if (c is None and q == p) else _row(p, r.time, _rotation(r) if c is None else _rotation(r) * c, r.fixed, r.comment + note))
+        c = turn.get(p)
+        q = source.get(p, p) if p in hung else p
+        for b in ob.get(q, []):                             # also the blocks that begin before the join without reaching it:
+            if min(r.time for r in b) <= age < max(r.time for r in b):       # a plate the old model has only long before
+                rotation, as_is = _at(b, age)
+                if c is None and as_is is not None and q == p:
+                    rows.append(as_is)
+                else:
+                    rows.append(_row(p, age, rotation if c is None else rotation * c, b[0].fixed, note))
+            for r in b:
+                if r.time > age:
+                    rows.append(r if (c is None and q == p) else _row(p, r.time, _rotation(r) if c is None else _rotation(r) * c, r.fixed, r.comment + note))
         return rows
 
     out = collections.OrderedDict()
@@ -194,9 +207,29 @@ def splice(young, old, age, hung=(), source=None, host=None):
                                                             # block of the file is read on into them
         rows = head + older + tail
         out[p] = rows
+    # The boundary lines of the old model are carried by plate numbers too. Where a number now holds a path that is
+    # turned, taken from another plate, or fixed to such a plate before the join, the old model's own path is kept
+    # under a new number (an alias), rows as written, so that `realias` can leave the old boundaries where they were.
+    changed = {p for p, c in turn.items() if _angle(c) > 1e-7 and p in os_} | {p for p in hung if source.get(p, p) != p and p in os_}
+    grew = True
+    while grew:
+        grew = False
+        for m, blocks in ob.items():
+            if m not in changed and any(r.fixed in changed for b in blocks for r in b if r.time >= age):
+                changed.add(m)
+                grew = True
+    used = set(ys) | set(os_) | {r.fixed for rows in list(ys.values()) + list(os_.values()) for r in rows}
+    alias, k = {}, 99000000
+    for m in sorted(changed):
+        k += 1
+        while k in used:
+            k += 1
+        alias[m] = k
+    for m, a in alias.items():
+        out[a] = [_renumber(r, a, alias.get(r.fixed, r.fixed)) for r in os_[m]]
     made = object.__new__(RotationFile)
     made.paths, made.sequences, made.other, made.model = [], out, list(young.other), None
-    return made, dict(turned={p: _angle(c) for p, c in turn.items()}, not_hung=failed, tangled=tangled)
+    return made, dict(turned={p: _angle(c) for p, c in turn.items()}, not_hung=failed, tangled=tangled, alias=alias)
 
 
 def young_side_differs(young, joined_path, age, times, tol_deg=0.001):
@@ -244,3 +277,24 @@ def cut(features, age, young, gap=0.01):
                 f.set_valid_time(begin, age + gap)
         kept.append(f)
     return kept
+
+
+def realias(features, alias):
+    """The features of the old model put on the numbers that still hold the old model's own paths.
+
+    Hanging a plate onto its young position turns the path of its number, and everything the old model fixes to
+    it before the join turns with it. The crust is meant to; the old model's plate boundaries are not: they
+    would part from their neighbours. `splice` keeps the old paths under the numbers in `alias`; this gives
+    those numbers to the features of the old model (in place). Returns how many features were changed."""
+    n = 0
+    for f in features:
+        hit = False
+        # a spreading ridge is placed half-way between its left and right plates, not by its own plate number
+        for get, put in ((f.get_reconstruction_plate_id, f.set_reconstruction_plate_id), (f.get_left_plate, f.set_left_plate),
+                         (f.get_right_plate, f.set_right_plate), (f.get_conjugate_plate_id, f.set_conjugate_plate_id)):
+            pid = get(None)
+            if pid in alias:
+                put(alias[pid])
+                hit = True
+        n += hit
+    return n

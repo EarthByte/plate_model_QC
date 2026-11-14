@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from platepatch.rotations import (RotationFile, angle_between, closure, frame_rotations,  # noqa: E402
                                   descendants, largest_difference, patch, reframe, retime, ride, verify)
 
-from platepatch.splice import cut, splice, young_side_differs  # noqa: E402
+from platepatch.splice import cut, realias, splice, young_side_differs  # noqa: E402
 
 TIMES = list(range(0, 101, 10))
 # Africa (701) carries the frame; 101 hangs from Africa; 901 from 101.
@@ -427,6 +427,8 @@ YOUNG = """701 0.0 90.0 0.0 0.0 0 !Africa
 104 30.0 10.0 10.0 5.0 701 !written twice
 900 0.0 90.0 0.0 0.0 701 !carries boundary lines only
 900 100.0 -20.0 100.0 80.0 701 !carries boundary lines only
+960 0.0 90.0 0.0 0.0 701 !a number the old model uses only long before the join
+960 50.0 0.0 0.0 10.0 701 !a number the old model uses only long before the join
 """
 OLD = """701 0.0 90.0 0.0 0.0 0 !Africa
 701 100.0 0.0 0.0 20.0 0 !Africa
@@ -442,6 +444,8 @@ OLD = """701 0.0 90.0 0.0 0.0 0 !Africa
 900 300.0 70.0 0.0 120.0 0 !carries boundary lines only
 950 150.0 0.0 0.0 10.0 0 !an ocean plate of the old model alone
 950 300.0 0.0 0.0 90.0 0 !an ocean plate of the old model alone
+960 200.0 0.0 0.0 10.0 0 !an ocean plate long before the join, its number also in the young file
+960 300.0 0.0 0.0 90.0 0 !an ocean plate long before the join
 203 0.0 90.0 0.0 0.0 101 !a terrane the young model does not divide off
 203 100.0 90.0 0.0 0.0 101 !a terrane: part of the continent after 100 Ma
 203 300.0 45.0 45.0 30.0 101 !a terrane: it moves against the continent before
@@ -474,10 +478,22 @@ def test_two_models_are_joined_in_time():
         assert angle_between(joined.relative(200.0, 900, 0), old.relative(200.0, 900, 0)) < 1e-6   # lines of the old model stay
         assert angle_between(joined.relative(99.0, 900, 0), young.relative(99.0, 900, 0)) < 1e-6
         assert angle_between(joined.relative(200.0, 950, 0), old.relative(200.0, 950, 0)) < 1e-6
+        assert [r.time for r in joined.sequences[960]] == [0.0, 50.0, 200.0, 300.0]                  # both lives of the number are kept
         assert joined.span(103)[1] == 80.0                                                         # a young plate alone ends before the join
         assert all(angle_between(joined.relative(t, 203, 0), young.relative(t, 101, 0)) < 1e-6 for t in (0, 50, 100))    # the terrane rides on its host
         assert angle_between(joined.relative(100.001, 203, 0), young.relative(100.0, 101, 0)) < 0.01                    # and does not jump at the join
         assert angle_between(stage(joined, 203, 101), stage(old, 203, 101)) < 1e-3 and angle_between(stage(old, 203, 101), stage(old, 101, 101)) > 1.0
+        alias = report["alias"]                               # the old model's own paths, for its boundary lines
+        assert set(alias) == {101, 202, 203} and 900 not in alias and 701 not in alias
+        assert all(angle_between(joined.relative(t, alias[m], 0), old.relative(t, m, 0)) < 1e-6 for m in alias for t in (100.5, 150, 200, 300))
+        assert angle_between(joined.relative(200.0, 101, 0), old.relative(200.0, 101, 0)) > 5.0     # while the crust is turned
+        import pygplates
+        line = pygplates.Feature.create_reconstructable_feature(pygplates.FeatureType.gpml_subduction_zone,
+                                                                pygplates.PolylineOnSphere([(0, 0), (0, 10)]), valid_time=(300, 100.01), reconstruction_plate_id=101)
+        assert realias([line], alias) == 1 and line.get_reconstruction_plate_id() == alias[101]
+        ridge = pygplates.Feature.create_tectonic_section(pygplates.FeatureType.gpml_mid_ocean_ridge, pygplates.PolylineOnSphere([(0, 0), (0, 10)]),
+                                                          valid_time=(300, 100.01), left_plate=101, right_plate=900, reconstruction_method="HalfStageRotationVersion3")
+        assert realias([ridge], alias) == 1 and (ridge.get_left_plate(), ridge.get_right_plate()) == (alias[101], 900)   # a ridge lies between its flanks
 
 
 def test_features_are_cut_at_the_join():

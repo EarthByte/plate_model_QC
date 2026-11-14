@@ -176,7 +176,8 @@ place at the join and keeps the older motion of the old model relative to the
 plate it is fixed to. A terrane that only the old model divides off keeps
 its own older path and rides on the young plate that holds it after the join.
 `cut` gives the plate boundaries of each model the side of the join they live
-on.
+on, and `realias` keeps those of the old model on the old model's own paths,
+so that they tile the globe before the join exactly as they did.
 The result is a rotation file and a topology file that plateqc evaluates like
 any other model. `tests/test_platepatch.py` holds its tests (`python
 tests/test_platepatch.py`). It needs `shapely` in addition to the packages
