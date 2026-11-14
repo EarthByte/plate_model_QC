@@ -442,6 +442,9 @@ OLD = """701 0.0 90.0 0.0 0.0 0 !Africa
 900 300.0 70.0 0.0 120.0 0 !carries boundary lines only
 950 150.0 0.0 0.0 10.0 0 !an ocean plate of the old model alone
 950 300.0 0.0 0.0 90.0 0 !an ocean plate of the old model alone
+203 0.0 90.0 0.0 0.0 101 !a terrane the young model does not divide off
+203 100.0 90.0 0.0 0.0 101 !a terrane: part of the continent after 100 Ma
+203 300.0 45.0 45.0 30.0 101 !a terrane: it moves against the continent before
 """
 
 
@@ -449,13 +452,14 @@ def test_two_models_are_joined_in_time():
     """Up to the join the young model comes through untouched (rows out of order included); a plate with crust on
     both sides stands in one place at the join and keeps the older motion of the old model relative to the plate it
     is fixed to, also where the old model numbers it differently and where it has a rotation today; a plate that
-    only carries lines of the old model keeps the old rows; a plate of the old model alone is as it was."""
+    only carries lines of the old model keeps the old rows; a plate of the old model alone is as it was; a terrane that
+    only the old model divides off rides on its host after the join and keeps its own older motion."""
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         (tmp / "young.rot").write_text(YOUNG)
         (tmp / "old.rot").write_text(OLD)
         young, old = RotationFile(tmp / "young.rot"), RotationFile(tmp / "old.rot")
-        made, report = splice(young, old, 100.0, hung=[701, 101, 102], source={102: 202})
+        made, report = splice(young, old, 100.0, hung=[701, 101, 102], source={102: 202}, host={203: 101})
         made.write(tmp / "joined.rot")
         joined = RotationFile(tmp / "joined.rot")
         assert young_side_differs(young, tmp / "joined.rot", 100.0, [0, 10, 20, 35, 50, 60, 70, 80, 99.9]) == []
@@ -471,6 +475,9 @@ def test_two_models_are_joined_in_time():
         assert angle_between(joined.relative(99.0, 900, 0), young.relative(99.0, 900, 0)) < 1e-6
         assert angle_between(joined.relative(200.0, 950, 0), old.relative(200.0, 950, 0)) < 1e-6
         assert joined.span(103)[1] == 80.0                                                         # a young plate alone ends before the join
+        assert all(angle_between(joined.relative(t, 203, 0), young.relative(t, 101, 0)) < 1e-6 for t in (0, 50, 100))    # the terrane rides on its host
+        assert angle_between(joined.relative(100.001, 203, 0), young.relative(100.0, 101, 0)) < 0.01                    # and does not jump at the join
+        assert angle_between(stage(joined, 203, 101), stage(old, 203, 101)) < 1e-3 and angle_between(stage(old, 203, 101), stage(old, 101, 101)) > 1.0
 
 
 def test_features_are_cut_at_the_join():
