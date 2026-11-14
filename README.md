@@ -148,41 +148,6 @@ rebuilt by Rodriguez Corcho & Zahirovic 2026 inside a global model, read from th
 Zenodo record 10.5281/zenodo.21809464 under `data/plate_models/Corcho2026/`). The two PALEOMAP models have a hybrid frame, tied to hot
 spots for 0-95 Ma and paleomagnetic before, declared with `frame_intervals`.
 
-## platepatch (in development)
-
-The folder `platepatch/` holds a second package, the first part of a workflow
-that builds revised plate models and judges them with plateqc. It takes a group
-of plates from a donor model and lays it into a base model of the same lineage:
-`rotations` works out which plates have to travel together and verifies that no
-other plate moves; `insert` and `patch` cut the new plates into the plate
-boundaries of the base over a span of ages, keeping every untouched section of
-the base as it is written and reporting each decision; `kinematics` names the
-new boundaries, type and subduction polarity, after the motion of the plates.
-It also takes a boundary out: `merge` lets one plate take in another over a
-span of ages, and `rotations.ride` makes a plate move with another from a
-given age back while every plate that hangs from it keeps its own motion.
-`reverse` turns a subduction zone round where the geological record has the
-other plate going down: the line changes polarity and carrier and lies at the
-other margin of the ocean until the ocean has closed, and a neighbouring
-boundary that then stops short of it is drawn out to meet it.
-`rotations.retime` runs a motion earlier: the path a plate takes between two
-ages is taken between an older pair instead and the plate holds its place
-afterwards, for a basin that the geological record closes earlier than the
-model does.
-`splice` joins two models in time: every plate keeps the rotations of the
-young model up to the join, exactly as that model has them, and takes those of
-the old model before it; a plate that holds crust on both sides stands in one
-place at the join and keeps the older motion of the old model relative to the
-plate it is fixed to. A terrane that only the old model divides off keeps
-its own older path and rides on the young plate that holds it after the join.
-`cut` gives the plate boundaries of each model the side of the join they live
-on, and `realias` keeps those of the old model on the old model's own paths,
-so that they tile the globe before the join exactly as they did.
-The result is a rotation file and a topology file that plateqc evaluates like
-any other model. `tests/test_platepatch.py` holds its tests (`python
-tests/test_platepatch.py`). It needs `shapely` in addition to the packages
-plateqc needs.
-
 ## Output of a run
 
 | File | Content |
