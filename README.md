@@ -169,6 +169,11 @@ boundary that then stops short of it is drawn out to meet it.
 ages is taken between an older pair instead and the plate holds its place
 afterwards, for a basin that the geological record closes earlier than the
 model does.
+`splice` joins two models in time: every plate keeps the rotations of the
+young model up to the join, exactly as that model has them, and takes those of
+the old model before it; a plate that holds crust on both sides stands in one
+place at the join and keeps the older motion of the old model relative to the
+plate it is fixed to.
 The result is a rotation file and a topology file that plateqc evaluates like
 any other model. `tests/test_platepatch.py` holds its tests (`python
 tests/test_platepatch.py`). It needs `shapely` in addition to the packages

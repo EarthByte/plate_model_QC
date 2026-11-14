@@ -1,0 +1,199 @@
+"""Two models joined in time: the young model up to an age, the old model before it.
+
+A model that is rebuilt for the younger part of Earth history has to be carried
+back in time by an older one. `splice` joins their rotation files at one age.
+Every plate keeps the young model's rows up to the join, as they are written
+and in the order of the file, and takes the old model's rows before it. A plate
+that holds crust on both sides of the join must not jump there: its older path
+is hung onto the place the young model gives it at the join, by one constant
+rotation applied to all its older rows, so that its motion relative to the
+plate it is fixed to stays what the old model has. Which plates those are, and
+which old plate holds the crust of a young plate where the two models number
+their plates differently, is for the caller to say; every other plate of the
+old model keeps its rows untouched.
+
+Everything is worked out from the rows of the files, down the tree to the spin
+axis. (pygplates returns total rotations relative to the present day, which is
+not what a row holds where a plate has a rotation at 0 Ma.) Rows are never
+sorted: a file is read as GPlates reads it, block by block.
+"""
+from __future__ import annotations
+
+import collections
+
+import numpy as np
+import pygplates
+
+from .rotations import RotationFile, Row
+
+_IDENTITY = pygplates.FiniteRotation.create_identity_rotation()
+
+
+def _rotation(row):
+    return pygplates.FiniteRotation((row.lat, row.lon), np.radians(row.angle))
+
+
+def _blocks(rows):
+    """The rows of one plate as blocks, in file order: consecutive rows fixed to the same plate and growing older.
+    A row that is not older than the row before it begins a new block even where the fixed plate stays (two rows
+    of one age with different rotations are a step in the path, and files are not always in order of age)."""
+    out = []
+    for r in rows:
+        if out and out[-1][0].fixed == r.fixed and r.time > out[-1][-1].time:
+            out[-1].append(r)
+        else:
+            out.append([r])
+    return out
+
+
+def _side(blocks, age, young):
+    """Of the blocks of one plate, the one that holds it just younger (or just older) than `age`, or None."""
+    for b in blocks:
+        times = [r.time for r in b]
+        if young and min(times) < age <= max(times):
+            return b
+        if not young and min(times) <= age < max(times):
+            return b
+    return None
+
+
+def _at(block, age):
+    """The rotation a block holds for `age`: the row of that age, or between its neighbours."""
+    for r in block:
+        if r.time == age:
+            return _rotation(r), r
+    below = max((r for r in block if r.time < age), key=lambda r: r.time)
+    above = min((r for r in block if r.time > age), key=lambda r: r.time)
+    return pygplates.FiniteRotation.interpolate(_rotation(below), _rotation(above), below.time, above.time, age), None
+
+
+def _row(pid, time, rotation, fixed, comment):
+    lat, lon, angle = (90.0, 0.0, 0.0) if rotation.represents_identity_rotation() else rotation.get_lat_lon_euler_pole_and_angle_degrees()
+    # written to eight decimals: a row made at the join stands between two rows of the file, and the usual four
+    # decimals would shift everything that hangs from the plate by a hundred metres
+    text = f"{pid:>7d} {float(time):9.4f} {lat:13.8f} {lon:14.8f} {angle:14.8f} {fixed:>7d} !{comment}"
+    return Row(pid, float(time), lat, lon, angle, fixed, comment, text)
+
+
+def _angle(rotation):
+    return 0.0 if rotation.represents_identity_rotation() else abs(float(np.degrees(rotation.get_euler_pole_and_angle()[1])))
+
+
+def splice(young, old, age, hung=(), source=None):
+    """The rotations of `young` up to `age` (Ma) and of `old` before it, as a new RotationFile.
+
+    `hung` lists the plates that hold crust on both sides of the join: their older path is turned by one
+    constant rotation so that they stand, just before the join, where the young model has them at the join.
+    `source` maps such a plate to the plate of the old model whose path it takes (default: the plate of the
+    same number). A plate of both models that is not listed takes the old rows as they are; a plate of the
+    old model alone keeps all its rows; a plate of the young model alone ends at the join.
+
+    Returns (file, report). The report holds, by plate: `turned` (the angle in degrees by which the older
+    path of a hung plate was turned; 0 where the two models agree at the join), `not_hung` (hung plates
+    that could not be hung, with the reason) and `tangled` (plates for which the young file holds two blocks
+    of rows on one fixed plate for the same ages; they are closed at the join with what the model gives
+    there, which is exact where plate and fixed plate have no rotation at the present day)."""
+    age = float(age)
+    source = {int(k): int(v) for k, v in (source or {}).items()}
+    hung = {int(p) for p in hung}
+    ys, os_ = young.sequences, old.sequences
+    note = f" joined at {age:g} Ma (platepatch.splice)"
+    at_join, before_join, turn, failed, tangled = {0: _IDENTITY}, {0: _IDENTITY}, {}, {}, []
+    yb = {p: _blocks(rows) for p, rows in ys.items()}       # read once: a block is found again by being the same list
+    ob = {p: _blocks(rows) for p, rows in os_.items()}
+
+    def young_place(p):
+        """Plate p at the join as the young rows have it, down the tree."""
+        if p not in at_join:
+            at_join[p] = None
+            block = _side(yb.get(p, []), age, young=True)
+            if block is not None and young_place(block[0].fixed) is not None:
+                at_join[p] = young_place(block[0].fixed) * _at(block, age)[0]
+        return at_join[p]
+
+    def old_block(p):
+        q = source.get(p, p) if p in hung else p
+        return _side(ob.get(q, []), age, young=False)
+
+    def old_place(p):
+        """Plate p just before the join in the joined file, down the tree; fills `turn` for hung plates."""
+        if p not in before_join:
+            before_join[p] = None
+            block = old_block(p)
+            if block is not None and old_place(block[0].fixed) is not None:
+                as_written = old_place(block[0].fixed) * _at(block, age)[0]
+                if p in hung and young_place(p) is not None:
+                    turn[p] = as_written.get_inverse() * young_place(p)
+                    before_join[p] = young_place(p)
+                else:
+                    before_join[p] = as_written
+        return before_join[p]
+
+    out = collections.OrderedDict()
+    for p in list(ys) + [q for q in os_ if q not in ys]:
+        if p not in ys:                                     # a plate of the old model alone
+            out[p] = list(os_[p])
+            continue
+        rows = []
+        spans = [(b[0].fixed, min(r.time for r in b), max(r.time for r in b)) for b in yb[p]]
+        twice = any(f1 == f2 and lo1 < hi2 and lo2 < hi1 for i, (f1, lo1, hi1) in enumerate(spans) for f2, lo2, hi2 in spans[i + 1:])
+        if twice:                                           # two blocks on one fixed plate for the same ages: GPlates reads
+            tangled.append(p)                               # them as one path, so the row at the join is what the model gives
+        head, tail, reached = [], [], False               # rows up to and including the first block that reaches the join; rows after it
+        for b in yb[p]:                                     # every block that reaches the join is closed there
+            part = [r for r in b if r.time < age]
+            if min(r.time for r in b) < age <= max(r.time for r in b):
+                rotation, as_is = _at(b, age)
+                if twice and as_is is None:
+                    given = young.model.get_rotation(age, p, fixed_plate_id=b[0].fixed, use_identity_for_missing_plate_ids=False)
+                    rotation = rotation if given is None else given
+                part.append(as_is if as_is is not None else _row(p, age, rotation, b[0].fixed, note))
+                (tail if reached else head).extend(part)
+                reached = True
+            else:
+                (tail if reached else head).extend(part)
+        older = []                                          # the old model's rows: they follow the block that reaches the join,
+        block = old_block(p)                                # so that no younger block of the file is read on into them
+        if p in hung and (block is None or young_place(p) is None or old_place(p) is None):
+            failed[p] = "no rotation at the join in the " + ("old" if block is None else "young" if young_place(p) is None else "old model down to the spin axis")
+        if block is not None:
+            old_place(p)
+            c = turn.get(p)
+            q = source.get(p, p) if p in hung else p
+            for b in ob[q]:
+                if min(r.time for r in b) <= age < max(r.time for r in b):
+                    rotation, as_is = _at(b, age)
+                    if c is None and as_is is not None and q == p:
+                        older.append(as_is)
+                    else:
+                        older.append(_row(p, age, rotation if c is None else rotation * c, b[0].fixed, note))
+                for r in b:
+                    if r.time > age:
+                        older.append(r if (c is None and q == p) else _row(p, r.time, _rotation(r) if c is None else _rotation(r) * c, r.fixed, r.comment + note))
+        rows = head + older + tail
+        out[p] = rows
+    made = object.__new__(RotationFile)
+    made.paths, made.sequences, made.other, made.model = [], out, list(young.other), None
+    return made, dict(turned={p: _angle(c) for p, c in turn.items()}, not_hung=failed, tangled=tangled)
+
+
+def young_side_differs(young, joined_path, age, times, tol_deg=0.001):
+    """Plates that the joined file puts elsewhere than the young model at any of `times` (all younger than the
+    join): [(plate, time, degrees)]. An empty list is the proof that the young model came through untouched."""
+    joined = pygplates.RotationModel(str(joined_path))
+    out = []
+    for p, rows in young.sequences.items():
+        lo, hi = min(r.time for r in rows), max(r.time for r in rows)
+        for t in times:
+            if not (lo <= t <= hi and t < age):
+                continue
+            a = young.model.get_rotation(float(t), p, use_identity_for_missing_plate_ids=False)
+            b = joined.get_rotation(float(t), p, use_identity_for_missing_plate_ids=False)
+            if a is None or b is None:
+                if (a is None) != (b is None):
+                    out.append((p, t, float("nan")))
+                continue
+            d = _angle(a * b.get_inverse())
+            if d > tol_deg:
+                out.append((p, t, d))
+    return out

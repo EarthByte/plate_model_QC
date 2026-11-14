@@ -12,7 +12,9 @@ insert      the plates laid into the plate boundaries of the base at one age
 patch       the same over a span of ages, written as time slices
 merge       a boundary retired: one plate takes in another over a span of ages
 reverse     a subduction zone reversed: the other plate goes down
+splice      two models joined in time: the young one up to an age, the old one
+            before it, with no plate jumping at the join
 kinematics  boundary type and subduction polarity from the motion of the plates
 topology    the section lists of two models compared
 """
-__version__ = "0.3.0"
+__version__ = "0.4.0"
