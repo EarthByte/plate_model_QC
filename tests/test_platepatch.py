@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from platepatch.rotations import (RotationFile, angle_between, closure, frame_rotations,  # noqa: E402
                                   descendants, largest_difference, patch, reframe, retime, ride, verify)
 
-from platepatch.splice import splice, young_side_differs  # noqa: E402
+from platepatch.splice import cut, splice, young_side_differs  # noqa: E402
 
 TIMES = list(range(0, 101, 10))
 # Africa (701) carries the frame; 101 hangs from Africa; 901 from 101.
@@ -471,6 +471,26 @@ def test_two_models_are_joined_in_time():
         assert angle_between(joined.relative(99.0, 900, 0), young.relative(99.0, 900, 0)) < 1e-6
         assert angle_between(joined.relative(200.0, 950, 0), old.relative(200.0, 950, 0)) < 1e-6
         assert joined.span(103)[1] == 80.0                                                         # a young plate alone ends before the join
+
+
+def test_features_are_cut_at_the_join():
+    """Of the young model a feature lives up to the join, of the old model before it; none lives on both sides, and
+    every feature keeps its ID."""
+    import pygplates
+
+    def feature(begin, end):
+        f = pygplates.Feature.create_reconstructable_feature(pygplates.FeatureType.gpml_unclassified_feature,
+                                                             pygplates.PolylineOnSphere([(0, 0), (0, 10)]), valid_time=(begin, end))
+        return f
+
+    spans = [(50, 0), (150, 60), (300, 100), (300, 200), (pygplates.GeoTimeInstant.create_distant_past(), 90)]
+    young, old = [feature(b, e) for b, e in spans], [feature(b, e) for b, e in spans]
+    ids = [f.get_feature_id().get_string() for f in young]
+    kept = cut(young, 100.0, young=True)
+    assert [f.get_feature_id().get_string() for f in kept] == [ids[0], ids[1], ids[4]]
+    assert [f.get_valid_time() for f in kept] == [(50.0, 0.0), (100.0, 60.0), (100.0, 90.0)]
+    kept = cut(old, 100.0, young=False)
+    assert [f.get_valid_time()[1] for f in kept] == [100.01, 100.01, 200.0, 100.01] and kept[0].get_valid_time()[0] == 150.0
 
 
 if __name__ == "__main__":

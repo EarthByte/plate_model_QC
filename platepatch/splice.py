@@ -12,6 +12,9 @@ which old plate holds the crust of a young plate where the two models number
 their plates differently, is for the caller to say; every other plate of the
 old model keeps its rows untouched.
 
+`cut` does the same for the features: those of the young model live up to the
+join, those of the old model before it.
+
 Everything is worked out from the rows of the files, down the tree to the spin
 axis. (pygplates returns total rotations relative to the present day, which is
 not what a row holds where a plate has a rotation at 0 Ma.) Rows are never
@@ -197,3 +200,28 @@ def young_side_differs(young, joined_path, age, times, tol_deg=0.001):
             if d > tol_deg:
                 out.append((p, t, d))
     return out
+
+
+def cut(features, age, young, gap=0.01):
+    """The features of one side of a join, each made to live on its side only.
+
+    Of the young model (`young` true) a feature that ends before the join is kept and begins at the join at the
+    earliest; of the old model a feature that begins before the join is kept and ends `gap` Myr before it, so
+    that at the age of the join itself only the young model is resolved. A feature that lives wholly on the
+    other side is left out. The features are changed in place and keep their IDs: plate polygons name their
+    boundary lines by ID. Returns the list of those kept."""
+    kept = []
+    for f in features:
+        begin, end = f.get_valid_time()
+        if young:
+            if end >= age:
+                continue
+            if begin > age:
+                f.set_valid_time(age, end)
+        else:
+            if begin <= age + gap:
+                continue
+            if end < age + gap:
+                f.set_valid_time(begin, age + gap)
+        kept.append(f)
+    return kept

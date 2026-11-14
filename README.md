@@ -173,7 +173,8 @@ model does.
 young model up to the join, exactly as that model has them, and takes those of
 the old model before it; a plate that holds crust on both sides stands in one
 place at the join and keeps the older motion of the old model relative to the
-plate it is fixed to.
+plate it is fixed to. Its `cut` gives the plate boundaries of each model the
+side of the join they live on.
 The result is a rotation file and a topology file that plateqc evaluates like
 any other model. `tests/test_platepatch.py` holds its tests (`python
 tests/test_platepatch.py`). It needs `shapely` in addition to the packages
