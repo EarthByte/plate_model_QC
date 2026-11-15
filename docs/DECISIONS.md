@@ -322,3 +322,21 @@ changed here first and in the code second.
     where the two differed, the difference would be the coarser model. The
     code reads any model given as depth slices (decision 29), which is for a
     successor of REVEAL, not for a vote.
+
+49. **A boundary has the kind of the section its plate polygon is built from.**
+    Type, name, feature ID and polarity of a boundary point are read from the
+    section of the polygon. Where that section is a topological line, pyGPlates
+    reports the piece of the line the point lies on as the boundary feature,
+    often an unclassified point; read from the piece, a trench or a ridge drawn
+    as a topological line through points would count as no trench and no
+    ridge, and the criteria that need trenches (arc magmatism, arc zircon,
+    trench migration, driving forces, slabs) would not see it. For a trench
+    that is a topological line the overriding plate is taken from pyGPlates
+    (`get_overriding_and_subducting_plates`) and looked up on either side of
+    the point, because a piece of such a line can run against the direction the
+    line is stored in. What is at stake, measured: read from the pieces,
+    Muller2025 would lack 10,042 of its 70,598 km of trench at 80 Ma and 6,129
+    of 71,030 km at 20 Ma, Corcho2026 1,908 of 70,212 km at 80 Ma and 9,577 of
+    79,438 km at 20 Ma (at 150 Ma neither would lack any), and a model whose
+    arcs are drawn as topological lines would be scored as if it had no
+    subduction there.

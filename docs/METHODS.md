@@ -19,6 +19,12 @@ relative velocity of those plates resolved into a boundary-normal component
 (positive for convergence) and a boundary-parallel component, the velocity of
 the boundary itself, and the length of boundary it represents. For subduction
 zones the polarity gives the overriding and the subducting side.
+A boundary can be drawn as a topological line, a line strung through points
+or line pieces that ride on different plates. Its type, name and polarity are
+then those of the line, not of the piece a point happens to lie on, and for a
+trench the overriding plate is the one pyGPlates finds on either side of the
+point (a piece of a topological line can run against the direction the line
+is stored in).
 
 *Global grid.* 20,000 nodes of a Fibonacci lattice, each representing the same
 area (about 25,500 km²). Each node carries the plate that contains it, its

@@ -45,6 +45,53 @@ def _plate_of(loc):
     return np.nan, "", False
 
 
+def _kind_of(stat, cache):
+    """(feature type, name, feature ID, polarity) of the boundary a point lies on.
+
+    The kind of a boundary is that of the section the plate polygon is built from. Where that section
+    is a topological line, pygplates hands out the piece of the line the point lies on as
+    `boundary_feature`, often an unclassified point or line: a trench or a ridge drawn as a topological
+    line would be read as no trench and no ridge. `cache` is a dict kept for one table."""
+    feat = stat.shared_sub_segment.get_feature()
+    # keyed by feature ID: Python wrappers are temporaries, so id() is not unique
+    key = feat.get_feature_id().get_string()
+    if key not in cache:
+        is_line = feat.get_topological_geometry() is not None
+        if not is_line:
+            feat = stat.boundary_feature
+        ftype = feat.get_feature_type().get_name()
+        pol = ""
+        if feat.get_feature_type() == _SZ:
+            pol = feat.get_enumeration(pygplates.PropertyName.gpml_subduction_polarity) or "Missing"
+        cache[key] = (ftype, feat.get_name() or "", feat.get_feature_id().get_string(), pol, is_line)
+    ftype, fname, fid, pol, is_line = cache[key]
+    if is_line and ftype == "SubductionZone":
+        pol = _polarity_on_line(stat, pol)
+    return ftype, fname, fid, pol
+
+
+def _polarity_on_line(stat, polarity):
+    """Polarity of a trench that is a topological line, in the sense of the table: 'Left' where the
+    overriding plate is the plate on the left of the boundary at this point.
+
+    The polarity stored with a topological line refers to the direction of the line as a whole, and a
+    piece of it can run the other way. pygplates knows which of the two plates overrides; that plate is
+    looked up on either side of the point. The stored polarity is kept where pygplates cannot tell
+    (the stretch is not shared by exactly two plates)."""
+    try:
+        plates = stat.shared_sub_segment.get_overriding_and_subducting_plates()
+    except Exception:
+        plates = None
+    if not plates:
+        return polarity
+    over = plates[0].get_feature().get_feature_id()
+    for side, loc in (("Left", stat.left_plate), ("Right", stat.right_plate)):
+        topology = loc.located_in_resolved_boundary() or loc.located_in_resolved_network()
+        if topology is not None and topology.get_feature().get_feature_id() == over:
+            return side
+    return polarity
+
+
 class Snap:
     """State of a plate model at one reconstruction time.
 
@@ -131,17 +178,7 @@ class Snap:
         rows = []
         feat_cache = {}
         for s in stats:
-            feat = s.boundary_feature
-            # keyed by feature ID: Python wrappers are temporaries, so id() is not unique
-            key = feat.get_feature_id().get_string()
-            if key not in feat_cache:
-                ftype = feat.get_feature_type().get_name()
-                pol = ""
-                if feat.get_feature_type() == _SZ:
-                    pol = feat.get_enumeration(
-                        pygplates.PropertyName.gpml_subduction_polarity) or "Missing"
-                feat_cache[key] = (ftype, feat.get_name() or "", key, pol)
-            ftype, fname, fid, pol = feat_cache[key]
+            ftype, fname, fid, pol = _kind_of(s, feat_cache)
             lp, ln, lnet = _plate_of(s.left_plate)
             rp, rn, rnet = _plate_of(s.right_plate)
             x, y, z = s.boundary_point.to_xyz()

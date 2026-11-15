@@ -513,6 +513,56 @@ def test_an_overlap_of_the_polygon_file_is_not_charged():
     assert (1, 2) in moved and np.nanmax(depth) > 300                  # after 10 degrees of relative motion: charged
 
 
+def test_a_trench_drawn_as_a_topological_line_is_read_as_a_trench():
+    """Two plates share a boundary that is a topological line through three unclassified points, a
+    trench with the plate on its left overriding. The boundary table must take kind, name and polarity
+    from the line; pygplates hands out the points of the line as the boundary feature."""
+    import math
+    import pygplates
+    from plateqc.snapshot import _kind_of
+
+    def feature(kind, geometry, plate, name):
+        f = pygplates.Feature(kind)
+        f.set_geometry(geometry); f.set_reconstruction_plate_id(plate); f.set_name(name); f.set_valid_time(100.0, 0.0)
+        return f
+
+    unclassified = pygplates.FeatureType.gpml_unclassified_feature
+    points = [feature(unclassified, pygplates.PointOnSphere(lat, 0.0), 1, "") for lat in (10.0, 0.0, -10.0)]
+    west = feature(unclassified, pygplates.PolylineOnSphere([(-10, 0), (-10, -20), (10, -20), (10, 0)]), 1, "west")
+    east = feature(unclassified, pygplates.PolylineOnSphere([(-10, 0), (-10, 20), (10, 20), (10, 0)]), 2, "east")
+    trench = pygplates.Feature(pygplates.FeatureType.gpml_subduction_zone)
+    trench.set_topological_geometry(pygplates.GpmlTopologicalLine([pygplates.GpmlTopologicalSection.create(p) for p in points]))
+    trench.set_name("the trench"); trench.set_valid_time(100.0, 0.0)
+    trench.set_enumeration(pygplates.PropertyName.gpml_subduction_polarity, "Left")
+    plates = []
+    for plate, side in ((1, west), (2, east)):
+        f = pygplates.Feature(pygplates.FeatureType.gpml_topological_closed_plate_boundary)
+        f.set_topological_geometry(pygplates.GpmlTopologicalPolygon([
+            pygplates.GpmlTopologicalSection.create(trench, topological_geometry_type=pygplates.GpmlTopologicalPolygon),
+            pygplates.GpmlTopologicalSection.create(side)]))
+        f.set_reconstruction_plate_id(plate); f.set_name(f"plate {plate}"); f.set_valid_time(100.0, 0.0)
+        plates.append(f)
+    turn = pygplates.FiniteRotation((90.0, 0.0), math.radians(5.0))
+    rotations = [pygplates.Feature.create_total_reconstruction_sequence(0, plate, pygplates.GpmlIrregularSampling([
+        pygplates.GpmlTimeSample(pygplates.GpmlFiniteRotation(pygplates.FiniteRotation.create_identity_rotation()), 0.0),
+        pygplates.GpmlTimeSample(pygplates.GpmlFiniteRotation(turn if plate == 1 else pygplates.FiniteRotation.create_identity_rotation()), 100.0)]))
+        for plate in (1, 2)]
+    snapshot = pygplates.TopologicalSnapshot(points + [west, east, trench] + plates, pygplates.RotationModel(rotations), 0.0)
+    stats = snapshot.calculate_plate_boundary_statistics(math.radians(1.0))
+    on_line = [s for s in stats if abs(s.boundary_point.to_lat_lon()[1]) < 1e-6 and abs(s.boundary_point.to_lat_lon()[0]) < 9.9]
+    assert len(on_line) >= 10
+    cache = {}
+    for s in on_line:
+        assert s.boundary_feature.get_feature_type() == unclassified        # what pygplates hands out
+        kind, name, fid, polarity = _kind_of(s, cache)
+        assert (kind, name) == ("SubductionZone", "the trench") and fid == trench.get_feature_id().get_string()
+        over = (s.left_plate if polarity == "Left" else s.right_plate).located_in_resolved_boundary()
+        assert polarity in ("Left", "Right") and over.get_feature().get_reconstruction_plate_id() == 2
+    for s in stats:                                      # a plain section keeps its own kind and name
+        if s not in on_line and abs(abs(s.boundary_point.to_lat_lon()[1]) - 20.0) < 1e-6:
+            assert _kind_of(s, cache)[:2] in (("UnclassifiedFeature", "west"), ("UnclassifiedFeature", "east"))
+
+
 def test_paleomagnetic_frame_through_one_plate():
     """With `via_plate_id` the companion file supplies the motion of that plate only: a plate
     the companion does not know keeps the model's own motion relative to it."""
