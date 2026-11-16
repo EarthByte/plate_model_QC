@@ -725,16 +725,17 @@ the lettering checks of all figures pass in every run.
 
 | Model | Range (Ma) | Times | Criteria scored | Run time | Mean Q |
 |---|---|---|---|---|---|
-| Cao2024 | 0-1800 | 1801 | 14 | 301 s | 0.950 |
-| Muller2025 | 0-1800 | 1801 | 18 | 305 s | 0.949 |
-| Muller2022 | 0-1000 | 1001 | 18 | 224 s | 0.938 |
-| Merdith2021 | 0-1000 | 1001 | 14 | 224 s | 0.944 |
-| Domeier2014 | 250-410 | 161 | 17 | 91 s | 0.757 |
-| ScoteseWright2018, rotation only | 0-540 | 541 | 6 | 44 s | 0.974 |
-| Scotese2016, rotation only | 0-750 | 751 | 6 | 49 s | 0.968 |
-| TorsvikCocks2017, rotation only | 0-540 | 541 | 6 | 128 s | 0.957 |
-| Wu2024, rotation only | 0-540 | 541 | 5 | 81 s | 0.964 |
-| Li2008, rotation only | 530-1100 | 571 | 5 | 40 s | 0.936 |
+| Cao2024 | 0-1800 | 1801 | 14 | 328 s | 0.950 |
+| Muller2025 | 0-1800 | 1801 | 18 | 339 s | 0.949 |
+| Muller2022 | 0-1000 | 1001 | 18 | 251 s | 0.938 |
+| Merdith2021 | 0-1000 | 1001 | 14 | 254 s | 0.945 |
+| Domeier2014 | 250-410 | 161 | 17 | 125 s | 0.757 |
+| Corcho2026 | 0-410 | 411 | 18 | 353 s | 0.956 |
+| ScoteseWright2018, rotation only | 0-540 | 541 | 6 | 56 s | 0.974 |
+| Scotese2016, rotation only | 0-750 | 751 | 6 | 53 s | 0.968 |
+| TorsvikCocks2017, rotation only | 0-540 | 541 | 6 | 122 s | 0.957 |
+| Wu2024, rotation only | 0-540 | 541 | 5 | 76 s | 0.964 |
+| Li2008, rotation only | 530-1100 | 571 | 5 | 39 s | 0.936 |
 
 The models in a mantle frame are scored on four criteria more than the
 others, driving forces among them, so their mean Q is not comparable with
@@ -746,7 +747,7 @@ issues and in nothing else, far below the third decimal of Q.
 
 The five full-plate models evaluated with `--continents-only` (five to six
 criteria): Cao2024 0.972, Muller2025 0.974, Muller2022 0.969, Merdith2021
-0.965, Domeier2014 0.948; they take 39 to 138 s.
+0.965, Domeier2014 0.948; they take 42 to 139 s.
 
 The subduction zones distributed with Domeier2014 carry no polarity, so its
 topology criterion scores 0 and trench migration cannot be evaluated; on
@@ -766,7 +767,7 @@ Mean scores of the criteria shared by seven of the models:
 
 Cao2024 and Muller2025 are a like-for-like pair. Where they differ beyond the
 frame, the plate boundaries differ: topology scores 0.975 and 0.998, arc
-magmatism 0.646 and 0.611, igneous zircon 0.678 and 0.650, and the lowest
+magmatism 0.646 and 0.611, igneous zircon 0.680 and 0.652, and the lowest
 quality factor on the criteria the two share is 0.73 at 1368 Ma in Cao2024
 against 0.89 at 571 Ma in Muller2025. The low in Cao2024 is one defect: between 1380 and 1341 Ma two
 plate polygons (plates 911001 and 201) cover the same 10% of the surface.
@@ -775,7 +776,7 @@ plate polygons (plates 911001 and 201) cover the same 10% of the surface.
 Cao2024 that basis is 14 criteria and 1801 times: the quality factor is 0.955
 against 0.950, with the lowest window at 0.893 (571 Ma) against 0.729
 (1368 Ma). On the 14 criteria and 1001 times shared by Cao2024, Muller2025,
-Muller2022 and Merdith2021 the four lie between 0.944 and 0.948.
+Muller2022 and Merdith2021 the four lie between 0.945 and 0.948.
 
 The models cover different time ranges, so the columns are not a ranking.
 In Cao2024 545 igneous zircons (3.6% of that compilation) could not be
@@ -827,25 +828,31 @@ less.
 Corcho2026 (Rodriguez Corcho & Zahirovic, 2026) rebuilds the western margin
 of North America for 410-0 Ma, with intra-oceanic arcs and back-arc basins
 outboard of the continent, inside the global model of Zahirovic et al. (2022).
-It carries 12,000-34,000 km more trench than Muller2022 at 100-400 Ma, all of
-it with polarity. Evaluated at the same 10 Myr steps, with its own present-day
-polygons assigning the data:
+It carries more trench than Muller2022 at every time from 100 to 400 Ma,
+16,000 km in the median and up to 31,000 km, all of it with polarity.
+Evaluated at 1 Myr steps, with its own present-day polygons assigning the
+data, against Muller2022 at the same times:
 
 | Criterion | Muller2022, 0-250 Ma | Corcho2026, 0-250 Ma | Muller2022, 260-410 Ma | Corcho2026, 260-410 Ma |
 |---|---|---|---|---|
-| Boundary kinematics | 0.949 | 0.940 | 0.853 | 0.911 |
-| Topology | 0.953 | 0.986 | 0.998 | 0.978 |
-| Arc magmatism | 0.851 | 0.849 | 0.440 | 0.490 |
-| Igneous zircon | 0.719 | 0.687 | 0.653 | 0.726 |
-| Detrital zircon | 0.903 | 0.906 | 0.812 | 0.845 |
-| Driving forces | 0.951 | 0.938 | 0.869 | 0.877 |
-| Trench migration | 0.921 | 0.904 | 0.831 | 0.850 |
-| Seafloor spreading | 0.962 | 0.980 | | |
+| Boundary kinematics | 0.951 | 0.945 | 0.852 | 0.939 |
+| Topology | 0.974 | 0.986 | 0.988 | 0.976 |
+| Arc magmatism | 0.856 | 0.863 | 0.550 | 0.539 |
+| Igneous zircon | 0.791 | 0.761 | 0.766 | 0.822 |
+| Detrital zircon | 0.900 | 0.906 | 0.833 | 0.841 |
+| Metamorphism | 0.902 | 0.877 | 0.618 | 0.509 |
+| Ophiolites | 0.914 | 0.884 | 0.731 | 0.726 |
+| Driving forces | 0.946 | 0.939 | 0.854 | 0.922 |
+| Trench migration | 0.928 | 0.908 | 0.844 | 0.857 |
+| Seafloor spreading | 0.955 | 0.974 | | |
+| Quality factor Q | 0.964 | 0.964 | 0.926 | 0.943 |
 
-The two models are level at 0-250 Ma. At 260-410 Ma Corcho2026 scores higher
-on the kinematics of its plate boundaries and on every criterion that holds
-the subduction zones against arc rocks and zircon ages. The global models beneath
-the two differ as well, so the table compares two models, not one margin.
+The two models are level at 0-250 Ma. At 260-410 Ma Corcho2026 has the higher
+quality factor: the kinematics of its plate boundaries, the driving forces and
+trench migration score higher, and so do the two zircon criteria; arc
+magmatism and ophiolites are level, metamorphism and topology score lower. The
+global models beneath the two differ as well, so the table compares two
+models, not one margin.
 
 Chen, Y.-W., Wu, J., Bunge, H.-P., Stotz, I., Robl, G. & Schuberth, B.S.A.
 (2025). Tomopac2: an unfolded-slab plate reconstruction validated via mantle
