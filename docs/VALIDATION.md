@@ -420,16 +420,17 @@ provinces in the deep mantle. *Geophysical Journal International* 167,
 
 ## Seafloor spreading
 
-The isochron set gives 63,545 points on 444 pairs of conjugate isochrons (one
-pair per age and pair of plates) between 5 and 180 Ma, once the isochrons
-named as synthetic are left out. In Cao2024, Muller2025 and Muller2022, which
-share their ocean-basin rotations, the median distance between the two
-isochrons of a pair at their age is 0.2 km and the 90th percentile 34 km; 96%
-of the pairs lie within 100 km, the tolerated distance, and the score is
-0.976 for all three. The pairs that do not close are few and specific: the
-Pacific-Phoenix isochrons of 121 and 167 Ma (6090 and 1240 km), Sepik and
-Philippine Sea of 55 to 75 Ma (930 to 1980 km), and the Algerian Basin of 13
-to 15 Ma (500 to 700 km). They are listed in the report of each run.
+The isochron set holds 3,109 isochrons of 200 Ma or younger that are not named as synthetic. Tested against the
+present-day age grid of Zahirovic et al. (2022), 1,179 of them lie on ocean floor of their own age (at least half of
+their points on floor, median age difference within 10 Myr); the others were drawn for plates and basins since
+subducted. A pair of conjugate isochrons (one pair per age and pair of plates) is tested if at least one of the two
+is observed: 382 pairs with 44,546 points between 5 and 154 Ma. In Cao2024, Muller2025, Muller2022 and
+Merdith2021, which share their ocean-basin rotations, the median distance between the two isochrons of a pair at
+their age is 0.0 km and the 90th percentile 27 km; 98% of the pairs lie within 100 km, the tolerated
+distance, and the mean score of the pairs is 0.988 for all four. The pairs that do not close are few and specific: the
+Pacific-Phoenix isochrons of 121 Ma (6090 km) and the Algerian Basin of 13 to 15 Ma (500 to 700 km). They are listed
+in the report of each run. With a tolerance of 5 or 20 Myr instead of 10, 372 or 386 pairs are tested and the score
+is the same to the third decimal.
 
 Two choices rest on measurements. Plate IDs: assigning the isochron points to
 plates with the static polygons of Cao2024 reproduces the stored plate ID for
@@ -725,17 +726,17 @@ the lettering checks of all figures pass in every run.
 
 | Model | Range (Ma) | Times | Criteria scored | Run time | Mean Q |
 |---|---|---|---|---|---|
-| Cao2024 | 0-1800 | 1801 | 14 | 328 s | 0.950 |
-| Muller2025 | 0-1800 | 1801 | 18 | 339 s | 0.949 |
+| Cao2024 | 0-1800 | 1801 | 14 | 323 s | 0.950 |
+| Muller2025 | 0-1800 | 1801 | 18 | 338 s | 0.949 |
 | Muller2022 | 0-1000 | 1001 | 18 | 251 s | 0.938 |
-| Merdith2021 | 0-1000 | 1001 | 14 | 254 s | 0.945 |
-| Domeier2014 | 250-410 | 161 | 17 | 125 s | 0.757 |
-| Corcho2026 | 0-410 | 411 | 18 | 353 s | 0.956 |
-| ScoteseWright2018, rotation only | 0-540 | 541 | 6 | 56 s | 0.974 |
-| Scotese2016, rotation only | 0-750 | 751 | 6 | 53 s | 0.968 |
-| TorsvikCocks2017, rotation only | 0-540 | 541 | 6 | 122 s | 0.957 |
-| Wu2024, rotation only | 0-540 | 541 | 5 | 76 s | 0.964 |
-| Li2008, rotation only | 530-1100 | 571 | 5 | 39 s | 0.936 |
+| Merdith2021 | 0-1000 | 1001 | 14 | 251 s | 0.945 |
+| Domeier2014 | 250-410 | 161 | 17 | 96 s | 0.757 |
+| Corcho2026 | 0-410 | 411 | 18 | 317 s | 0.957 |
+| ScoteseWright2018, rotation only | 0-540 | 541 | 6 | 46 s | 0.974 |
+| Scotese2016, rotation only | 0-750 | 751 | 6 | 52 s | 0.968 |
+| TorsvikCocks2017, rotation only | 0-540 | 541 | 6 | 126 s | 0.957 |
+| Wu2024, rotation only | 0-540 | 541 | 5 | 72 s | 0.964 |
+| Li2008, rotation only | 530-1100 | 571 | 5 | 38 s | 0.936 |
 
 The models in a mantle frame are scored on four criteria more than the
 others, driving forces among them, so their mean Q is not comparable with
@@ -747,7 +748,7 @@ issues and in nothing else, far below the third decimal of Q.
 
 The five full-plate models evaluated with `--continents-only` (five to six
 criteria): Cao2024 0.972, Muller2025 0.974, Muller2022 0.969, Merdith2021
-0.965, Domeier2014 0.948; they take 42 to 139 s.
+0.965, Domeier2014 0.948; they take 40 to 136 s.
 
 The subduction zones distributed with Domeier2014 carry no polarity, so its
 topology criterion scores 0 and trench migration cannot be evaluated; on
@@ -844,8 +845,8 @@ data, against Muller2022 at the same times:
 | Ophiolites | 0.914 | 0.884 | 0.731 | 0.726 |
 | Driving forces | 0.946 | 0.939 | 0.854 | 0.922 |
 | Trench migration | 0.928 | 0.908 | 0.844 | 0.857 |
-| Seafloor spreading | 0.955 | 0.974 | | |
-| Quality factor Q | 0.964 | 0.964 | 0.926 | 0.943 |
+| Seafloor spreading | 0.990 | 0.993 | | |
+| Quality factor Q | 0.965 | 0.965 | 0.926 | 0.943 |
 
 The two models are level at 0-250 Ma. At 260-410 Ma Corcho2026 has the higher
 quality factor: the kinematics of its plate boundaries, the driving forces and
