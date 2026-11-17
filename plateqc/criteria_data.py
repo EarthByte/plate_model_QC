@@ -394,7 +394,11 @@ def score_isochrons(model, data, p, times):
 
     The test uses the plate IDs stored with the isochrons, so it applies to
     models that use the same IDs for the oceanic plates. Pairs whose plates
-    have no rotation at the age are left out.
+    have no rotation at the age are left out. Where the data say which
+    isochrons lie on floor of their own age today (column `observed`), a pair
+    is an observation only if one of its two isochrons does: a pair drawn
+    wholly for floor since subducted records the rotations it was drawn with
+    and nothing else (`require_observed_side`, on by default).
 
     Returns (series, issues, table of all pairs)."""
     empty = pd.DataFrame(columns=["time", "score", "n"])
@@ -412,6 +416,8 @@ def score_isochrons(model, data, p, times):
         a, b = g[g["pid"] == lo], g[g["pid"] == hi]
         if len(a) < 2 or len(b) < 2:
             continue                                     # the conjugate is not preserved
+        if "observed" in g and p.get("require_observed_side", True) and not g["observed"].fillna(True).any():
+            continue                                     # neither side lies on floor of its age today
         Ra, Rb = model.rotation(age, lo, model.anchor), model.rotation(age, hi, model.anchor)
         if Ra is None or Rb is None:
             continue

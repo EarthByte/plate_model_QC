@@ -75,6 +75,7 @@ criteria:
     rank: 3
     datasets: [isochrons]
     max_age_myr: 180            # oldest seafloor preserved in the oceans
+    require_observed_side: true # a pair counts only if one of its isochrons lies on floor of its age today
     ok_km: 100                  # distance between conjugate isochrons at their age tolerated
     bad_km: 500                 # ... and counted as a full failure
 
@@ -389,6 +390,12 @@ datasets:
     plate_ids: embedded
     feature_types: [Isochron]
     exclude_name_keywords: [synthetic]      # constructed for subducted seafloor: not observations
+    # an isochron is observed where the present-day age grid has floor of its age; a pair with no observed side
+    # was drawn for floor since subducted and is not tested (decision 50)
+    observed_floor:
+      grid: ../GPlately-pyGMT-tutorials/data/pmm_cache/zahirovic2022/Rasters/AgeGridsUsingIsochronsMantleFrame/Zahirovic_etal_2022-v2_OPT_AgeGrid-0.nc
+      tolerance_myr: 10
+      min_share: 0.5
     spacing_deg: 0.5
     filters:
       - {attribute: conj, min: 1}

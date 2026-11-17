@@ -227,7 +227,15 @@ up to 100 km and 0 from 500 km, and is assigned to the evaluated time nearest
 to its age; the evidence count is the number of pairs. Isochrons older than
 180 Ma and those constructed for subducted seafloor (named as synthetic in
 the file) are not observations and are left out, and an isochron whose
-conjugate has been subducted has no partner and is not tested. The plate IDs
+conjugate has been subducted has no partner and is not tested. The file also
+holds lines drawn for plates and basins since subducted that are not named
+so. Every isochron is therefore tested against a present-day grid of
+seafloor age (that of Zahirovic et al., 2022): it counts as observed where at
+least half of its points lie on ocean floor and the median difference
+between the age of that floor and its own age is within 10 Myr. A pair is an
+observation if at least one of its two isochrons is observed; with one side
+observed it tests the published spreading on the preserved flank, and with
+neither it would only test the rotations the lines were drawn with. The plate IDs
 stored with the isochrons are used, because the lines themselves are the
 edges of the static polygons and cannot be assigned by position. The
 criterion therefore applies to models that use these IDs for the oceanic

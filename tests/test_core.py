@@ -319,6 +319,25 @@ def test_conjugate_isochrons_meet_at_the_ridge():
     assert len(issues) == 1 and abs(issues[0]["loss"] - (1 - series["score"].iloc[0])) < 1e-12
 
 
+def test_isochrons_drawn_for_subducted_floor_are_not_observations():
+    """A pair of which neither isochron lies on floor of its own age today is left out; one observed side is
+    enough; without the column every pair counts (decision 50)."""
+    p = {"datasets": ["iso"], "max_age_myr": 180, "ok_km": 100, "bad_km": 500}
+    data = _isochrons(3.0)
+    data["iso"]["observed"] = False
+    series, issues, tab = criteria_data.score_isochrons(_SpreadModel(), data, p, np.array([20.0]))
+    assert not len(series) and not issues and not len(tab)
+    data["iso"].loc[data["iso"]["pid"] == 1.0, "observed"] = True
+    series, issues, tab = criteria_data.score_isochrons(_SpreadModel(), data, p, np.array([20.0]))
+    assert len(tab) == 1 and len(issues) == 1
+    series, issues, tab = criteria_data.score_isochrons(_SpreadModel(), data, dict(p, require_observed_side=False), np.array([20.0]))
+    assert len(tab) == 1
+    grid = (np.arange(-180.0, 180.5, 1.0), np.arange(-90.0, 90.5, 1.0), np.full((181, 361), np.nan))
+    grid[2][95:106, 190:211] = 20.0                          # floor of 20 Ma at 10-30 E, 5-15 N
+    from plateqc import datasets
+    assert np.allclose(datasets._sample_grid(grid, [20.0, 20.2], [10.0, 9.8]), 20.0) and np.isnan(datasets._sample_grid(grid, [-20.0], [10.0])[0])
+
+
 def test_comparison_uses_what_the_runs_share():
     """A comparison keeps the criteria scored in every run and the times evaluated in every run, and
     gives the common set weights that sum to 1."""

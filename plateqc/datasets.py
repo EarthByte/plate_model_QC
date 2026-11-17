@@ -127,11 +127,20 @@ def _load_gpml_lines(path, dcfg):
     the features that are read and `exclude_name_keywords` leaves out features
     whose name contains one of the keywords (isochrons constructed for
     subducted seafloor are named as synthetic); `line` numbers the features.
-    `filters` can refer to `age` and `conj`."""
+    `filters` can refer to `age` and `conj`.
+
+    With `observed_floor` (`grid`: a present-day grid of seafloor age, already
+    resolved to a path; `tolerance_myr`, `min_share`) every line gets the column
+    `observed`: true where at least `min_share` of its points lie on ocean floor
+    in the grid and the median difference between the age of that floor and the
+    age of the line is within the tolerance. A line that fails lies where no
+    floor of its age exists today: it was constructed for a plate or a basin
+    that has been subducted, whatever it is named."""
     rows = []
     types = set(dcfg.get("feature_types", []))
     skip = [k.lower() for k in dcfg.get("exclude_name_keywords", [])]
     spacing = np.radians(float(dcfg.get("spacing_deg", 0.5)))
+    floor = _floor_age_grid(dcfg["observed_floor"]["grid"]) if dcfg.get("observed_floor") else None
     for i, feat in enumerate(pygplates.FeatureCollection(str(path))):
         if types and feat.get_feature_type().get_name() not in types:
             continue
@@ -148,7 +157,35 @@ def _load_gpml_lines(path, dcfg):
             for pt in geom.to_tessellated(spacing).get_points():
                 lat, lon = pt.to_lat_lon()
                 rows.append(dict(base, lon=lon, lat=lat))
-    return _apply_filters(pd.DataFrame(rows), dcfg)
+    df = pd.DataFrame(rows)
+    if floor is not None and len(df):
+        spec = dcfg["observed_floor"]
+        there = _sample_grid(floor, df["lon"].values, df["lat"].values)
+        df["_floor"], df["_off"] = np.isfinite(there), np.abs(there - df["age"].values)
+        per = df.groupby("line").agg(share=("_floor", "mean"), off=("_off", "median"))
+        ok = (per["share"] >= float(spec.get("min_share", 0.5))) & (per["off"] <= float(spec.get("tolerance_myr", 10.0)))
+        df["observed"] = df["line"].map(ok).astype(bool)
+        df = df.drop(columns=["_floor", "_off"])
+    return _apply_filters(df, dcfg)
+
+
+def _floor_age_grid(path):
+    """A present-day grid of seafloor age as (longitudes, latitudes, ages); no floor is NaN."""
+    import xarray as xr
+    with xr.open_dataset(str(path)) as ds:
+        z = ds[[v for v in ds.data_vars][0]]
+        lon_name = [d for d in z.dims if d.lower() in ("lon", "x", "longitude")][0]
+        lat_name = [d for d in z.dims if d.lower() in ("lat", "y", "latitude")][0]
+        z = z.transpose(lat_name, lon_name)
+        return np.asarray(z[lon_name], float), np.asarray(z[lat_name], float), np.asarray(z.values, float)
+
+
+def _sample_grid(grid, lon, lat):
+    """The value of a regular global grid at the node nearest to each place."""
+    glon, glat, z = grid
+    i = np.clip(np.rint((np.asarray(lat) - glat[0]) / (glat[1] - glat[0])).astype(int), 0, len(glat) - 1)
+    j = np.clip(np.rint(((np.asarray(lon) - glon[0]) % 360.0) / (glon[1] - glon[0])).astype(int), 0, len(glon) - 1)
+    return z[i, j]
 
 
 def _apply_filters(df, dcfg):
@@ -288,6 +325,10 @@ def load_dataset(cfg, name, model):
     path = dataset_path(cfg, name)
     if not Path(path).exists():
         raise FileNotFoundError(f"dataset '{name}': {path} does not exist")
+    if dcfg.get("observed_floor"):                           # the grid is named like a dataset path
+        dcfg = dict(dcfg, observed_floor=dict(dcfg["observed_floor"], grid=resolve_path(cfg, dcfg["observed_floor"]["grid"])))
+        if not Path(dcfg["observed_floor"]["grid"]).exists():
+            raise FileNotFoundError(f"dataset '{name}': {dcfg['observed_floor']['grid']} does not exist")
     df = _LOADERS[dcfg["kind"]](path, dcfg)
     df = _finish(df, name, dcfg, model)
     df.attrs["kind"] = dcfg["kind"]

@@ -340,3 +340,26 @@ changed here first and in the code second.
     79,438 km at 20 Ma (at 150 Ma neither would lack any), and a model whose
     arcs are drawn as topological lines would be scored as if it had no
     subduction there.
+
+50. **A pair of isochrons is an observation only if one of them lies on floor
+    of its own age today.** The isochron set is the input of an age-grid
+    workflow and holds lines for plates and basins since subducted (the
+    Farallon, Izanagi and Phoenix flanks, the back-arc basins of the Tethys,
+    the Proto South China Sea); only some are named synthetic. A pair made
+    of two such lines is met at 0 km by the models of the family it was
+    drawn in and missed by a model that moves those plates otherwise, so it
+    rewarded agreement with one reconstruction and not with the seafloor:
+    nine such pairs (western Tethys back-arc basin, 110-90 Ma; western
+    Meso-Tethys, 180-150 Ma) lowered a model with a revised Tethys from 0.980
+    to 0.907 in this criterion. A name cannot sort them ('Conjugate of ...'
+    is also the name of preserved conjugates). Each isochron is tested
+    against the present-day age grid of Zahirovic et al. (2022): observed if
+    at least half of its points lie on ocean floor and the median age
+    difference is within 10 Myr; a tolerance of 5, 10 or 20 Myr keeps 372,
+    382 or 386 of the 444 pairs of the Muller2025 family. With one side
+    observed a pair is kept: it tests the spreading recorded on the preserved
+    flank. Measured on the benchmark runs of 0.9.4: Cao2024, Merdith2021,
+    Muller2022 and Muller2025 keep 382 of 444 pairs, mean score of the pairs
+    0.976 -> 0.988; Corcho2026 412 of 511, 0.976 -> 0.992; the pairs left out
+    scored 0.90-0.91. The order of the models in this criterion does not
+    change.
