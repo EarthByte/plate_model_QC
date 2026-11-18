@@ -1,0 +1,33 @@
+# Li, Liu & Ernst (2023, Earth-Science Reviews 238, 104336) full-plate model
+# for 2000-540 Ma, scenario Ia (0-90W-0), from the files published with the paper
+# (copied to data/plate_models/Li2023): rotations, plate boundaries and
+# topologies, continental outlines. The model is built in a paleomagnetic
+# frame whose longitude follows the scenario; the anchor is plate 0.
+model:
+  name: Li2023
+  colour: "#999999"             # line colour of this model in comparisons
+  source: files
+  anchor_plate_id: 0
+  frame: paleomag
+  paleomag_anchor_plate_id: 0
+  max_age: 2000
+  rotation_files:
+    - data/plate_models/Li2023/EDRG_90W_2000-540Ma.rot
+  topology_files:
+    - data/plate_models/Li2023/EDRG_topology_90W_2000-540Ma.gpml
+    - data/plate_models/Li2023/EDRG_boundary_90W_2000-540Ma.gpml
+  static_polygons:
+    - data/plate_models/Li2023/Continental_outlines.shp
+  continental_polygons:
+    - data/plate_models/Li2023/Continental_outlines.shp
+
+time:
+  min: 541                      # the topologies end at 540.01 Ma
+  max: 2000
+  step: 1
+
+# The isochron set carries the plate IDs of the EarthByte global models, and no
+# ocean floor of this age is left: the criterion has nothing to test.
+criteria:
+  seafloor_spreading:
+    enabled: false

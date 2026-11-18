@@ -137,7 +137,11 @@ frame gets its paleomagnetic frame from `paleomag_anchor_plate_id` or from the
 rotation file of its companion model (`paleomag_rotation`).
 
 Model files provided: `Cao2024` (plate boundaries, paleomagnetic frame),
-`Muller2025` (its counterpart in a mantle frame, with revised plate boundaries), `Muller2022` (mantle
+`Muller2025` (its counterpart in a mantle frame, with revised plate boundaries), `Zahirovic2022` (plate
+boundaries and deforming networks, mantle frame, 0-410 Ma: the model GPlates ships with, read from the
+files of the plate model manager's record under `data/plate_models/Zahirovic2022/`), `Li2023` and
+`Li2023_Ib` (plate boundaries, 2000-540 Ma: the two scenarios of Li, Liu & Ernst 2023, read from the
+files published with the paper under `data/plate_models/Li2023/`), `Muller2022` (mantle
 frame, 0-1000 Ma), `Merdith2021` (0-1000 Ma) and `Domeier2014` (410-250 Ma);
 `ScoteseWright2018`, `Scotese2016`, `TorsvikCocks2017`, `Li2008` and `Wu2024`
 (rotation only; `Wu2024` is read from the files published with the paper,
