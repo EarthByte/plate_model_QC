@@ -70,6 +70,16 @@ criteria:
     excess_ok_deg: 5            # misfit beyond A95 tolerated
     excess_bad_deg: 25
 
+  declination:
+    enabled: true
+    rank: 3
+    datasets: [gpmdb]           # the poles of the paleolatitude criterion, filtered alike
+    max_abs_lat_deg: 75         # sites nearer the pole than this, in the model or by their pole, are left out
+    min_sites: 3                # site cells a plate needs at a time step
+    min_resultant: 0.8          # how well their declination misfits must agree (length of the mean unit vector)
+    excess_ok_deg: 10           # mean misfit beyond the tolerance of a declination that is tolerated
+    excess_bad_deg: 40
+
   seafloor_spreading:
     enabled: true
     rank: 3

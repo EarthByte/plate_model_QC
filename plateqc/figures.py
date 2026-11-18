@@ -26,7 +26,7 @@ MM = 1.0 / 25.4
 
 LABELS = {
     "topology": "Topology", "boundary_kinematics": "Boundary kinematics",
-    "paleolatitude": "Paleolatitude", "plate_speed": "Plate speed",
+    "paleolatitude": "Paleolatitude", "declination": "Declination", "plate_speed": "Plate speed",
     "boundary_rates": "Boundary rates", "arc_magmatism": "Arc magmatism",
     "net_rotation": "Net rotation", "trench_migration": "Trench migration",
     "arc_zircon": "Igneous zircon", "metamorphism": "Metamorphism",
@@ -37,7 +37,7 @@ LABELS = {
 }
 # Okabe-Ito palette (colour-blind safe), one colour per criterion
 COLOURS = {
-    "topology": "#000000", "boundary_kinematics": "#D55E00", "paleolatitude": "#0072B2",
+    "topology": "#000000", "boundary_kinematics": "#D55E00", "paleolatitude": "#0072B2", "declination": "#6A51A3",
     "plate_speed": "#CC79A7", "boundary_rates": "#E69F00", "arc_magmatism": "#009E73",
     "net_rotation": "#999999", "trench_migration": "#56B4E9", "arc_zircon": "#F0E442",
     "metamorphism": "#8C510A", "kinematic_continuity": "#7B3294", "climate_lithology": "#35978F",

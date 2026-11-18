@@ -6,6 +6,11 @@ Three kinds of test are implemented.
   sampling site; the model predicts that latitude by reconstructing the site
   in the paleomagnetic frame. A paleolatitude does not change under a local
   vertical-axis rotation, so the test also holds in deformed belts.
+* Declination: the same poles give the direction of north at their sampling
+  sites. For every plate and time step with enough sites that agree among
+  themselves, the mean angle between the model's north and the poles' north is
+  scored. A declination does change under a local vertical-axis rotation, which
+  is why single sites are not judged and scattered ones are left out.
 * Distance tests: arc magmatism and metamorphic rocks are reconstructed with
   the model and their distance to the plate boundary they should be close to
   (trench, any convergent boundary) is measured at the time they formed.
@@ -92,6 +97,7 @@ def pole_table(model, df, p):
     for k, c in enumerate("xyz"):
         f["rs" + c], f["rp" + c] = rsite[:, k], rpole[:, k]
     f["plate"] = [model.plate_name(x) for x in f["pid"].values]
+    f["ddec"], f["ddec_tol"] = declination_misfit(rsite, rpole, lam_pred, lam_obs, f["a95"].values)
     # either polarity is accepted: the hemisphere of a pole is ambiguous in deep time
     f["misfit"] = np.minimum(np.abs(lam_pred - lam_obs), np.abs(lam_pred + lam_obs))
     # positive where the model places the site at a higher latitude than the pole does
@@ -100,6 +106,82 @@ def pole_table(model, df, p):
     f["p"] = ramp(f["excess"].values, p["excess_ok_deg"], p["excess_bad_deg"])
     f.loc[~np.isfinite(f["misfit"]), "p"] = np.nan
     return f
+
+
+def declination_misfit(rsite, rpole, lam_pred, lam_obs, a95):
+    """Declination of the model minus that of the pole at each site (degrees, clockwise positive), and its tolerance.
+
+    `rsite` and `rpole` are the site and its pole rotated into the paleomagnetic frame, where the model's north is
+    the spin axis: the misfit is the bearing of the spin axis seen from the site, counted from the direction of the
+    pole. Positive: the model predicts a declination east of the observed one, which is a plate reconstructed
+    anticlockwise of where its sites put it; negative: clockwise. The polarity of the pole is the one that fits
+    the paleolatitude better. The tolerance is the uncertainty
+    of a declination, asin(sin A95 / cos paleolatitude); it is not defined (NaN) for a site within A95 of its pole."""
+    rsite, rpole = np.atleast_2d(np.asarray(rsite, float)), np.atleast_2d(np.asarray(rpole, float)).copy()
+    lam_pred, lam_obs, a95 = (np.asarray(v, float) for v in (lam_pred, lam_obs, a95))
+    flip = np.abs(lam_pred + lam_obs) < np.abs(lam_pred - lam_obs)
+    rpole[flip] *= -1.0
+    north = np.array([0.0, 0.0, 1.0])
+    east = np.cross(north, rsite)
+    norm = np.linalg.norm(east, axis=1, keepdims=True)
+    east = np.divide(east, norm, out=np.full_like(east, np.nan), where=norm > 1e-9)
+    up = np.cross(rsite, east)
+    d = rpole - (rpole * rsite).sum(axis=1, keepdims=True) * rsite
+    bearing = np.degrees(np.arctan2((d * east).sum(axis=1), (d * up).sum(axis=1)))
+    with np.errstate(invalid="ignore", divide="ignore"):
+        ratio = np.sin(np.radians(np.nan_to_num(a95, nan=0.0))) / np.cos(np.radians(lam_obs))
+    tol = np.degrees(np.arcsin(np.clip(ratio, 0.0, 1.0)))
+    tol[~(ratio < 1.0)] = np.nan
+    return -bearing, tol
+
+
+def score_declination(model, tab, p):
+    """Series, issues and per-cluster table of the declination criterion, from the pole table of the
+    paleolatitude criterion (`pole_table`: the same poles, filtered alike).
+
+    Sites near the pole, in the model or by their own pole, are left out (`max_abs_lat_deg`): a declination is not
+    defined there. Poles are declustered by time step, plate and site cell. A plate at a time step is judged if it
+    has `min_sites` cells or more and their misfits agree (`min_resultant`, the length of their mean unit vector):
+    what it is scored on is the mean misfit beyond the median tolerance of its sites. Scattered declinations
+    are the mark of local rotations and say nothing about the plate."""
+    empty = pd.DataFrame(columns=["time", "score", "n"])
+    if not model.has_paleomag_frame or tab is None or not len(tab) or "ddec" not in tab:
+        return (None if not model.has_paleomag_frame else empty), [], pd.DataFrame()
+    lim = float(p.get("max_abs_lat_deg", 75.0))
+    f = tab[np.isfinite(tab["ddec"]) & np.isfinite(tab["ddec_tol"]) & (tab["lat_pred"].abs() <= lim) & (tab["lat_obs"].abs() <= lim)].copy()
+    if not len(f):
+        return empty, [], pd.DataFrame()
+    if "cell" not in f:
+        f["cell"] = geo.cell_id(f["lon"].values, f["lat"].values, p.get("cell_deg", 2.0))
+    f["c"], f["s"] = np.cos(np.radians(f["ddec"])), np.sin(np.radians(f["ddec"]))
+    cells = f.groupby(["t_near", "pid", "cell"]).agg(c=("c", "mean"), s=("s", "mean"), tol=("ddec_tol", "median"), plon=("plon", "first"),
+                                                     plat=("plat", "first"), region=("region", "first"), label=("label", "first")).reset_index()
+    k = np.hypot(cells["c"], cells["s"]).replace(0.0, np.nan)
+    cells["c"], cells["s"] = cells["c"] / k, cells["s"] / k
+    cl = cells.groupby(["t_near", "pid"]).agg(c=("c", "mean"), s=("s", "mean"), tol=("tol", "median"), n=("c", "size"), plon=("plon", "first"),
+                                              plat=("plat", "first"), region=("region", "first"), label=("label", "first")).reset_index()
+    cl["resultant"] = np.hypot(cl["c"], cl["s"])
+    cl["ddec"] = np.degrees(np.arctan2(cl["s"], cl["c"]))
+    cl = cl[(cl["n"] >= int(p.get("min_sites", 3))) & (cl["resultant"] >= float(p.get("min_resultant", 0.8)))].copy()
+    if not len(cl):
+        return empty, [], cl
+    cl["excess"] = np.maximum(0.0, cl["ddec"].abs() - cl["tol"])
+    cl["p"] = ramp(cl["excess"].values, p["excess_ok_deg"], p["excess_bad_deg"])
+    cl["plate"] = [model.plate_name(x) for x in cl["pid"].values]
+    series = cl.groupby("t_near").agg(score=("p", "mean"), n=("p", "size"), misfit_median_deg=("ddec", lambda v: float(np.median(np.abs(v))))).reset_index()
+    series = series.rename(columns={"t_near": "time"})
+    nt = cl.groupby("t_near")["p"].transform("size")
+    bad = cl[cl["p"] < 1]
+    issues = []
+    for r, n_t in zip(bad.itertuples(), nt[bad.index]):
+        issues.append(dict(
+            time=r.t_near, criterion="declination", loss=(1 - r.p) / n_t, lon=r.plon, lat=r.plat,
+            plate_a_id=r.pid, plate_b_id=np.nan, plate_a=r.plate, plate_b="",
+            feature=r.label, region=r.region, value=abs(r.ddec), unit="deg declination misfit",
+            extent=r.n, extent_unit="sites",
+            detail=f"the plate is turned {abs(r.ddec):.0f} deg {'anticlockwise' if r.ddec > 0 else 'clockwise'} of what "
+                   f"{r.n} sites give (tolerance {r.tol:.0f} deg)"))
+    return series, issues, cl.drop(columns=["c", "s"])
 
 
 def score_paleolatitude(model, data, p, times):

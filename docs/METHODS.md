@@ -40,7 +40,7 @@ polygon and the velocity of that plate; there are no boundary points. The
 criteria that need plate boundaries (topology, boundary kinematics, boundary
 rates, arc magmatism, igneous zircon, detrital zircon, metamorphism,
 ophiolites, net rotation, trench migration) are left out, and the quality factor is the weighted mean of
-the remaining ones: continental overlap, kinematic continuity, paleolatitude,
+the remaining ones: continental overlap, kinematic continuity, paleolatitude, declination,
 plate speed, climate-sensitive lithologies and, in a mantle frame, hot-spot
 tracks. Seafloor spreading needs no plate boundaries either, but it needs the
 oceanic plates of the model to carry the plate IDs of the isochron set, and
@@ -203,6 +203,25 @@ Paleolatitude, unlike the pole position itself, does not change when a block
 rotates about a local vertical axis, so the test also applies to poles from
 deformed belts. It requires the plate ID that anchors the paleomagnetic frame
 of the model (`paleomag_anchor_plate_id`).
+
+**Declination (rank 3).** Source and selection: the poles of the paleolatitude
+criterion. A pole also gives the direction of north at its sampling site. With
+site and pole reconstructed at the age of the pole in the paleomagnetic frame
+of the model, the declination misfit is the bearing of the model's spin axis
+seen from the site, counted from the direction of the pole (the polarity that
+fits the paleolatitude better): positive where the model predicts a
+declination east of the observed one, which is a plate reconstructed
+anticlockwise of where its sites put it. The uncertainty of a declination is
+asin(sin A95 / cos λ_obs). Sites within 15° of the pole, in the model or by
+their own pole, are left out, because a declination is not defined there. A
+declination, unlike a paleolatitude, changes when a block rotates about a
+local vertical axis, so single sites are not judged: sites are gathered in 2°
+cells, and a plate is scored at a time step only if it has at least three
+cells whose misfits agree (mean unit vector of the misfits at least 0.8 long).
+Its mean misfit beyond the median uncertainty of its sites scores 1 up to 10°
+and 0 from 40°. Scattered declinations are the mark of local rotations and
+say nothing about the plate; a plate that fails is turned as a whole against
+the north its sites record.
 
 **Arc magmatism (rank 3).** Source: the whole-rock geochemistry compilation
 distributed with Cao et al. (2024), restricted to rocks of arc affinity:

@@ -24,6 +24,9 @@ DESCRIPTIONS = {
                            "along strike; scored by boundary length.",
     "paleolatitude": "Paleolatitude of paleomagnetic sampling sites predicted by the model against the "
                      "paleolatitude given by the pole, beyond the pole's A95.",
+    "declination": "Orientation of a plate against the declinations of its paleomagnetic sites: the mean angle "
+                   "between the model's north and the north the poles give, for every plate and time step with "
+                   "enough sites that agree among themselves, beyond the uncertainty of a declination.",
     "plate_speed": "RMS plate speeds against the tectonic speed limits of Zahirovic et al. (2015) for "
                    "continental and oceanic plates; scored by plate area.",
     "boundary_rates": "Spreading and convergence rates below a plausible maximum; scored by boundary length.",

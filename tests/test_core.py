@@ -51,6 +51,30 @@ def test_net_rotation_of_rigid_sphere():
     assert abs(np.degrees(np.linalg.norm(est)) - 0.37) < 1e-3
 
 
+def test_declination_misfit_of_a_turned_plate():
+    """A plate turned about its own site keeps its paleolatitude; the declination misfit is the angle of the turn,
+    negative for a plate turned clockwise of where its pole puts it, whichever polarity the pole has. The tolerance
+    is asin(sin A95 / cos latitude) and is not defined for a site within A95 of its pole."""
+    import numpy as np
+    from plateqc import geo
+    from plateqc.criteria_data import declination_misfit
+
+    def rodrigues(k, th):
+        k = k / np.linalg.norm(k)
+        K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
+        return np.eye(3) + np.sin(th) * K + (1 - np.cos(th)) * K @ K
+    site = geo.lonlat_to_xyz(np.array([110.0]), np.array([40.0]))
+    north = np.array([[0.0, 0.0, 1.0]])
+    for turn in (30.0, -50.0, 0.0):                           # degrees clockwise, seen from above
+        R = rodrigues(site[0], np.radians(-turn))
+        for sign in (1.0, -1.0):
+            d, tol = declination_misfit((R @ site.T).T, sign * (R @ north.T).T, np.array([40.0]), np.array([sign * 40.0]), np.array([5.0]))
+            assert abs(d[0] + turn) < 1e-6, (turn, sign, d)
+            assert abs(tol[0] - np.degrees(np.arcsin(np.sin(np.radians(5.0)) / np.cos(np.radians(40.0))))) < 1e-9
+    d, tol = declination_misfit(site, north, np.array([40.0]), np.array([87.0]), np.array([5.0]))
+    assert np.isnan(tol[0])
+
+
 def test_paleolatitude_invariant_under_rotation():
     """The paleolatitude given by a site and its pole does not change when both are rotated together."""
     site = geo.lonlat_to_xyz([20.0], [35.0])[0]

@@ -125,6 +125,13 @@ def run(cfg, nproc=1, log=print):
             extra.append(s.assign(criterion="paleolatitude"))
             issues += iss
             tables["paleolatitude"] = tab
+    c = cfg["criteria"].get("declination", {})
+    if c.get("enabled", False) and len(tables.get("paleolatitude", [])):
+        s, iss, tab = cd.score_declination(model, tables["paleolatitude"], c)
+        if s is not None and len(s):
+            extra.append(s.assign(criterion="declination"))
+            issues += iss
+            tables["declination"] = tab
     pm = {}
     d = cfg.get("diagnostics", {}).get("paleomag_frame", {})
     if d.get("enabled", False) and len(tables.get("paleolatitude", [])):

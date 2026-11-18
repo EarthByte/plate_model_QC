@@ -50,7 +50,7 @@ def criterion_table(cfg, model, times=None):
             scored, note = False, f"diagnostic only: needs a {'/'.join(c['frames'])} frame, model frame is {model.frame}"
         elif "frames" in c and present - set(c["frames"]):
             note = f"scored at the times at which the model is in a {'/'.join(c['frames'])} frame"
-        if name in ("paleolatitude", "climate_lithology") and not getattr(
+        if name in ("paleolatitude", "declination", "climate_lithology") and not getattr(
                 model, "has_paleomag_frame", model.paleomag_anchor is not None):
             scored, note = False, "not evaluated: no paleomagnetic frame given for the model"
         rows.append(dict(criterion=name, rank=float(c.get("rank", 99)), explicit=c.get("weight"),

@@ -33,6 +33,7 @@ ACTION = {
     "seafloor_spreading": "Revise the rotation between {where} around {peak:g} Ma: {detail}.",
     "paleolatitude": "Move {where} at {span} Ma{direction}. Worst case: {detail}.",
     "paleolatitude_undirected": "Check the latitude of {where} at {span} Ma{direction}. Worst case: {detail}.",
+    "declination": "Turn {where} at {span} Ma: {detail}.",
     "climate_lithology": "Check the latitude of {where} at {span} Ma{direction}. Worst case: {detail}.",
     "arc_magmatism": "Check the subduction zones near {where} at {span} Ma: {detail}. A trench is missing, "
                      "misplaced, or has the wrong polarity.",
