@@ -752,44 +752,46 @@ the lettering checks of all figures pass in every run.
 |---|---|---|---|---|---|
 | Cao2024 | 0-1800 | 1801 | 15 | 318 s | 0.950 |
 | Muller2025 | 0-1800 | 1801 | 19 | 323 s | 0.949 |
-| Muller2022 | 0-1000 | 1001 | 19 | 242 s | 0.938 |
+| Zahirovic2022 | 0-410 | 411 | 19 | 146 s | 0.956 |
 | Domeier2014 | 250-410 | 161 | 18 | 95 s | 0.760 |
 | Corcho2026 | 0-410 | 411 | 19 | 318 s | 0.957 |
+| Tomopac2 | 0-250 | 251 | 19 | 140 s | 0.933 |
+| Li2023 | 541-2000 | 1460 | 14 | 190 s | 0.926 |
 | ScoteseWright2018, rotation only | 0-540 | 541 | 7 | 46 s | 0.970 |
 | Scotese2016, rotation only | 0-750 | 751 | 7 | 52 s | 0.964 |
 | TorsvikCocks2017, rotation only | 0-540 | 541 | 7 | 125 s | 0.955 |
 | Wu2024, rotation only | 0-540 | 541 | 6 | 71 s | 0.961 |
-| Li2008, rotation only | 530-1100 | 571 | 6 | 38 s | 0.934 |
 
 The models in a mantle frame are scored on four criteria more than the
 others, driving forces among them, so their mean Q is not comparable with
 that of the paleomagnetic-frame models; `compare` puts them on one basis.
 Runs at 5 Myr steps return a mean Q within 0.004 of the values at 1 Myr steps
 and the same order, so a pilot at 5 Myr steps is a fair preview of a full
-run. Two runs of Muller2022 differ in three of its 30,600 boundary-kinematics
-issues and in nothing else, far below the third decimal of Q.
+run. Two runs of one model differ in a few of its tens of thousands of
+boundary-kinematics issues and in nothing else, far below the third decimal
+of Q.
 
-Four full-plate models evaluated with `--continents-only` (six to seven
-criteria): Cao2024 0.971, Muller2025 0.973, Muller2022 0.967, Domeier2014
-0.946; they take 40 to 136 s. Merdith2021 is not part of the set: Cao2024
-contains it nearly unchanged.
+Five full-plate models evaluated with `--continents-only` (five to seven
+criteria): Cao2024 0.971, Muller2025 0.973, Zahirovic2022 0.974, Li2023 0.956,
+Domeier2014 0.946; they take 40 to 136 s. Merdith2021 and Muller2022 are not
+part of the set: Cao2024 and Muller2025 contain them.
 
 The subduction zones distributed with Domeier2014 carry no polarity, so its
 topology criterion scores 0 and trench migration cannot be evaluated; on
 boundary kinematics (0.979), arc magmatism (0.879) and igneous zircon (0.951)
-it scores above the other full-plate models over 250-410 Ma (0.854-0.857,
-0.565 and 0.758).
+it scores above the other full-plate models over 250-410 Ma (0.854-0.875,
+0.523-0.565 and 0.758-0.776).
 
 Mean scores of the criteria shared by seven of the models:
 
-| Criterion | Cao2024 | Muller2025 | Muller2022 | ScoteseWright2018 | TorsvikCocks2017 | Wu2024 | Li2008 |
+| Criterion | Cao2024 | Muller2025 | Zahirovic2022 | Li2023 | ScoteseWright2018 | TorsvikCocks2017 | Wu2024 |
 |---|---|---|---|---|---|---|---|
-| Continental overlap | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 0.998 |
-| Kinematic continuity | 0.997 | 0.997 | 0.995 | 0.999 | 0.992 | 0.997 | 0.982 |
-| Paleolatitude | 0.822 | 0.822 | 0.796 | 0.876 | 0.866 | 0.873 | 0.678 |
-| Declination | 0.882 | 0.882 | 0.922 | 0.860 | 0.899 | 0.912 | 0.648 |
-| Plate speed | 0.988 | 0.999 | 0.998 | 0.990 | 0.863 | 0.881 | 0.756 |
-| Climate lithologies | 0.985 | 0.985 | 0.985 | 0.993 | 0.994 | 0.994 | 1.000 |
+| Continental overlap | 1.000 | 1.000 | 1.000 | 0.990 | 1.000 | 1.000 | 1.000 |
+| Kinematic continuity | 0.997 | 0.997 | 0.998 | 0.993 | 0.999 | 0.992 | 0.997 |
+| Paleolatitude | 0.822 | 0.822 | 0.881 | 0.768 | 0.876 | 0.866 | 0.873 |
+| Declination | 0.882 | 0.882 | 0.962 | 0.835 | 0.860 | 0.899 | 0.912 |
+| Plate speed | 0.988 | 0.999 | 0.999 | 0.965 | 0.990 | 0.863 | 0.881 |
+| Climate lithologies | 0.985 | 0.985 | 0.992 | not scored | 0.993 | 0.994 | 0.994 |
 
 Cao2024 and Muller2025 are a like-for-like pair. Where they differ beyond the
 frame, the plate boundaries differ: topology scores 0.975 and 0.998, arc
@@ -801,8 +803,10 @@ plate polygons (plates 911001 and 201) cover the same 10% of the surface.
 `python -m plateqc compare` puts runs on a common basis. For Muller2025 and
 Cao2024 that basis is 15 criteria and 1801 times: the quality factor is 0.955
 against 0.950, with the lowest window at 0.893 (571 Ma) against 0.729
-(1368 Ma). On the 15 criteria and 1001 times shared by Cao2024, Muller2025
-and Muller2022 the three lie between 0.945 and 0.948.
+(1368 Ma). On the 15 criteria and 411 times shared by Cao2024, Muller2025,
+Zahirovic2022 and Corcho2026 the four lie between 0.952 and 0.958; on the
+13 criteria and 1260 times shared by Cao2024, Muller2025 and Li2023 they
+score 0.952, 0.957 and 0.924.
 
 The models cover different time ranges, so the columns are not a ranking.
 In Cao2024 545 igneous zircons (3.6% of that compilation) could not be
