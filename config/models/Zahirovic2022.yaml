@@ -1,31 +1,20 @@
 # Zahirovic et al. (2022, Geoscience Data Journal, doi:10.1002/gdj3.146) global
-# model for 410-0 Ma in a mantle reference frame, with deforming networks: the
-# model GPlates ships with as its sample data. The files are those of the plate
-# model manager's record `zahirovic2022` (Zenodo version 10.5281/zenodo.13899315),
-# copied to data/plate_models/Zahirovic2022. The rotation file holds the
-# paleomagnetic frame of the same relative motions under anchor plate 701701,
-# which supplies the latitudes relative to the spin axis.
+# model for 410-0 Ma in a mantle reference frame, with deforming networks, from
+# the plate model manager: the model GPlates ships with as its sample data.
+# The rotation file holds the paleomagnetic frame of the same relative motions
+# under anchor plate 701701, which supplies the latitudes relative to the spin
+# axis.
 model:
   name: Zahirovic2022
   colour: "#E69F00"             # line colour of this model in comparisons
-  source: files
+  source: pmm
+  pmm_name: zahirovic2022
+  pmm_data_dir: ../GPlately-pyGMT-tutorials/gplately_data
+  pmm_helper_dir: ../GPlately-pyGMT-tutorials/Notebooks
   anchor_plate_id: 0
   frame: mantle
   paleomag_anchor_plate_id: 701701
   max_age: 410
-  rotation_files:
-    - data/plate_models/Zahirovic2022/Rotations/CombinedRotations.rot
-  topology_files:
-    - data/plate_models/Zahirovic2022/Topologies/Plate_Boundaries.gpml
-    - data/plate_models/Zahirovic2022/Topologies/Feature_Geometries.gpml
-    - data/plate_models/Zahirovic2022/Topologies/Deforming_Networks_Active.gpml
-    - data/plate_models/Zahirovic2022/Topologies/Deforming_Networks_Inactive.gpml
-  static_polygons:
-    - data/plate_models/Zahirovic2022/StaticPolygons/Global_EarthByte_GPlates_PresentDay_StaticPlatePolygons.shp
-  continental_polygons:
-    - data/plate_models/Zahirovic2022/ContinentalPolygons/Global_EarthByte_GPlates_PresentDay_ContinentalPolygons.shp
-  coastlines:
-    - data/plate_models/Zahirovic2022/Coastlines/Global_coastlines_low_res.shp
 
 time:
   min: 0
