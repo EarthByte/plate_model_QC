@@ -40,6 +40,14 @@ criteria:
     ok_km: 150                  # depth of an overlap of two blocks (distance to its nearer
     bad_km: 300                 # edge) tolerated, and counted as a full failure
 
+  crust_on_plate:
+    enabled: true
+    needs: topology
+    rank: 2
+    ok_cm_yr: 2.0               # speed of a continental block relative to the plate whose polygon
+    bad_cm_yr: 10.0             # it lies in tolerated, and counted as a full failure
+    edge_km: 100                # nodes this close to the plate's outline are left out
+
   boundary_kinematics:
     enabled: true
     needs: topology

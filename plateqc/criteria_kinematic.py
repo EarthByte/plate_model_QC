@@ -162,6 +162,48 @@ def continental_overlap(snap, p):
     return row, issues
 
 
+# ------------------------------------------------------------------ crust on its plate
+def crust_on_plate(snap, p):
+    """Continental crust moves with the rigid plate whose polygon it lies in.
+
+    A continental block that follows a rotation of its own while it lies
+    inside another plate's polygon moves through that plate with no boundary
+    between them. The speed of the block relative to the plate is read at
+    every continental grid node (see `Snap.crust_against_plate`); nodes within
+    `edge_km` of the plate's outline are left out, because a margin hanging
+    over a boundary is a matter of the polygon file. The score is the share of
+    the continental area that moves with its plate.
+    """
+    g = snap.grid
+    n_cont = int((g["cont_cover"] > 0).sum())
+    empty = dict(score=np.nan, n=0, moving_pct=np.nan, speed_p95=np.nan)
+    if not n_cont:
+        return empty, []
+    m = snap.crust_against_plate(p["ok_cm_yr"])
+    m = m[m["inner_km"] > p["edge_km"]]
+    deficit = 1 - ramp(m["speed"].values, p["ok_cm_yr"], p["bad_cm_yr"]) if len(m) else np.zeros(0)
+    node_area = 4 * math.pi * geo.EARTH_RADIUS_KM ** 2 / len(g)
+    issues = []
+    if len(m):
+        m = m.assign(deficit=deficit)
+        for (blk, P), q in m.groupby(["block", "plate"]):
+            d = float(q["deficit"].sum())
+            if d <= 0:
+                continue
+            lon, lat = _centroid(g.iloc[q["node"].values], q["deficit"].values)
+            issues.append(_issue(
+                snap, "crust_on_plate", d / n_cont, lon, lat, plate_a_id=int(blk), plate_b_id=int(P),
+                plate_a=snap.model.plate_name(int(blk)), plate_b=snap.model.plate_name(int(P)),
+                feature="continental block inside another plate", value=float(q["speed"].median()),
+                unit="cm/yr relative to the plate", extent=len(q) * node_area, extent_unit="km2",
+                detail="a continental block moves through the plate whose polygon it lies in, "
+                       "with no boundary between them"))
+    row = dict(score=1 - float(deficit.sum()) / n_cont, n=n_cont,
+               moving_pct=100 * len(m) / n_cont,
+               speed_p95=float(np.percentile(m["speed"], 95)) if len(m) else 0.0)
+    return row, issues
+
+
 # ---------------------------------------------------------------- boundary kinematics
 def boundary_kinematics(snap, p):
     """Ridges must diverge, trenches converge, transforms slip along strike."""
@@ -637,6 +679,7 @@ def global_budget(snap):
 KINEMATIC = {
     "topology": topology,
     "continental_overlap": continental_overlap,
+    "crust_on_plate": crust_on_plate,
     "boundary_kinematics": boundary_kinematics,
     "kinematic_continuity": kinematic_continuity,
     "boundary_rates": boundary_rates,

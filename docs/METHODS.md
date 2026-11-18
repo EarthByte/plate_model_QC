@@ -37,8 +37,8 @@ model the stage [t, t - 1 Myr] is used.
 *Models without plate boundaries.* For a rotation-only model the grid nodes
 inside the reconstructed continental polygons carry the plate ID of their
 polygon and the velocity of that plate; there are no boundary points. The
-criteria that need plate boundaries (topology, boundary kinematics, boundary
-rates, arc magmatism, igneous zircon, detrital zircon, metamorphism,
+criteria that need plate boundaries (topology, boundary kinematics, crust on
+its plate, boundary rates, arc magmatism, igneous zircon, detrital zircon, metamorphism,
 ophiolites, net rotation, trench migration) are left out, and the quality factor is the weighted mean of
 the remaining ones: continental overlap, kinematic continuity, paleolatitude, declination,
 plate speed, climate-sensitive lithologies and, in a mantle frame, hot-spot
@@ -78,6 +78,21 @@ Two plates whose polygons overlap at the present day are therefore charged
 only at the times at which they have moved relative to each other (by more
 than 0.1°); while they lie as they lie today, their overlap is the one of the
 file and says nothing about the reconstruction.
+
+**Crust on its plate (rank 2).** A continental block that follows a rotation
+of its own while it lies inside the polygon of another rigid plate moves
+through that plate with no boundary between them. At every continental grid
+node that lies inside exactly one rigid plate polygon (nodes in deforming
+networks are left out) the speed of its continental block relative to that
+plate is computed from the stage rotations of the two plates. It is read over
+the stage before and the stage after the time, and the smaller of the two
+counts: a topology slice that begins at that time assigns the block to a
+plate whose motion it shares only from then on, and that is not motion of
+the block through the plate. Where several blocks cover a node, the slowest
+counts. Nodes within 100 km of the plate's outline are left out, because a
+margin hanging over a boundary belongs to the polygon file. A node scores 1
+up to 2 cm/yr and 0 from 10 cm/yr; the criterion score is the share of the
+continental area that moves with its plate.
 
 **Topology (rank 1).** Three properties are multiplied. (i) Coverage: the
 fraction f of the Earth's surface that lies in no plate polygon (gap) or in

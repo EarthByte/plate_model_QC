@@ -23,6 +23,8 @@ ACTION = {
     "topology": "Repair the plate polygons at {span} Ma ({where}): {detail}.",
     "continental_overlap": "Separate the overlapping blocks at {span} Ma ({where}): {detail}. Revise the fit or "
                            "the rotation of one of the two.",
+    "crust_on_plate": "Check the continental block and the plate it lies in ({where}) at {span} Ma: {detail}. "
+                      "Either a boundary is missing or the block's rotation departs from that of its plate.",
     "boundary_kinematics": "Check the boundary '{feature}' at {span} Ma ({where}): {detail}. Either its type or "
                            "the relative motion of the two plates is wrong.",
     "kinematic_continuity": "Smooth the motion of {where} around {peak:g} Ma: {detail}. Look for a misplaced "

@@ -107,6 +107,7 @@ frame of the model at that time), `plate_a_id`, `plate_b_id`, `plate_a`,
 |---|---|---|---|
 | `topology` | per time, `criteria_kinematic` | yes | any |
 | `continental_overlap` | per time, `criteria_kinematic` | no | any |
+| `crust_on_plate` | per time, `criteria_kinematic` (`Snap.crust_against_plate`) | yes | any (relative motion) |
 | `boundary_kinematics` | per time, `criteria_kinematic` | yes | any |
 | `kinematic_continuity` | per time, `criteria_kinematic` | no | any (common rotation removed) |
 | `paleolatitude` | after the loop, `criteria_data.score_paleolatitude` | no | paleomagnetic |

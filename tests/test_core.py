@@ -208,6 +208,26 @@ def test_overlap_is_judged_by_depth():
     assert len(issues) == 1 and abs(issues[0]["loss"] - 0.15) < 1e-12 and issues[0]["value"] == 400
 
 
+class _CrustSnap(_OverlapSnap):
+    """Ten continental nodes; nodes 0-3 belong to block 5 moving inside plate 7."""
+
+    def crust_against_plate(self, min_cm_yr=0.0):
+        t = pd.DataFrame({"node": [0, 1, 2, 3], "block": 5, "plate": 7,
+                          "speed": [1.0, 6.0, 12.0, 20.0], "inner_km": [300.0, 300.0, 300.0, 50.0]})
+        return t[t["speed"] > min_cm_yr]
+
+
+def test_crust_on_plate_scores_blocks_moving_through_their_plate():
+    """Speed above the tolerance counts by continental area; a margin near the outline is free."""
+    snap = _CrustSnap()
+    snap.grid["cont_cover"] = 1
+    row, issues = criteria_kinematic.crust_on_plate(snap, {"ok_cm_yr": 2.0, "bad_cm_yr": 10.0, "edge_km": 100})
+    assert abs(row["score"] - (1 - (0.5 + 1.0) / 10)) < 1e-12
+    assert abs(row["moving_pct"] - 20) < 1e-9
+    assert len(issues) == 1 and issues[0]["plate_a_id"] == 5 and issues[0]["plate_b_id"] == 7
+    assert abs(issues[0]["loss"] - 0.15) < 1e-12 and issues[0]["value"] == 9.0
+
+
 def test_polar_mean_recovers_an_offset_axis_with_mixed_polarity():
     """The global mean pole recovers an axis 15 degrees from the spin axis from poles of mixed polarity."""
     rng = np.random.default_rng(1)

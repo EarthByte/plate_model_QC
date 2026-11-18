@@ -12,6 +12,7 @@ largest shortcomings of the model by time, plate and region.
 | 1 | Topology | every point of the globe in exactly one plate; subduction polarity present; plates on both sides of every boundary | model only |
 | 1 | Continental overlap | continental blocks of different plates do not overlap more deeply than stretched margins do | model only |
 | 1 | Boundary kinematics | ridges and rifts diverge, trenches converge, transforms slip along strike | model only |
+| 2 | Crust on its plate | continental crust moves with the rigid plate whose polygon it lies in | model only |
 | 2 | Kinematic continuity | plate velocities change little between successive stages, the change of the reference frame apart | model only |
 | 2 | Paleolatitude | site paleolatitudes from the Global Paleomagnetic Database against the model | GPMDB |
 | 3 | Declination | orientation of a plate against the declinations of its paleomagnetic sites, for plates with three sites or more that agree | GPMDB |

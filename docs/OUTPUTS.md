@@ -70,6 +70,7 @@ also have `raw_score`. The other metrics:
 |---|---|
 | `topology` | `gap_pct`, `overlap_pct` (% of the surface in no plate, in more than one); `sz_no_polarity_pct`, `one_sided_boundary_pct` (% of length); `n_plates`, `n_networks` |
 | `continental_overlap` | `overlap_pct` (% of the continental area covered by more than one plate); `deep_overlap_pct` (deeper than the tolerated depth); `depth_p95_km`; `continental_area_pct` (% of the surface) |
+| `crust_on_plate` | `moving_pct` (% of the continental area that lies inside a rigid plate polygon, more than `edge_km` from its outline, and moves faster than the tolerated speed relative to that plate); `speed_p95` (cm/yr, of those nodes) |
 | `boundary_kinematics` | `div_ok_pct`, `con_ok_pct`, `trf_ok_pct` (% of ridge and rift, trench, transform length that moves as its type requires); `div_length_km`, `con_length_km`, `trf_length_km` |
 | `kinematic_continuity` | `jump_p50`, `jump_p95`, `jump_max` (change of velocity between successive stages; over the surface, of the largest change within the time step); `frame_jump_deg_myr` (change common to all plates); `area_above_ok_pct` |
 | `plate_speed` | `rms_global`, `rms_continental`, `fastest_plate_rms`, `fastest_plate` |

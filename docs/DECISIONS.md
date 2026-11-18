@@ -363,3 +363,31 @@ changed here first and in the code second.
     0.976 -> 0.988; Corcho2026 412 of 511, 0.976 -> 0.992; the pairs left out
     scored 0.90-0.91. The order of the models in this criterion does not
     change.
+
+51. **Continental crust is tested against the plate it lies in.** Plate IDs
+    of continental polygons and of plate polygons are separate in every
+    model, and nothing else in the criteria ties them together: a block can
+    ride through another plate's polygon at any speed. The speed is read
+    over the stages before and after each time and the smaller one counts,
+    because a topology slice that begins at a time hands blocks to the plate
+    they move with from then on; read over the older stage alone, Cao2024
+    scored 0.985 at 300 Ma (Mongolian blocks inside plate 701) and 1.000 with
+    both stages. Measured on the benchmark models with 20-Myr steps: Cao2024
+    0.9978, Muller2025 0.9978, Zahirovic2022 0.9975, Corcho2026 0.9973
+    (0-400 Ma), Tomopac2 0.9959 (0-240 Ma), Domeier2014 0.9994 (260-400 Ma),
+    Li2023 1.0000 (560-1960 Ma); a typical case is India inside the polygon of
+    plate 801 at 40 Ma (2.6 cm/yr). A model whose Cimmerian
+    blocks ride inside a fast Tethyan plate scores 0.972 at 250 Ma.
+
+52. **The overlap of narrow blocks is left to the depth rule.** A block
+    narrower than twice the tolerated depth (300 km) can lie wholly on
+    another continent without a deep overlap. Measured as the share of each
+    block lying on another plate's continental crust, after removing overlaps
+    the polygon file already has today: the benchmark models hold 14-17
+    blocks per age with half or more of their area on another continent at
+    shallow depth, about six per age in the Cenozoic, nearly all small blocks
+    of closed rifts and back-arc basins drawn with their stretched crust.
+    A block lying on another continent where it should not is not set apart
+    from these by geometry; it is found by the motion of the block against
+    the plate it lies in (decision 51).
+

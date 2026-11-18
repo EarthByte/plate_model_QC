@@ -32,6 +32,7 @@ LABELS = {
     "arc_zircon": "Igneous zircon", "metamorphism": "Metamorphism",
     "kinematic_continuity": "Kinematic continuity", "climate_lithology": "Climate lithologies",
     "ophiolites": "Ophiolites", "continental_overlap": "Continental overlap",
+    "crust_on_plate": "Crust on its plate",
     "hotspot_tracks": "Hot-spot tracks", "seafloor_spreading": "Seafloor spreading",
     "detrital_zircon": "Detrital zircon", "driving_forces": "Driving forces",
 }
@@ -41,7 +42,7 @@ COLOURS = {
     "plate_speed": "#CC79A7", "boundary_rates": "#E69F00", "arc_magmatism": "#009E73",
     "net_rotation": "#999999", "trench_migration": "#56B4E9", "arc_zircon": "#F0E442",
     "metamorphism": "#8C510A", "kinematic_continuity": "#7B3294", "climate_lithology": "#35978F",
-    "ophiolites": "#C2A5CF", "continental_overlap": "#4D4D4D", "hotspot_tracks": "#B2182B",
+    "ophiolites": "#C2A5CF", "continental_overlap": "#4D4D4D", "crust_on_plate": "#E7298A", "hotspot_tracks": "#B2182B",
     "seafloor_spreading": "#2166AC", "detrital_zircon": "#B8860B", "driving_forces": "#66A61E",
 }
 

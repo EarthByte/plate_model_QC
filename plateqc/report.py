@@ -53,6 +53,8 @@ DESCRIPTIONS = {
                           "both are reconstructed to that age.",
     "hotspot_tracks": "Volcanic chains and flood basalts lie close to the hot spot that built them at the "
                       "time they erupted, within the distance the hot spot itself may have moved since.",
+    "crust_on_plate": "Continental crust moves with the rigid plate whose polygon it lies in, read over the "
+                      "stages before and after each time; scored by continental area.",
     "continental_overlap": "Continental blocks of different plates do not occupy the same place, beyond the "
                            "overlap that tight fits of stretched margins produce; scored by continental area.",
 }

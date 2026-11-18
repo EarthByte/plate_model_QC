@@ -323,6 +323,70 @@ class Snap:
             depth[idx] = self.model.overlap_depth(g[["x", "y", "z"]].values[idx], self.t)
         return pairs, depth
 
+    def crust_against_plate(self, min_cm_yr=0.0):
+        """Speed of continental crust relative to the rigid plate whose polygon it lies in.
+
+        For every continental grid node inside exactly one rigid plate polygon
+        (not in a deforming network) the speed (cm/yr) of its continental block
+        relative to that plate is taken over the stage before and the stage
+        after the time; the smaller of the two is kept, so that a topology
+        slice beginning at this time is not read as motion. Where several
+        continental blocks cover a node the slowest counts. Returns a table of
+        the nodes moving faster than `min_cm_yr`: grid index, block, plate,
+        speed and the distance of the node from the plate's outline (km).
+        """
+        cols = ["node", "block", "plate", "speed", "inner_km"]
+        if self.rigid_only:
+            return pd.DataFrame(columns=cols)
+        g = self.grid
+        xyz = g[["x", "y", "z"]].values
+        stages = [(self.t + self.dt, self.t)]
+        if self.t - self.dt >= 0:
+            stages.append((self.t, self.t - self.dt))
+        max_age = self.cfg["model"].get("max_age")
+        if max_age is not None and self.t + self.dt > float(max_age):
+            stages = stages[1:]
+        om = {}
+
+        def omegas(p):
+            if p not in om:
+                om[p] = [self.model.stage_omega(int(p), a, b) for a, b in stages]
+            return om[p]
+
+        ok = (g["cover"].values == 1) & ~g["network"].values & np.isfinite(g["pid"].values) \
+            & (g["cont_cover"].values > 0)
+        rows = []
+        for i in np.where(ok)[0]:
+            P = int(g["pid"].values[i])
+            blocks = self._cont_sets[i]
+            if P in blocks:
+                continue
+            wp = omegas(P)
+            best, who = None, None
+            for c in blocks:
+                wc = omegas(c)
+                sp = [np.linalg.norm(np.cross(a - b, xyz[i])) * geo.EARTH_RADIUS_KM * 0.1
+                      for a, b in zip(wc, wp) if a is not None and b is not None]
+                if not sp:
+                    continue
+                if best is None or min(sp) < best:
+                    best, who = min(sp), c
+            if best is not None and best > min_cm_yr:
+                rows.append((int(i), int(who), P, float(best)))
+        if not rows:
+            return pd.DataFrame(columns=cols)
+        out = pd.DataFrame(rows, columns=cols[:4])
+        polys = {}
+        for tp in self.plates:
+            polys.setdefault(tp.get_feature().get_reconstruction_plate_id(), []).append(tp.get_resolved_boundary())
+        inner = []
+        for i, P in zip(out["node"].values, out["plate"].values):
+            pt = pygplates.PointOnSphere(*xyz[i])
+            inner.append(min((pygplates.GeometryOnSphere.distance(pt, q) * geo.EARTH_RADIUS_KM
+                              for q in polys.get(P, []) if q.is_point_in_polygon(pt)), default=0.0))
+        out["inner_km"] = inner
+        return out
+
     def overlap_pairs(self):
         """Plate pairs whose polygons overlap, with the number of grid nodes in each overlap."""
         _ = self.grid
