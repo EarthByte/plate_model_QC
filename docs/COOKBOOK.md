@@ -136,7 +136,10 @@ writes one video per criterion into `results/MyModel/pilot/videos/`. Each
 frame is a global map at one time: plates coloured by the score the criterion
 loses on them, continental crust, plate boundaries, velocity arrows and the
 issues. The paleolatitude and climate videos colour a plate by how far it is
-too far north (red) or south (blue). `--criteria paleolatitude,arc_magmatism`
+too far north (red) or south (blue), the declination video by how far it is
+turned anticlockwise (red) or clockwise (blue) of where its paleomagnetic
+sites put it; a plate judged on its declinations stays on screen for 10 Myr
+either side of the time step. `--criteria paleolatitude,arc_magmatism`
 restricts the run, `--step 10` thins the frames. PyGMT and ffmpeg must be
 installed. Two criteria over 361 times take about eight minutes on four
 processes; all videos have the same frame size, so they can be shown side by

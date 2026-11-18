@@ -62,7 +62,7 @@ missing: datasets, the hot-spot table and the tomography slices
 | `figures.py` | all figures and the lettering check |
 | `report.py` | tables, report, overlay, manifest, re-rendering of a stored run |
 | `recommend.py` | recommendations for the model from the episodes and the diagnostics of a run |
-| `video.py` | videos of a finished run with PyGMT: frame data from the model, drawing of a frame, streaming into ffmpeg; signed latitude offsets per plate |
+| `video.py` | videos of a finished run with PyGMT: frame data from the model, drawing of a frame, streaming into ffmpeg; signed latitude offsets and signed turns per plate |
 | `compare.py` | several finished runs on their common criteria and times: common weights, recomputed quality factor, comparison report |
 
 ## Tables that pass between the modules

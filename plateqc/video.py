@@ -10,7 +10,12 @@ reconstruction.
 The two criteria that test latitude, paleolatitude and climate lithologies,
 are drawn differently: a plate is coloured by how far the model has it too
 far north (red) or too far south (blue), in degrees, so that the direction of
-the correction is visible and not only the size of the misfit.
+the correction is visible and not only the size of the misfit. The
+declination criterion is drawn the same way: a plate is coloured by how far
+the model has it turned anticlockwise (red) or clockwise (blue) of the
+orientation its paleomagnetic sites give. That criterion judges a plate only
+at the time steps at which it has enough sites, so each judged step, with its
+colour, its issue and its score, stays on screen for 10 Myr either side.
 
 `python -m plateqc video <results folder>` reads the tables of the run,
 resolves the model again at every frame time and writes
@@ -41,6 +46,12 @@ from .snapshot import Snap
 BOUNDARY_STYLE = (("SubductionZone", "#0072B2", "Subduction zone"), ("MidOceanRidge", "#D55E00", "Ridge"),
                   (None, "gray35", "Other boundary"))
 FRAME_WIDTH_CM, FRAME_DPI = 20.0, 110
+# criteria drawn by a signed offset in degrees: the offset at which the colours saturate, and the label
+SIGNED = {"paleolatitude": (20.0, "Model too far south (-) or north (+), degrees"),
+          "climate_lithology": (20.0, "Model too far south (-) or north (+), degrees"),
+          "declination": (40.0, "Model turned clockwise (-) or anticlockwise (+), degrees")}
+# criteria judged at few time steps: the time, in Myr either side, over which a judged step stays on screen
+HOLD_MYR = {"declination": 10.0}
 _W = {}
 
 
@@ -110,6 +121,34 @@ def signed_latitude_offsets(res, cfg):
     return out
 
 
+def _held(times, frames, hold):
+    """Rows and frames that go together: every row is shown at each frame within `hold` Myr of its time.
+
+    Returns the positions of the rows and, for each, the time of a frame."""
+    times, frames = np.asarray(times, dtype=float), np.asarray(frames, dtype=float)
+    i, j = np.nonzero(np.abs(times[:, None] - frames[None, :]) <= hold + 1e-9)
+    return i, frames[j]
+
+
+def signed_turns(res, frames=None, hold=HOLD_MYR["declination"]):
+    """How far anticlockwise (+) or clockwise (-) of its paleomagnetic sites the model has each plate, in degrees.
+
+    Returns {"declination": table with `time`, `pid`, `offset`}: the mean
+    declination misfit of every plate at every time step at which the
+    criterion judged it. With `frames`, the times of the frames of a video,
+    every judged time step is entered at each frame within `hold` Myr of it,
+    and a plate with several at one frame carries their mean."""
+    tab = res["tables"].get("declination")
+    if tab is None or not len(tab) or not {"t_near", "pid", "ddec"} <= set(tab.columns):
+        return {}
+    g = pd.DataFrame({"time": tab["t_near"].values.astype(float), "pid": tab["pid"].values,
+                      "offset": tab["ddec"].values}).dropna()
+    if frames is not None:
+        i, f = _held(g["time"].values, frames, hold)
+        g = g.iloc[i].assign(time=f)
+    return {"declination": g.groupby(["time", "pid"])["offset"].mean().reset_index()}
+
+
 def frame_data(model, cfg, t, issues_t, arrows=260, signed=None):
     """Everything a frame needs, as plain arrays, for one reconstruction time.
 
@@ -120,8 +159,8 @@ def frame_data(model, cfg, t, issues_t, arrows=260, signed=None):
     about `arrows` evenly spread grid nodes (lon, lat, azimuth, speed in
     cm/yr), `loss` the output of `plate_loss` and `issues` the positions and
     losses of the issues by criterion. `signed`, the output of
-    `signed_latitude_offsets`, adds for the latitude criteria the offset of
-    each plate at this time ({criterion: {plate ID: degrees}})."""
+    `signed_latitude_offsets` and `signed_turns`, adds for these criteria the
+    offset of each plate at this time ({criterion: {plate ID: degrees}})."""
     snap = Snap(model, t, cfg)
     polys, pids = model.continents_at(t)
     continents = []
@@ -163,17 +202,22 @@ def _write_segments(path, polys, values=None, top=None):
     return len(polys)
 
 
-def render_frame(d, crit, score, path, vmax=0.2, width_cm=FRAME_WIDTH_CM, dpi=FRAME_DPI, max_deg=20.0):
+def render_frame(d, crit, score, path, vmax=0.2, width_cm=FRAME_WIDTH_CM, dpi=FRAME_DPI, max_deg=None):
     """Draw one frame for one criterion with PyGMT and save it as PNG.
 
     Plates are filled by the score lost on them (white for none, saturating at
     `vmax`). For a latitude criterion they are filled by the signed offset in
-    degrees instead (red: too far north, blue: too far south, saturating at
-    `max_deg`; plates without data stay white). `score` is the score of the
+    degrees instead (red: too far north, blue: too far south), for the
+    declination criterion by the signed turn (red: anticlockwise, blue:
+    clockwise of where the sites put the plate); the colours saturate at
+    `max_deg` (default: 20 degrees of latitude, 40 degrees of turn) and
+    plates without data stay white. `score` is the score of the
     criterion at this time, printed with the age in the corners of the frame."""
     import pygmt
     loss = d["loss"].get(crit, {})
     signed = d.get("signed", {}).get(crit)
+    top_deg, signed_label = SIGNED.get(crit, SIGNED["paleolatitude"])
+    max_deg = max_deg or top_deg
     fig = pygmt.Figure()
     with pygmt.config(MAP_FRAME_PEN="0.6p", FONT_ANNOT_PRIMARY="9p", FONT_LABEL="10p", MAP_GRID_PEN="0.1p,gray75",
                       MAP_ANNOT_OFFSET="3p", COLOR_NAN="white"):
@@ -220,8 +264,7 @@ def render_frame(d, crit, score, path, vmax=0.2, width_cm=FRAME_WIDTH_CM, dpi=FR
                  offset="0c/0.45c")
         if len(b["lon"]) or (pts is not None and len(pts)):
             fig.legend(position=f"JBL+jTL+o0c/0.25c+w{0.62 * width_cm}c", box=False)
-        label = ("Score lost on the plate" if signed is None else
-                 "Model too far south (-) or north (+), degrees")
+        label = "Score lost on the plate" if signed is None else signed_label
         fig.colorbar(position=f"JBR+jTR+o0c/0.35c+w{0.34 * width_cm}c/0.25c+h", frame=[f"xaf+l{label}"])
     fig.savefig(str(path), dpi=dpi)
 
@@ -287,11 +330,20 @@ def make_videos(folder, criteria=None, step=None, fps=8, nproc=1, vmax=0.2, log=
     if step:
         times = times[np.isclose((times - times.min()) / float(step), np.round((times - times.min()) / float(step)))]
     series = {(r.criterion, float(r.time)): float(r.score) for r in res["series"].itertuples()}
+    for c, hold in HOLD_MYR.items():                 # few judged time steps: each stays on screen for a while
+        if c in criteria:
+            m = (issues["criterion"] == c).values
+            i, f = _held(issues.loc[m, "time"].values, times, hold)
+            issues = pd.concat([issues[~m], issues[m].iloc[i].assign(time=f)], ignore_index=True)
+            sc = res["series"][(res["series"]["criterion"] == c) & res["series"]["score"].notna()]
+            i, f = _held(sc["time"].values, times, hold)
+            mean = pd.Series(sc["score"].values[i]).groupby(f).mean()
+            series.update({(c, float(t)): float(v) for t, v in mean.items()})
     out = folder / "videos"
     out.mkdir(exist_ok=True)
     enc = {c: _encoder(out / f"{c}.mp4", fps) for c in criteria}
     options = dict(vmax=vmax)
-    signed = signed_latitude_offsets(res, cfg) if source is None else {}
+    signed = {**signed_latitude_offsets(res, cfg), **signed_turns(res, times)} if source is None else {}
     log(f"plateqc video: {len(criteria)} criteria, {len(times)} frames each ({times.max():g}-{times.min():g} Ma)")
     try:
         if source is not None:

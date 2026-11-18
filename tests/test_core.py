@@ -688,6 +688,24 @@ def test_comparison_colours_follow_the_model_files():
     assert c[1] == "#000000" and c[2] == "#0072B2"
 
 
+def test_declination_video_holds_a_judged_step():
+    """A plate judged at one time step is shown, with its signed turn, at the frames within 10 Myr of it."""
+    import pandas as pd
+    from plateqc import video
+    tab = pd.DataFrame({"t_near": [12.0, 203.0, 207.0], "pid": [101, 601, 601], "ddec": [8.0, -20.0, -30.0]})
+    res = {"tables": {"declination": tab}}
+    g = video.signed_turns(res)["declination"]
+    assert len(g) == 3 and set(g["time"]) == {12.0, 203.0, 207.0}
+    g = video.signed_turns(res, np.arange(300.0, -1.0, -5.0))["declination"]
+    a = g[g["pid"] == 101]
+    assert sorted(a["time"]) == [5.0, 10.0, 15.0, 20.0] and (a["offset"] == 8.0).all()
+    b = g[g["pid"] == 601].set_index("time")["offset"]
+    assert sorted(b.index) == [195.0, 200.0, 205.0, 210.0, 215.0]
+    assert b[195.0] == -20.0 and b[215.0] == -30.0 and b[205.0] == -25.0
+    assert video.signed_turns({"tables": {}}) == {}
+    assert video.SIGNED["declination"][0] == 40.0 and "anticlockwise (+)" in video.SIGNED["declination"][1]
+
+
 def test_videos_have_one_frame_size():
     """Images of different sizes end on the same canvas, unscaled."""
     import io
