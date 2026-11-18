@@ -571,6 +571,30 @@ inclination shallowing; before 540 Ma it removes half of an already thin
 record and the score falls. The default keeps the sediments, and
 `exclude_rocktype_keywords: [sediments]` gives the stricter test.
 
+## Declination
+
+The criterion uses the poles of the paleolatitude criterion. A plate turned
+about its own site by a known angle returns that angle as its declination
+misfit, with the paleolatitude unchanged and for either polarity of the pole
+(`test_declination_misfit_of_a_turned_plate`). Over the runs at 1 Myr steps it
+scores 0.882 for Cao2024 and Muller2025, 0.922 for Muller2022, 0.957 for
+Corcho2026, 0.929 for Domeier2014, 0.860 for the two Scotese models, 0.899 for
+TorsvikCocks2017, 0.912 for Wu2024 and 0.648 for Li2008. What fails in Cao2024
+between 10 and 250 Ma are blocks of orogens that the model carries without
+their rotation (Pelso, Honshu and Kyushu, the Purcell Mountains, central
+Hokkaido) and a few cratonic entries of three site cells.
+
+The criterion separates reconstructions that the paleolatitude does not. A
+reconstruction of East Asia that takes the place of each age from an older
+age of its path against Siberia, and with it the orientation of that older
+age, scores 0.919 in declination over 130-250 Ma; with the orientation of its
+own age it scores 0.944, while the paleolatitude scores are 0.882 and 0.886.
+
+A plate is judged at a time step only if it has three site cells there. A
+plate whose few results are spread over neighbouring time steps or over
+several plate IDs is not scored, so the criterion is silent where poles are
+sparse.
+
 ## Driving forces
 
 Present-day plates of Muller2025 larger than 1 million km2 with more than
@@ -726,17 +750,16 @@ the lettering checks of all figures pass in every run.
 
 | Model | Range (Ma) | Times | Criteria scored | Run time | Mean Q |
 |---|---|---|---|---|---|
-| Cao2024 | 0-1800 | 1801 | 14 | 323 s | 0.950 |
-| Muller2025 | 0-1800 | 1801 | 18 | 338 s | 0.949 |
-| Muller2022 | 0-1000 | 1001 | 18 | 251 s | 0.938 |
-| Merdith2021 | 0-1000 | 1001 | 14 | 251 s | 0.945 |
-| Domeier2014 | 250-410 | 161 | 17 | 96 s | 0.757 |
-| Corcho2026 | 0-410 | 411 | 18 | 317 s | 0.957 |
-| ScoteseWright2018, rotation only | 0-540 | 541 | 6 | 46 s | 0.974 |
-| Scotese2016, rotation only | 0-750 | 751 | 6 | 52 s | 0.968 |
-| TorsvikCocks2017, rotation only | 0-540 | 541 | 6 | 126 s | 0.957 |
-| Wu2024, rotation only | 0-540 | 541 | 5 | 72 s | 0.964 |
-| Li2008, rotation only | 530-1100 | 571 | 5 | 38 s | 0.936 |
+| Cao2024 | 0-1800 | 1801 | 15 | 318 s | 0.950 |
+| Muller2025 | 0-1800 | 1801 | 19 | 323 s | 0.949 |
+| Muller2022 | 0-1000 | 1001 | 19 | 242 s | 0.938 |
+| Domeier2014 | 250-410 | 161 | 18 | 95 s | 0.760 |
+| Corcho2026 | 0-410 | 411 | 19 | 318 s | 0.957 |
+| ScoteseWright2018, rotation only | 0-540 | 541 | 7 | 46 s | 0.970 |
+| Scotese2016, rotation only | 0-750 | 751 | 7 | 52 s | 0.964 |
+| TorsvikCocks2017, rotation only | 0-540 | 541 | 7 | 125 s | 0.955 |
+| Wu2024, rotation only | 0-540 | 541 | 6 | 71 s | 0.961 |
+| Li2008, rotation only | 530-1100 | 571 | 6 | 38 s | 0.934 |
 
 The models in a mantle frame are scored on four criteria more than the
 others, driving forces among them, so their mean Q is not comparable with
@@ -746,9 +769,10 @@ and the same order, so a pilot at 5 Myr steps is a fair preview of a full
 run. Two runs of Muller2022 differ in three of its 30,600 boundary-kinematics
 issues and in nothing else, far below the third decimal of Q.
 
-The five full-plate models evaluated with `--continents-only` (five to six
-criteria): Cao2024 0.972, Muller2025 0.974, Muller2022 0.969, Merdith2021
-0.965, Domeier2014 0.948; they take 40 to 136 s.
+Four full-plate models evaluated with `--continents-only` (six to seven
+criteria): Cao2024 0.971, Muller2025 0.973, Muller2022 0.967, Domeier2014
+0.946; they take 40 to 136 s. Merdith2021 is not part of the set: Cao2024
+contains it nearly unchanged.
 
 The subduction zones distributed with Domeier2014 carry no polarity, so its
 topology criterion scores 0 and trench migration cannot be evaluated; on
@@ -763,6 +787,7 @@ Mean scores of the criteria shared by seven of the models:
 | Continental overlap | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 0.998 |
 | Kinematic continuity | 0.997 | 0.997 | 0.995 | 0.999 | 0.992 | 0.997 | 0.982 |
 | Paleolatitude | 0.822 | 0.822 | 0.796 | 0.876 | 0.866 | 0.873 | 0.678 |
+| Declination | 0.882 | 0.882 | 0.922 | 0.860 | 0.899 | 0.912 | 0.648 |
 | Plate speed | 0.988 | 0.999 | 0.998 | 0.990 | 0.863 | 0.881 | 0.756 |
 | Climate lithologies | 0.985 | 0.985 | 0.985 | 0.993 | 0.994 | 0.994 | 1.000 |
 
@@ -774,10 +799,10 @@ against 0.89 at 571 Ma in Muller2025. The low in Cao2024 is one defect: between 
 plate polygons (plates 911001 and 201) cover the same 10% of the surface.
 
 `python -m plateqc compare` puts runs on a common basis. For Muller2025 and
-Cao2024 that basis is 14 criteria and 1801 times: the quality factor is 0.955
+Cao2024 that basis is 15 criteria and 1801 times: the quality factor is 0.955
 against 0.950, with the lowest window at 0.893 (571 Ma) against 0.729
-(1368 Ma). On the 14 criteria and 1001 times shared by Cao2024, Muller2025,
-Muller2022 and Merdith2021 the four lie between 0.945 and 0.948.
+(1368 Ma). On the 15 criteria and 1001 times shared by Cao2024, Muller2025
+and Muller2022 the three lie between 0.945 and 0.948.
 
 The models cover different time ranges, so the columns are not a ranking.
 In Cao2024 545 igneous zircons (3.6% of that compilation) could not be

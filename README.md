@@ -14,6 +14,7 @@ largest shortcomings of the model by time, plate and region.
 | 1 | Boundary kinematics | ridges and rifts diverge, trenches converge, transforms slip along strike | model only |
 | 2 | Kinematic continuity | plate velocities change little between successive stages, the change of the reference frame apart | model only |
 | 2 | Paleolatitude | site paleolatitudes from the Global Paleomagnetic Database against the model | GPMDB |
+| 3 | Declination | orientation of a plate against the declinations of its paleomagnetic sites, for plates with three sites or more that agree | GPMDB |
 | 3 | Plate speed | RMS plate speed against tectonic speed limits | model only |
 | 3 | Boundary rates | spreading and convergence rates below plausible maxima | model only |
 | 3 | Driving forces | each plate moves as the pull of its slabs requires (torque balance of slab pull and mantle drag); scored for models in a mantle reference frame | model only |
@@ -45,7 +46,7 @@ measured against the same model turned about the spin axis.
 
 A model that consists of rotations and continental polygons only is scored on
 the criteria that need no plate boundaries: continental overlap, kinematic
-continuity, paleolatitude, plate speed, climate lithologies and, in a mantle
+continuity, paleolatitude, declination, plate speed, climate lithologies and, in a mantle
 frame, hot-spot tracks. `docs/METHODS.md` describes every criterion, threshold
 and formula; `docs/VALIDATION.md` records how the workflow was benchmarked.
 
