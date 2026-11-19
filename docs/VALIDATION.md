@@ -133,6 +133,34 @@ moved. The remaining six polygon sets have no present-day overlap deeper than
 150 km, and their scores do not depend on the rule (ScoteseWright2018 at
 5 Myr steps: identical with and without it).
 
+## Continental crust on its plate
+
+A continental block that carries a rotation of its own while it lies inside
+the polygon of another rigid plate moves through that plate with no boundary
+between them. The criterion reads the speed of the block relative to the
+plate at every continental grid node that lies inside one rigid plate polygon
+(deforming networks excluded), over the stage before and the stage after the
+time, and keeps the smaller of the two. Read over the older stage alone, the
+start of a topology slice counts as motion: Cao2024 scores 0.985 at 300 Ma
+that way (Mongolian blocks handed to plate 701 at that age) and 1.000 with
+both stages. Nodes within 100 km of the plate's outline are left out; 2 cm/yr
+is tolerated and 10 cm/yr is a full failure.
+
+Measured on the benchmark models at 20-Myr steps before the criterion was
+adopted: Cao2024 0.9978, Muller2025 0.9978, Zahirovic2022 0.9975, Corcho2026
+0.9973 (0-400 Ma), Tomopac2 0.9959 (0-240 Ma), Domeier2014 0.9994
+(260-400 Ma), Li2023 1.0000 (560-1960 Ma). The typical case is India inside
+the polygon of plate 801 at 40 Ma (2.6 cm/yr). In the 1-Myr runs the
+full-plate models score 0.996 to 1.000. A model whose re-pathed Cimmerian
+blocks ride through a fast Tethyan plate scores 0.972 at 250 Ma.
+
+The overlap of narrow blocks is left to the depth rule of the overlap
+criterion: the benchmark models hold 14 to 17 blocks per age with half or
+more of their area on another plate's continental crust at shallow depth,
+almost all of them small blocks of closed rifts and back-arc basins drawn
+with their stretched crust, which geometry does not set apart from a block
+that lies where it should not.
+
 ## Kinematic continuity
 
 Change of plate velocity between successive 1 Myr stages in Cao2024, measured
@@ -750,17 +778,17 @@ the lettering checks of all figures pass in every run.
 
 | Model | Range (Ma) | Times | Criteria scored | Run time | Mean Q |
 |---|---|---|---|---|---|
-| Cao2024 | 0-1800 | 1801 | 15 | 318 s | 0.950 |
-| Muller2025 | 0-1800 | 1801 | 19 | 323 s | 0.949 |
-| Zahirovic2022 | 0-410 | 411 | 19 | 146 s | 0.956 |
-| Domeier2014 | 250-410 | 161 | 18 | 95 s | 0.760 |
-| Corcho2026 | 0-410 | 411 | 19 | 318 s | 0.957 |
-| Tomopac2 | 0-250 | 251 | 19 | 140 s | 0.933 |
-| Li2023 | 541-2000 | 1460 | 14 | 190 s | 0.926 |
-| ScoteseWright2018, rotation only | 0-540 | 541 | 7 | 46 s | 0.970 |
-| Scotese2016, rotation only | 0-750 | 751 | 7 | 52 s | 0.964 |
-| TorsvikCocks2017, rotation only | 0-540 | 541 | 7 | 125 s | 0.955 |
-| Wu2024, rotation only | 0-540 | 541 | 6 | 71 s | 0.961 |
+| Cao2024 | 0-1800 | 1801 | 16 | 377 s | 0.956 |
+| Muller2025 | 0-1800 | 1801 | 20 | 353 s | 0.955 |
+| Zahirovic2022 | 0-410 | 411 | 20 | 163 s | 0.960 |
+| Domeier2014 | 250-410 | 161 | 19 | 114 s | 0.778 |
+| Corcho2026 | 0-410 | 411 | 20 | 351 s | 0.961 |
+| Tomopac2 | 0-250 | 251 | 20 | 155 s | 0.937 |
+| Li2023 | 541-2000 | 1460 | 15 | 220 s | 0.934 |
+| ScoteseWright2018, rotation only | 0-540 | 541 | 7 | 53 s | 0.970 |
+| Scotese2016, rotation only | 0-750 | 751 | 7 | 57 s | 0.964 |
+| TorsvikCocks2017, rotation only | 0-540 | 541 | 7 | 136 s | 0.955 |
+| Wu2024, rotation only | 0-540 | 541 | 6 | 80 s | 0.961 |
 
 The models in a mantle frame are scored on four criteria more than the
 others, driving forces among them, so their mean Q is not comparable with
@@ -796,17 +824,17 @@ Mean scores of the criteria shared by seven of the models:
 Cao2024 and Muller2025 are a like-for-like pair. Where they differ beyond the
 frame, the plate boundaries differ: topology scores 0.975 and 0.998, arc
 magmatism 0.646 and 0.611, igneous zircon 0.680 and 0.652, and the lowest
-quality factor on the criteria the two share is 0.73 at 1368 Ma in Cao2024
-against 0.89 at 571 Ma in Muller2025. The low in Cao2024 is one defect: between 1380 and 1341 Ma two
+quality factor on the criteria the two share is 0.75 at 1368 Ma in Cao2024
+against 0.90 at 571 Ma in Muller2025. The low in Cao2024 is one defect: between 1380 and 1341 Ma two
 plate polygons (plates 911001 and 201) cover the same 10% of the surface.
 
 `python -m plateqc compare` puts runs on a common basis. For Muller2025 and
-Cao2024 that basis is 15 criteria and 1801 times: the quality factor is 0.955
-against 0.950, with the lowest window at 0.893 (571 Ma) against 0.729
-(1368 Ma). On the 15 criteria and 411 times shared by Cao2024, Muller2025,
-Zahirovic2022 and Corcho2026 the four lie between 0.952 and 0.958; on the
-13 criteria and 1260 times shared by Cao2024, Muller2025 and Li2023 they
-score 0.952, 0.957 and 0.924.
+Cao2024 that basis is 16 criteria and 1801 times: the quality factor is 0.960
+against 0.956, with the lowest window at 0.904 (571 Ma) against 0.755
+(1368 Ma). On the 16 criteria and 411 times shared by Cao2024, Muller2025,
+Zahirovic2022 and Corcho2026 the four lie between 0.957 and 0.963; on the
+14 criteria and 1260 times shared by Cao2024, Muller2025 and Li2023 they
+score 0.958, 0.963 and 0.933.
 
 The models cover different time ranges, so the columns are not a ranking.
 In Cao2024 545 igneous zircons (3.6% of that compilation) could not be
