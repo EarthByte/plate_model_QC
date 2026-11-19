@@ -14,6 +14,10 @@ sampling:
   boundary_spacing_deg: 0.5     # spacing of points along plate boundaries
   grid_points: 20000            # nodes of the equal-area global grid (~25,500 km2 each)
   velocity_delta_myr: 1.0       # stage length for velocities
+  stage_at_slice_start: before  # motion read for a boundary line or plate polygon whose life begins at
+                                # the time scored: `before` = the stage that ends there, as for every
+                                # other feature; `own` = the stage that begins there, for which the
+                                # feature was drawn
 
 scoring:
   # Rank 1 is the most important. Weights follow from the ranks as

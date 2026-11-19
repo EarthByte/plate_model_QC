@@ -131,7 +131,12 @@ class Snap:
 
     For a model without plate boundaries `boundaries` is empty, and the grid
     nodes inside the reconstructed continental polygons carry the plate ID and
-    velocity of their polygon."""
+    velocity of their polygon.
+
+    Velocities are taken over the stage that ends at `t`, [t+dt, t]. With
+    `sampling.stage_at_slice_start: own` a boundary line or plate polygon
+    whose life begins at `t` (it does not exist at t+dt) is read over the
+    stage that begins there, [t, t-dt], the stage it was drawn for."""
     def __init__(self, model, t, cfg):
         """Resolve the topologies at time `t` (nothing to resolve without plate boundaries) and choose
         the stage used for velocities."""
@@ -148,6 +153,12 @@ class Snap:
         else:
             self.dt_type = pygplates.VelocityDeltaTimeType.t_plus_delta_t_to_t
         self.rigid_only = not model.has_topology
+        # A plate polygon or boundary line whose life begins at this time is drawn for the stage
+        # that begins here. With `stage_at_slice_start: own` its motion is read over [t, t-dt]; with
+        # `before` (the default) over the stage that ends here, as for every other feature.
+        self.own_stage = (str(s.get("stage_at_slice_start", "before")) == "own" and not self.rigid_only
+                          and self.t - self.dt >= 0
+                          and self.dt_type == pygplates.VelocityDeltaTimeType.t_plus_delta_t_to_t)
         if self.rigid_only:
             self.snapshot, self.topologies, self.plates, self.networks = None, [], [], []
             return
@@ -157,6 +168,10 @@ class Snap:
                        if isinstance(tp, pygplates.ResolvedTopologicalBoundary)]
         self.networks = [tp for tp in self.topologies
                          if isinstance(tp, pygplates.ResolvedTopologicalNetwork)]
+
+    def begins_here(self, feature):
+        """True for a feature that does not live one stage before this time: its life begins here."""
+        return float(feature.get_valid_time()[0]) < self.t + self.dt
 
     # ------------------------------------------------------------ boundaries
     _BOUNDARY_COLUMNS = [
@@ -175,18 +190,33 @@ class Snap:
         stats = self.snapshot.calculate_plate_boundary_statistics(
             spacing, velocity_delta_time=self.dt, velocity_delta_time_type=self.dt_type,
             velocity_units=_CMS)
+        own = None
+        if self.own_stage:
+            # the same points with the motion of the stage that begins at this time
+            own = self.snapshot.calculate_plate_boundary_statistics(
+                spacing, velocity_delta_time=self.dt,
+                velocity_delta_time_type=pygplates.VelocityDeltaTimeType.t_to_t_minus_delta_t,
+                velocity_units=_CMS)
+            if len(own) != len(stats):
+                own = None
         rows = []
-        feat_cache = {}
-        for s in stats:
+        feat_cache, born = {}, {}
+        for k, s in enumerate(stats):
             ftype, fname, fid, pol = _kind_of(s, feat_cache)
             lp, ln, lnet = _plate_of(s.left_plate)
             rp, rn, rnet = _plate_of(s.right_plate)
             x, y, z = s.boundary_point.to_xyz()
             nx, ny, nz = s.boundary_normal.to_xyz()
+            v = s
+            if own is not None:
+                if fid not in born:
+                    born[fid] = self.begins_here(s.shared_sub_segment.get_feature())
+                if born[fid] and own[k].boundary_point == s.boundary_point:
+                    v = own[k]
             rows.append((x, y, z, nx, ny, nz, s.boundary_length * geo.EARTH_RADIUS_KM,
                          ftype, fname, fid, pol,
-                         s.convergence_velocity_orthogonal, s.convergence_velocity_parallel,
-                         s.boundary_velocity_orthogonal, lp, rp, ln, rn, lnet or rnet))
+                         v.convergence_velocity_orthogonal, v.convergence_velocity_parallel,
+                         v.boundary_velocity_orthogonal, lp, rp, ln, rn, lnet or rnet))
         df = pd.DataFrame(rows, columns=self._BOUNDARY_COLUMNS)
         if len(df):
             df["lon"], df["lat"] = geo.xyz_to_lonlat(df[["x", "y", "z"]].values)
@@ -282,6 +312,9 @@ class Snap:
         pname = np.array([tp.get_feature().get_name() or "" for tp in self.plates] + [""], dtype=object)
         pid, name = ppid[first], pname[first]
         net = np.zeros(n, dtype=bool)
+        # nodes of a plate polygon or network whose life begins at this time (used with `own_stage`)
+        young = np.array([self.begins_here(tp.get_feature()) for tp in self.plates] + [False])[first] \
+            if self.own_stage else np.zeros(n, dtype=bool)
         if self.networks:
             for i, loc in enumerate(locs):
                 nw = loc.located_in_resolved_network()
@@ -290,6 +323,15 @@ class Snap:
                     if first[i] < 0:
                         f = nw.get_feature()
                         pid[i], name[i] = f.get_reconstruction_plate_id(), f.get_name() or ""
+                        if self.own_stage:
+                            young[i] = self.begins_here(f)
+        if self.own_stage and young.any():
+            idx = np.where(young)[0]
+            vo = self.snapshot.get_point_velocities(
+                [pts[i] for i in idx], velocity_delta_time=self.dt,
+                velocity_delta_time_type=pygplates.VelocityDeltaTimeType.t_to_t_minus_delta_t,
+                velocity_units=_CMS)
+            v[idx] = np.array([vel.to_xyz() if vel is not None else (np.nan, np.nan, np.nan) for vel in vo])
         df = pd.DataFrame({"x": xyz[:, 0], "y": xyz[:, 1], "z": xyz[:, 2],
                            "pid": pid, "plate": name, "network": net,
                            "vx": v[:, 0], "vy": v[:, 1], "vz": v[:, 2],

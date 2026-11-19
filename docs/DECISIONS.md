@@ -391,3 +391,21 @@ changed here first and in the code second.
     from these by geometry; it is found by the motion of the block against
     the plate it lies in (decision 51).
 
+53. **A boundary that begins at the time scored can be read over its own
+    stage (option, off by default).** Velocities are stage velocities over
+    [t + 1 Myr, t]. A model built in time slices draws the boundary lines and
+    plate polygons of a slice for the motion from its oldest time onward, so
+    at that time the lines of the new slice are scored with the last stage
+    of the slice before: a transform that is still through its whole life
+    can show the full motion of the earlier regime there. Measured on a
+    Carboniferous slice boundary at 320 Ma: two transforms at 12-13 cm/yr
+    across at 320 Ma and below 1 cm/yr at 315 Ma. With
+    `sampling.stage_at_slice_start: own` a boundary line or plate polygon
+    that does not exist one stage before the time scored is read over the
+    stage that begins there, [t, t - 1 Myr]; every other feature keeps the
+    stage that ends there, so a model with one topology through time is not
+    changed at all. The default `before` keeps the convention of the
+    benchmark runs of 0.9.7; the option becomes the default with the next
+    full run of the benchmark set, since every model built in slices changes
+    at its slice boundaries.
+

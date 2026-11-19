@@ -66,6 +66,11 @@ def run(cfg, nproc=1, log=print):
     times = times_from_config(cfg)
     log(f"plateqc: model {cfg['model']['name']}, {len(times)} times "
         f"{times.min():g}-{times.max():g} Ma, step {cfg['time']['step']:g} Myr")
+    max_age = cfg["model"].get("max_age")
+    if max_age is not None and times.max() > float(max_age):
+        log(f"  WARNING: times older than the model's max_age ({float(max_age):g} Ma) are requested. "
+            f"Beyond max_age velocities are read over the stage after each time and kinematic "
+            f"continuity is not scored: set model.max_age to the oldest time the model covers.")
     model = PlateModel(cfg)
     log(f"  model loaded ({_time.time() - t0:.0f} s); frame: {model.frame_text()}")
     skipped = scoring.not_applicable(cfg, model)

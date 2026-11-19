@@ -626,6 +626,64 @@ def test_a_trench_drawn_as_a_topological_line_is_read_as_a_trench():
             assert _kind_of(s, cache)[:2] in (("UnclassifiedFeature", "west"), ("UnclassifiedFeature", "east"))
 
 
+def test_a_line_that_begins_at_the_time_scored_can_be_read_over_its_own_stage():
+    """Two plates part along a transform until 50 Ma and stand still after. The boundary of the younger
+    slice begins at 50 Ma. Read over the stage that ends there it shows the motion of the slice before;
+    with `stage_at_slice_start: own` it shows none, and a line that lives through 50 Ma is not touched."""
+    import math
+    import pygplates
+    from plateqc.snapshot import Snap
+
+    def feature(kind, geometry, plate, name, begin, end):
+        f = pygplates.Feature(kind)
+        f.set_geometry(geometry); f.set_reconstruction_plate_id(plate); f.set_name(name); f.set_valid_time(begin, end)
+        return f
+
+    plain, transform = pygplates.FeatureType.gpml_unclassified_feature, pygplates.FeatureType.gpml_transform
+    west = feature(plain, pygplates.PolylineOnSphere([(-10, 0), (-10, -20), (10, -20), (10, 0)]), 1, "west", 100.0, 0.0)
+    east = feature(plain, pygplates.PolylineOnSphere([(-10, 0), (-10, 20), (10, 20), (10, 0)]), 2, "east", 100.0, 0.0)
+    line = pygplates.PolylineOnSphere([(10, 0), (0, 0), (-10, 0)])
+    old = feature(transform, line, 2, "old line", 100.0, 50.1)
+    young = feature(transform, line, 2, "young line", 50.0, 0.0)
+    through = feature(transform, line, 2, "line through", 100.0, 0.0)
+
+    def model(lines):
+        feats = [west, east] + [l for l, _, _ in lines]
+        for l, begin, end in lines:
+            for plate, side in ((1, west), (2, east)):
+                f = pygplates.Feature(pygplates.FeatureType.gpml_topological_closed_plate_boundary)
+                f.set_topological_geometry(pygplates.GpmlTopologicalPolygon([
+                    pygplates.GpmlTopologicalSection.create(l), pygplates.GpmlTopologicalSection.create(side)]))
+                f.set_reconstruction_plate_id(plate); f.set_name(f"plate {plate}"); f.set_valid_time(begin, end)
+                feats.append(f)
+        turn = pygplates.FiniteRotation((0.0, 90.0), math.radians(10.0))     # about a pole on the equator: the plates part
+        still = pygplates.FiniteRotation.create_identity_rotation()
+        rotations = [pygplates.Feature.create_total_reconstruction_sequence(0, plate, pygplates.GpmlIrregularSampling([
+            pygplates.GpmlTimeSample(pygplates.GpmlFiniteRotation(still), 0.0),
+            pygplates.GpmlTimeSample(pygplates.GpmlFiniteRotation(still), 50.0),
+            pygplates.GpmlTimeSample(pygplates.GpmlFiniteRotation(turn if plate == 1 else still), 100.0)]))
+            for plate in (1, 2)]
+
+        class M:
+            has_topology = True
+            topological_model = pygplates.TopologicalModel(feats, pygplates.RotationModel(rotations))
+        return M()
+
+    def rate(lines, stage):
+        cfg = {"model": {"max_age": 100}, "sampling": {"boundary_spacing_deg": 1.0, "velocity_delta_myr": 1.0,
+                                                         "stage_at_slice_start": stage}}
+        b = Snap(model(lines), 50.0, cfg).boundaries
+        b = b[b["fname"].str.contains("line")]
+        assert len(b) >= 10
+        return float(np.hypot(b["conv_orth"], b["conv_par"]).mean())
+
+    slices = [(old, 100.0, 50.1), (young, 50.0, 0.0)]
+    assert rate(slices, "before") > 1.0                  # the motion of 51-50 Ma on the line of 50-0 Ma
+    assert rate(slices, "own") < 1e-6                    # the line's own stage: the plates stand still
+    whole = [(through, 100.0, 0.0)]
+    assert abs(rate(whole, "own") - rate(whole, "before")) < 1e-12 and rate(whole, "own") > 1.0
+
+
 def test_paleomagnetic_frame_through_one_plate():
     """With `via_plate_id` the companion file supplies the motion of that plate only: a plate
     the companion does not know keeps the model's own motion relative to it."""

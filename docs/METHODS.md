@@ -32,7 +32,10 @@ velocity, the number of plate polygons covering it, and whether it lies inside
 a continental polygon reconstructed to t.
 
 Velocities are stage velocities over [t + 1 Myr, t]; at the oldest time of the
-model the stage [t, t - 1 Myr] is used.
+model the stage [t, t - 1 Myr] is used. With `sampling.stage_at_slice_start: own` a
+boundary line or plate polygon whose life begins at t (it does not exist at
+t + 1 Myr) is read over the stage that begins there, [t, t - 1 Myr], the stage
+it was drawn for; the default reads every feature over the stage that ends at t.
 
 *Models without plate boundaries.* For a rotation-only model the grid nodes
 inside the reconstructed continental polygons carry the plate ID of their
