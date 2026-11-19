@@ -409,3 +409,20 @@ changed here first and in the code second.
     full run of the benchmark set, since every model built in slices changes
     at its slice boundaries.
 
+54. **Every boundary can be read over the stage that begins at the time
+    scored (option `after`, off by default).** The plate boundaries resolved
+    at t are those whose lives hold t. A feature's life runs from its oldest
+    time onward, so every one of them exists through the stage that begins
+    at t, [t, t - 1 Myr], while those new at t do not exist in the stage that
+    ends there. `own` (decision 53) mends that for a line or polygon whose
+    own life begins at t. It does not reach a line that lives through t and
+    becomes a plate boundary there because the plate polygons that list it
+    begin at t, and it reads the plates of one snapshot over two different
+    stages. With `sampling.stage_at_slice_start: after` every feature is read
+    over [t, t - 1 Myr] at every time but the present, where the stage that
+    ends there is the only one. Between the times at which a model's
+    rotations change, the two stages carry the same motion and the choice
+    changes nothing; at those times it decides whether the configuration is
+    scored with the motion it was drawn for. The default stays `before`, the
+    convention of pygplates and of the benchmark runs of 0.9.7.
+

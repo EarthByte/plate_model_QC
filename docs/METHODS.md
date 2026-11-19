@@ -35,7 +35,8 @@ Velocities are stage velocities over [t + 1 Myr, t]; at the oldest time of the
 model the stage [t, t - 1 Myr] is used. With `sampling.stage_at_slice_start: own` a
 boundary line or plate polygon whose life begins at t (it does not exist at
 t + 1 Myr) is read over the stage that begins there, [t, t - 1 Myr], the stage
-it was drawn for; the default reads every feature over the stage that ends at t.
+it was drawn for; with `after` every feature is read over [t, t - 1 Myr] at every
+time but the present. The default reads every feature over the stage that ends at t.
 
 *Models without plate boundaries.* For a rotation-only model the grid nodes
 inside the reconstructed continental polygons carry the plate ID of their

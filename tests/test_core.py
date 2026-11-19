@@ -648,7 +648,7 @@ def test_a_line_that_begins_at_the_time_scored_can_be_read_over_its_own_stage():
     through = feature(transform, line, 2, "line through", 100.0, 0.0)
 
     def model(lines):
-        feats = [west, east] + [l for l, _, _ in lines]
+        feats = [west, east] + list({id(l): l for l, _, _ in lines}.values())
         for l, begin, end in lines:
             for plate, side in ((1, west), (2, east)):
                 f = pygplates.Feature(pygplates.FeatureType.gpml_topological_closed_plate_boundary)
@@ -682,6 +682,14 @@ def test_a_line_that_begins_at_the_time_scored_can_be_read_over_its_own_stage():
     assert rate(slices, "own") < 1e-6                    # the line's own stage: the plates stand still
     whole = [(through, 100.0, 0.0)]
     assert abs(rate(whole, "own") - rate(whole, "before")) < 1e-12 and rate(whole, "own") > 1.0
+    # `after`: every line over the stage that begins at the time scored. A line that lives through 50 Ma and is
+    # listed by plate polygons that begin there is a boundary of the younger slice too, which `own` does not see.
+    relisted = [(through, 100.0, 50.1), (through, 50.0, 0.0)]
+    assert rate(relisted, "own") > 1.0
+    assert rate(slices, "after") < 1e-6 and rate(relisted, "after") < 1e-6 and rate(whole, "after") < 1e-6
+    cfg = {"model": {"max_age": 100}, "sampling": {"boundary_spacing_deg": 1.0, "velocity_delta_myr": 1.0,
+                                                     "stage_at_slice_start": "after"}}
+    assert Snap(model(whole), 0.0, cfg).dt_type == pygplates.VelocityDeltaTimeType.t_plus_delta_t_to_t   # the present has no stage after it
 
 
 def test_paleomagnetic_frame_through_one_plate():

@@ -17,7 +17,8 @@ sampling:
   stage_at_slice_start: before  # motion read for a boundary line or plate polygon whose life begins at
                                 # the time scored: `before` = the stage that ends there, as for every
                                 # other feature; `own` = the stage that begins there, for which the
-                                # feature was drawn
+                                # feature was drawn; `after` = every feature, at every time but the
+                                # present, over the stage that begins at the time scored
 
 scoring:
   # Rank 1 is the most important. Weights follow from the ranks as

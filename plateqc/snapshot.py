@@ -136,7 +136,10 @@ class Snap:
     Velocities are taken over the stage that ends at `t`, [t+dt, t]. With
     `sampling.stage_at_slice_start: own` a boundary line or plate polygon
     whose life begins at `t` (it does not exist at t+dt) is read over the
-    stage that begins there, [t, t-dt], the stage it was drawn for."""
+    stage that begins there, [t, t-dt], the stage it was drawn for. With
+    `after` every feature is read over [t, t-dt] at every time but the
+    present: the boundaries resolved at `t` are those of the stage that begins
+    there, whether a line is new at `t` or only newly a plate boundary."""
     def __init__(self, model, t, cfg):
         """Resolve the topologies at time `t` (nothing to resolve without plate boundaries) and choose
         the stage used for velocities."""
@@ -148,7 +151,12 @@ class Snap:
         max_age = cfg["model"].get("max_age")
         # Velocities over [t+dt, t]; at the oldest time of the model the stage
         # [t, t-dt] is used so that no rotation is extrapolated.
-        if max_age is not None and self.t + self.dt > float(max_age):
+        # With `stage_at_slice_start: after` every time but the present is read over [t, t-dt]: the
+        # plate boundaries resolved at t are those of the stage that begins there.
+        stage = str(s.get("stage_at_slice_start", "before"))
+        if stage not in ("before", "own", "after"):
+            raise ValueError(f"sampling.stage_at_slice_start: {stage!r} (before, own or after)")
+        if (max_age is not None and self.t + self.dt > float(max_age)) or (stage == "after" and self.t - self.dt >= 0):
             self.dt_type = pygplates.VelocityDeltaTimeType.t_to_t_minus_delta_t
         else:
             self.dt_type = pygplates.VelocityDeltaTimeType.t_plus_delta_t_to_t
@@ -156,7 +164,7 @@ class Snap:
         # A plate polygon or boundary line whose life begins at this time is drawn for the stage
         # that begins here. With `stage_at_slice_start: own` its motion is read over [t, t-dt]; with
         # `before` (the default) over the stage that ends here, as for every other feature.
-        self.own_stage = (str(s.get("stage_at_slice_start", "before")) == "own" and not self.rigid_only
+        self.own_stage = (stage == "own" and not self.rigid_only
                           and self.t - self.dt >= 0
                           and self.dt_type == pygplates.VelocityDeltaTimeType.t_plus_delta_t_to_t)
         if self.rigid_only:
