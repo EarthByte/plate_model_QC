@@ -425,4 +425,16 @@ changed here first and in the code second.
     changes nothing; at those times it decides whether the configuration is
     scored with the motion it was drawn for. The default stays `before`, the
     convention of pygplates and of the benchmark runs of 0.9.7.
+    Measured on two models at steps of 1 Myr, the settings run alike
+    (`results/pilot_stage/`): Corcho2026 at 300-340 Ma, whose lines and
+    rotations change at whole ages, scores 0.94541 with `before`, 0.94593
+    with `own` and 0.94614 with `after`; Muller2025 at 40-80 Ma, whose lines
+    change at chron ages just below a whole age and which carries plate
+    polygons that live one million years, scores 0.97707, 0.97735 and
+    0.97689. `after` pairs the stage that holds such a change with the
+    configuration before it and is the wrong reading there; `own` gains in
+    both. Resolving the boundaries in the middle of each stage would serve
+    both ways of building a model, but published models tile the globe at
+    whole ages only (Muller2025 leaves 12.7 % of the globe in no plate at
+    55.5 Ma).
 
