@@ -391,8 +391,8 @@ changed here first and in the code second.
     from these by geometry; it is found by the motion of the block against
     the plate it lies in (decision 51).
 
-53. **A boundary that begins at the time scored can be read over its own
-    stage (option, off by default).** Velocities are stage velocities over
+53. **A boundary that begins at the time scored is read over its own
+    stage.** Velocities are stage velocities over
     [t + 1 Myr, t]. A model built in time slices draws the boundary lines and
     plate polygons of a slice for the motion from its oldest time onward, so
     at that time the lines of the new slice are scored with the last stage
@@ -404,13 +404,12 @@ changed here first and in the code second.
     that does not exist one stage before the time scored is read over the
     stage that begins there, [t, t - 1 Myr]; every other feature keeps the
     stage that ends there, so a model with one topology through time is not
-    changed at all. The default `before` keeps the convention of the
-    benchmark runs of 0.9.7; the option becomes the default with the next
-    full run of the benchmark set, since every model built in slices changes
-    at its slice boundaries.
+    changed at all. `own` is the default from 0.9.8; `before` reads every
+    feature over the stage that ends at the time scored, the convention of
+    pygplates and of plateqc up to 0.9.7.
 
 54. **Every boundary can be read over the stage that begins at the time
-    scored (option `after`, off by default).** The plate boundaries resolved
+    scored (option `after`); the default is `own`.** The plate boundaries resolved
     at t are those whose lives hold t. A feature's life runs from its oldest
     time onward, so every one of them exists through the stage that begins
     at t, [t, t - 1 Myr], while those new at t do not exist in the stage that
@@ -423,8 +422,8 @@ changed here first and in the code second.
     ends there is the only one. Between the times at which a model's
     rotations change, the two stages carry the same motion and the choice
     changes nothing; at those times it decides whether the configuration is
-    scored with the motion it was drawn for. The default stays `before`, the
-    convention of pygplates and of the benchmark runs of 0.9.7.
+    scored with the motion it was drawn for, provided the model makes its
+    changes at whole ages.
     Measured on two models at steps of 1 Myr, the settings run alike
     (`results/pilot_stage/`): Corcho2026 at 300-340 Ma, whose lines and
     rotations change at whole ages, scores 0.94541 with `before`, 0.94593
@@ -433,7 +432,7 @@ changed here first and in the code second.
     polygons that live one million years, scores 0.97707, 0.97735 and
     0.97689. `after` pairs the stage that holds such a change with the
     configuration before it and is the wrong reading there; `own` gains in
-    both. Resolving the boundaries in the middle of each stage would serve
+    both and is the default. Resolving the boundaries in the middle of each stage would serve
     both ways of building a model, but published models tile the globe at
     whole ages only (Muller2025 leaves 12.7 % of the globe in no plate at
     55.5 Ma).
