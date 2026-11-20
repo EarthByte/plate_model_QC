@@ -879,8 +879,7 @@ the topology criterion accounts for it: 89 of the 754 subduction zones in the
 published file carry no polarity, among them the Mariana, Izu-Bonin, Kronotsky
 and Philippine Sea trenches, which amounts to 20-47% of the trench length at
 every evaluated time from 0 to 90 Ma. A trench without polarity cannot be
-tested for the side its arc lies on or for the plate it pulls. The net
-rotation fails at one time, 230 Ma. The remaining criteria differ by 0.003 or
+tested for the side its arc lies on or for the plate it pulls. The remaining criteria differ by 0.003 or
 less.
 
 Corcho2026 (Rodriguez Corcho & Zahirovic, 2026) rebuilds the western margin
