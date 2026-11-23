@@ -228,6 +228,38 @@ def test_crust_on_plate_scores_blocks_moving_through_their_plate():
     assert abs(issues[0]["loss"] - 0.15) < 1e-12 and issues[0]["value"] == 9.0
 
 
+class _SlitSnap:
+    """Two plates and a slit: plate 1 runs along a line there and back to reach a plate (3) that lies inside it, so
+    the line has plate 1 on both sides. A slit is not a plate boundary."""
+    def __init__(self, slit_left=1.0, slit_right=1.0):
+        n = 100
+        self.grid = pd.DataFrame({"located": np.ones(n, bool), "cover": np.ones(n, int)})
+        self.boundaries = pd.DataFrame({
+            "length_km": [500.0, 500.0, 200.0],
+            "left_pid": [1.0, 1.0, slit_left], "right_pid": [2.0, 3.0, slit_right],
+            "ftype": ["MidOceanRidge", "Transform", "UnclassifiedFeature"],
+            "fname": ["ridge", "ring of plate 3", "bridge"], "fid": ["a", "b", "c"],
+            "left_name": ["", "", ""], "right_name": ["", "", ""]})
+        xyz = geo.lonlat_to_xyz(np.array([0.0, 10.0, 5.0]), np.array([0.0, 50.0, 25.0]))
+        self.boundaries["x"], self.boundaries["y"], self.boundaries["z"] = xyz[:, 0], xyz[:, 1], xyz[:, 2]
+        self.trenches = pd.DataFrame({"length_km": [], "over_sign": []})
+        self.plates, self.networks, self.t = [None, None, None], [], 10.0
+
+    def overlap_pairs(self):
+        return {}
+
+
+def test_a_slit_with_one_plate_on_both_sides_is_not_a_one_sided_boundary():
+    """The line along which a plate reaches a plate inside it (pygplates has no polygon with holes) has the same plate
+    on both sides: topology must not count it as a boundary with a plate on one side only; a line with no plate on
+    one side must be counted."""
+    p = {"gap_overlap_ok": 0.0, "gap_overlap_bad": 0.05}
+    row, issues = criteria_kinematic.topology(_SlitSnap(), p)
+    assert row["one_sided_boundary_pct"] == 0.0 and row["score"] == 1.0 and not issues, row
+    row, issues = criteria_kinematic.topology(_SlitSnap(slit_right=np.nan), p)
+    assert abs(row["one_sided_boundary_pct"] - 100 * 200 / 1200) < 1e-9 and row["score"] < 1.0, row
+
+
 def test_polar_mean_recovers_an_offset_axis_with_mixed_polarity():
     """The global mean pole recovers an axis 15 degrees from the spin axis from poles of mixed polarity."""
     rng = np.random.default_rng(1)
