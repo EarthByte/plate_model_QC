@@ -12,6 +12,9 @@ to_delete/
 # working files of the developers: kept in the folder, not published
 tools/optAPM-master/
 
+# the built paper: kept in the folder, not tracked
+manuscript/
+
 # local artefacts that do not belong in the repository
 *.tar.gz
 /*.html
