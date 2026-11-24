@@ -396,6 +396,10 @@ if shutil.which("node"):
 else:                                                # the Word files are made where node and its package docx are
     print("node not found: no Word files; make them with  node notes/reports/build_docx.js", out, f"{out}/paper.docx paper_blocks.json  (and supplement)")
 if out.exists():
+    for f in out.iterdir():           # files kept beside the paper that the build does not write (cover letter, reviewers)
+        if f.is_file() and not f.name.startswith(".") and f.stem not in ("paper", "supplement") \
+                and not (stage / f.name).exists():                # PDFs of the paper are made anew from its .docx
+            shutil.copy2(f, stage / f.name)
     old = out.parent / "to_delete" / f"{out.name}_{pd.Timestamp.now():%Y%m%d_%H%M%S}"
     old.parent.mkdir(exist_ok=True)
     shutil.move(str(out), str(old))
