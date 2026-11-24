@@ -6,7 +6,7 @@
 #    (results/<model>_continents/<tag>);
 # 3. the ten comparison groups (results/compare/, notes/reports/compare_groups.sh);
 # 4. the assessment report, whose figures and tables the paper takes over (results/reports/plate_model_assessment_<tag>);
-# 5. the map figures and the figure of block speeds (results/reports/paper_maps_<tag>).
+# 5. the map figures, the figure of block speeds and the Cryogenian figure (results/reports/paper_maps_<tag>).
 # The paper itself is then assembled by notes/paper/build_paper.py from its text. A run that exists is skipped.
 # Models read from the plate model manager of GPlately need its server or its local cache; Corcho2026, Tomopac2,
 # Li2023 and Wu2024 need their published files in data/plate_models/ (see each configuration).
@@ -27,3 +27,4 @@ for g in 1 2 3 4 5 6 7 8 9 10; do bash notes/reports/compare_groups.sh "$g" "$T"
 python notes/reports/build_assessment_report.py results "$T" "$T" "results/reports/plate_model_assessment_$T"
 python notes/paper/map_figures.py "$T"
 python notes/paper/block_speeds.py "$T"
+python notes/paper/cryogenian.py "$T"

@@ -14,7 +14,7 @@ The text files are Markdown with a few marks:
   - text                        a Key Point (in the section headed Key Points)
   @fig:<key>: <caption>         a figure; <key> is a figure of the report (f1, f2, phan, full, lp, meso, prot, neo, line,
                                 era, loss, arc, lat), one drawn here (boundaries, ediacaran) or a map drawn
-                                by notes/paper/map_figures.py (anatomy, arcmap, maps) or notes/paper/block_speeds.py (speeds), which run first
+                                by notes/paper/map_figures.py (anatomy, arcmap, maps) or notes/paper/block_speeds.py (speeds) or notes/paper/cryogenian.py (cryo), which run first
   @table:<key>: <caption>       a table (Supporting Information only); <key> is a table of the report or one made here
   {fig:<key>} {sfig:<key>} {tab:<key>} {text:<key>}   replaced by Figure n, Figure Sn, Table Sn, Text Sn
   ### Text S<n>. <title> {#<key>} a text of the Supporting Information that the paper can cite as {text:<key>}
@@ -87,9 +87,9 @@ for k in ("phan", "neo", "full", "lp", "prot", "meso", "line"):
 FIGS = {k: report / "figures" / v for k, v in REPORT_FIG.items()}
 maps = Path(f"results/reports/paper_maps_{tag}")        # drawn by notes/paper/map_figures.py
 for k, v in (("anatomy", "anatomy_of_a_reconstruction.png"), ("arcmap", "arc_record_380Ma.png"), ("maps", "weakest_time_by_era.png"),
-             ("speeds", "block_speeds_through_time.png")):
+             ("speeds", "block_speeds_through_time.png"), ("cryo", "cryogenian_two_models.png")):
     if not (maps / v).exists():
-        sys.exit(f"missing {maps / v}: run notes/paper/map_figures.py {tag} and notes/paper/block_speeds.py {tag} first")
+        sys.exit(f"missing {maps / v}: run notes/paper/map_figures.py {tag}, notes/paper/block_speeds.py {tag} and notes/paper/cryogenian.py {tag} first")
     FIGS[k] = maps / v
 
 # ---------------------------------------------------------------- tables made here
