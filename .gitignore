@@ -4,7 +4,19 @@ __pycache__/
 results/
 data/
 Papers/
-notes/
+notes/*
+!notes/paper/
+notes/paper/*
+!notes/paper/*.py
+!notes/paper/run_benchmark.sh
+!notes/reports/
+notes/reports/*
+!notes/reports/build_assessment_report.py
+!notes/reports/compare_groups.sh
+!notes/reports/ediacaran.py
+!notes/reports/ediacaran_vgp.py
+!notes/reports/build_docx.js
+!notes/reports/assessment_text.json
 to_delete/
 *.log
 !results/**/run.log
@@ -18,3 +30,6 @@ manuscript/
 # local artefacts that do not belong in the repository
 *.tar.gz
 /*.html
+
+# the developers' own folder of talks and abstracts
+Claude outputs/

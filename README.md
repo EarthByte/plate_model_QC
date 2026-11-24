@@ -78,6 +78,8 @@ plate_model_QC/
 │   └── models/         one small file per plate model
 ├── docs/               COOKBOOK, METHODS, VALIDATION, DECISIONS, ARCHITECTURE, OUTPUTS
 ├── tools/              scripts that prepare datasets
+├── notes/paper/        the benchmark of the paper from the top, and its figures
+├── notes/reports/      the comparison groups and the assessment report of the benchmark
 ├── tests/              fast checks of the scoring machinery
 ├── data/               observational datasets that are not part of the tutorial suite
 ├── Papers/             background literature
@@ -191,6 +193,22 @@ Figures carry no titles: panel letters, axis labels and data identifiers only,
 with the description in the caption of the report. Before a figure is saved its
 lettering is checked for overlap, clipping and size below
 `figures.min_font_pt`; anything found is written to the log and the manifest.
+
+## The benchmark of the paper
+
+The runs, comparisons, report and figures of the paper on the benchmark of published plate models are made from
+the `plate_model_QC` folder by
+
+```
+bash notes/paper/run_benchmark.sh full_v0.9.8 8
+```
+
+which evaluates every model at 1 Myr steps over its time range (and five full-plate models once more without their
+plate boundaries), makes the ten comparison groups (`notes/reports/compare_groups.sh`), the assessment report
+(`notes/reports/build_assessment_report.py`), the map figures (`notes/paper/map_figures.py`) and the figure of the
+speeds of continental blocks (`notes/paper/block_speeds.py`). `notes/paper/build_paper.py` draws the remaining
+figures, writes the tables of the Supporting Information and assembles the paper from its text, which is published
+with the paper; `notes/reports/build_docx.js` (Node.js with the package `docx`) writes the Word files.
 
 ## Licence
 
