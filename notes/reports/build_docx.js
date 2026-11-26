@@ -119,7 +119,14 @@ for (let i = 0; i < blocks.length; i++) {
     title = b.text;
     children.push(new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun({ text: b.text })] }));
   } else if (b.type === "byline") {
-    children.push(new Paragraph({ children: [run(b.text, { italics: true, size: 20 })], spacing: { after: 320 } }));
+    // affiliation marks written as superscript digits (Liu¹,², Müller²) become superscript runs, the comma between
+    // two marks included, so that the Word file sets them as a typesetter would
+    const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+    const parts = b.text.split(/([⁰¹²³⁴⁵⁶⁷⁸⁹]+(?:,[⁰¹²³⁴⁵⁶⁷⁸⁹]+)*)/).filter((s) => s);
+    const runs = parts.map((s) => SUP.includes(s[0])
+      ? run(s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, (c) => String(SUP.indexOf(c))), { italics: true, size: 20, superScript: true })
+      : run(s, { italics: true, size: 20 }));
+    children.push(new Paragraph({ children: runs, spacing: { after: 320 } }));
   } else if (b.type === "h2") {
     children.push(new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun({ text: b.text })] }));
   } else if (b.type === "h3") {
