@@ -211,7 +211,7 @@ The runs, comparisons, report and figures of the paper on the benchmark of publi
 the `plate_model_QC` folder by
 
 ```
-bash notes/paper/run_benchmark.sh full_v0.9.8 8
+bash notes/paper/run_benchmark.sh full_v0.10.0 8
 ```
 
 which evaluates every model at 1 Myr steps over its time range (and five full-plate models once more without their

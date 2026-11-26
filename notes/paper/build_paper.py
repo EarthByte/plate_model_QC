@@ -4,7 +4,7 @@ Information, from the text in notes/paper/paper.md and notes/paper/supplement.md
 Usage, from the plate_model_QC folder, after notes/reports/compare_groups.sh 1-10 and
 notes/reports/build_assessment_report.py (whose tables and figures are taken over):
     python notes/paper/build_paper.py [<run tag>] [<report folder>] [<output folder>]
-defaults: full_v0.9.8, results/reports/plate_model_assessment_full_v0.9.8, manuscript.
+defaults: full_v0.10.0, results/reports/plate_model_assessment_full_v0.10.0, manuscript.
 Written to the output folder: paper_v<n>.md, supplement_v<n>.md, paper_v<n>.docx and supplement_v<n>.docx (by
 notes/reports/build_docx.js; n is the version in notes/paper/VERSION), the figures (Figure 1.. of the paper, Figure S1.. of
 the Supporting Information), the tables as CSV and figure_check_v<n>.csv: every figure taken into the paper checked for
@@ -38,7 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "reports"))
 import ediacaran_vgp as edi  # noqa: E402
 from plateqc import figures  # noqa: E402
 
-tag = sys.argv[1] if len(sys.argv) > 1 else "full_v0.9.8"
+tag = sys.argv[1] if len(sys.argv) > 1 else "full_v0.10.0"
 # the version of the manuscript, in every file name it writes (paper_v2.docx, ...): notes/paper/VERSION, raised by hand
 # for each version that goes to the co-authors or the journal
 VERSION = (Path(__file__).resolve().parent / "VERSION").read_text().strip()
@@ -463,8 +463,10 @@ else:                                                # the Word files are made w
     print("node not found: no Word files; make them with  node notes/reports/build_docx.js", out, f"{out}/{PAPER}.docx {PAPER}_blocks.json  (and supplement)")
 if out.exists():
     for f in out.iterdir():           # files kept beside the paper that the build does not write (cover letter, reviewers)
-        if f.is_file() and not f.name.startswith(".") and not f.stem.startswith(("paper", "supplement", "figure_check", STEM)) \
-                and not (stage / f.name).exists():                # PDFs of the paper are made anew from its .docx
+        earlier = f.stem.startswith(STEM) and f.suffix in (".docx", ".pdf") and not f.stem.endswith(f"_v{VERSION}")
+        if f.is_file() and not f.name.startswith(".") and not f.name.startswith("~$") \
+                and (earlier or not f.stem.startswith(("paper", "supplement", "figure_check", STEM))) \
+                and not (stage / f.name).exists():   # earlier versions stay; PDFs of this version are made anew from its .docx
             shutil.copy2(f, stage / f.name)
     old = out.parent / "to_delete" / f"{out.name}_{pd.Timestamp.now():%Y%m%d_%H%M%S}"
     old.parent.mkdir(exist_ok=True)
