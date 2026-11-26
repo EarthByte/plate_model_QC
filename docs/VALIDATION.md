@@ -526,31 +526,37 @@ criterion scores 0.989 against 0.987 without them, and its reference level
 
 ## Detrital zircon
 
-The three workbooks of accepted non-metamorphic cores hold 19,564 samples.
-5,139 of them have at least 60 grains and a stratigraphic age above zero: 1,681
-convergent, 1,961 collisional and 1,497 extensional. Distance to the nearest
-subduction zone of Cao2024 at the stratigraphic age:
+The sample table holds 27,003 samples: 17,177 from OneDZ (of 74,529 samples with
+kept grains, those with a depositional age; 14,575 dated by numbers, 2,602 by
+the names of stratigraphic units) and 9,826 from the workbooks of Puetz et al.
+(2024) that OneDZ does not hold (9,738 of their 19,564 samples are in OneDZ).
+11,921 have at least 60 grains, a depositional age above zero and a
+depositional interval of at most 100 Myr: 4,028 convergent, 5,034 collisional
+and 2,859 extensional. Distance to the nearest subduction zone of Cao2024 at
+the best-fitting time within the depositional interval (± 5 Myr), for the
+10,189 of them younger than 1000 Ma with a plate
+(`notes/calibration/detrital_zircon/table.py` on the runs of
+`notes/calibration/detrital_zircon/Cao2024_dz_all.yaml`):
 
 | Age (Ma) | Category | Samples | Median (km) | Within 500 km | Within 1000 km | Beyond 2000 km |
 |---|---|---|---|---|---|---|
-| 0-100 | convergent | 804 | 319 | 66% | 81% | 3% |
-| 0-100 | collisional | 578 | 769 | 36% | 62% | 5% |
-| 0-100 | extensional | 449 | 1209 | 15% | 34% | 28% |
-| 100-200 | convergent | 191 | 735 | 40% | 63% | 8% |
-| 200-300 | convergent | 224 | 1156 | 17% | 36% | 30% |
-| 300-410 | convergent | 57 | 601 | 46% | 67% | 12% |
-| 410-600 | convergent | 231 | 855 | 32% | 54% | 19% |
-| 600-1000 | convergent | 50 | 934 | 28% | 54% | 20% |
+| 0-100 | convergent | 1130 | 303 | 68% | 88% | 1% |
+| 0-100 | collisional | 978 | 730 | 38% | 68% | 3% |
+| 0-100 | extensional | 805 | 994 | 20% | 52% | 15% |
+| 100-200 | convergent | 536 | 651 | 43% | 71% | 11% |
+| 200-300 | convergent | 714 | 933 | 27% | 61% | 16% |
+| 300-410 | convergent | 270 | 645 | 39% | 78% | 5% |
+| 410-600 | convergent | 469 | 537 | 46% | 80% | 6% |
+| 600-1000 | convergent | 262 | 795 | 34% | 68% | 7% |
 
 For 0-100 Ma the convergent category behaves as Jian et al. (2022) found with
-another database release and another plate model (69% within 500 km, 82%
-within 1000 km), and the three categories are well apart. This sets the
-tolerance: 1000 km holds four fifths of the convergent samples where the
-plate boundaries are known best, and beyond 2000 km there are almost none.
-With the best-fitting time in the stratigraphic range and declustering, the
-mean raw score for 0-100 Ma is 0.93, the reference level. The criterion rests
-on 1,116 observations in Cao2024 and scores 0.906; the raw score is 0.79 for
-100-250 Ma and 0.83 before 250 Ma.
+another database and another plate model (69% within 500 km, 82% within 1000
+km), and the three categories are well apart. This sets the tolerance: 1000 km
+holds nearly nine tenths of the convergent samples where the plate boundaries
+are known best, and beyond 2000 km there are almost none. With the
+best-fitting time in the stratigraphic range and declustering, the mean raw
+score over 0-100 Ma at 1 Myr steps is 0.966 (1,211 convergent samples;
+`notes/calibration/detrital_zircon/Cao2024_dz_ref.yaml`), the reference level 0.97.
 
 ## Ophiolites
 

@@ -447,3 +447,19 @@ changed here first and in the code second.
     made again to see how a conclusion depends on the weights. Under the
     default weights `reweight` reproduces the quality factor of a run exactly
     (Li2023, full_v0.9.8: largest difference 0).
+
+56. **Detrital zircons from OneDZ, with Puetz et al. where OneDZ is silent.**
+    OneDZ (Li et al., 2026) holds 2.55 million detrital zircon U-Pb analyses,
+    against about one million in the workbooks of Puetz et al. (2024), but only
+    about half of the samples of the latter lie within 5 km and 10 Myr of an
+    OneDZ sample. The table of samples is therefore OneDZ plus the samples of
+    Puetz et al. that it lacks: 4,028 samples enter the criterion against 1,696
+    before, three times as many older than 541 Ma. OneDZ gives most ages only
+    as best ages or isotope ages and many depositional ages only as unit names,
+    so grains are dated and screened for discordance by fixed rules and unit
+    names are read against the International Chronostratigraphic Chart
+    (v2023/09); samples whose depositional interval exceeds 100 Myr are left
+    out, since the lag of their grains is undefined. The tolerances of the
+    criterion stand (88% of the convergent samples of 0-100 Ma lie within 1000
+    km of a trench of Cao2024, 1% beyond 2000 km); the reference level, measured
+    again as the mean raw score over 0-100 Ma, is 0.97.

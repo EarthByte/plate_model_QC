@@ -213,7 +213,7 @@ criteria:
     target: subduction
     ok_km: 1000                 # distance to the nearest trench at the time of deposition
     bad_km: 2000
-    reference_score: 0.93       # mean raw score for 0-100 Ma (docs/VALIDATION.md)
+    reference_score: 0.97       # mean raw score for 0-100 Ma (docs/VALIDATION.md)
 
   metamorphism:
     enabled: true
@@ -330,20 +330,24 @@ datasets:
     kind: gpml_points
     path: ../GPlately-pyGMT-tutorials/data/zircons/zircons_metamorphic_Wu2023.gpmlz
     plate_ids: partition
-  # Detrital zircon samples of Puetz et al. (2024), condensed to one row per sample by
-  # tools/build_detrital_zircon_samples.py. Used are samples of the convergent
-  # category (more than 30% of the grains less than 100 Myr older than the sediment)
-  # with at least 60 grains; modern sediments (stratigraphic age 0) are left out.
+  # Detrital zircon samples of OneDZ (Li et al., 2026) and, where OneDZ does not hold
+  # them, of Puetz et al. (2024), one row per sample: tools/build_detrital_zircon_samples.py
+  # condenses Puetz et al.'s workbooks, tools/build_detrital_zircon_samples_onedz.py
+  # condenses OneDZ and adds the samples of the first table that it lacks. Used are
+  # samples of the convergent category (more than 30% of the grains less than 100 Myr
+  # older than the sediment) with at least 60 grains and a depositional interval of at
+  # most 100 Myr; modern sediments (stratigraphic age 0) are left out.
   detrital_zircon:
     kind: csv_points
-    path: data/detrital_zircon/puetz2024_samples.csv
+    path: data/detrital_zircon/detrital_zircon_samples.csv
     plate_ids: partition
     columns: {id: key, label: sample_id, lon: lon, lat: lat, age: strat_est_ma, age_min: strat_min_ma, age_max: strat_max_ma}
-    keep_attributes: [n_grains, category, strat_est_ma, rock_class2]
+    keep_attributes: [n_grains, category, strat_est_ma, rock_class2, source, strat_range_myr]
     filters:
       - {attribute: category, in: [A]}
       - {attribute: n_grains, min: 60}
       - {attribute: strat_est_ma, min: 1}
+      - {attribute: strat_range_myr, max: 100}
   # Climate-sensitive lithologies of Boucot, Chen & Scotese (2013), 28 maps from
   # the Cambrian to the Miocene (tutorial notebook J01). Each map covers a
   # stratigraphic interval; the ages are those of the International

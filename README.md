@@ -94,9 +94,13 @@ from the suite's `data/` folder and shares
 its plate-model cache (`gplately_data/`), so models already downloaded for the
 notebooks are not downloaded again. Two datasets live in this folder: the
 arc geochemistry and metamorphic data of Cao et al. (2024) and the detrital
-zircon databases of Puetz et al. (2024) under `data/` (not tracked; the zircon
-workbooks DB8 to DB10 are condensed once with
-`python tools/build_detrital_zircon_samples.py data/detrital_zircon data/detrital_zircon/puetz2024_samples.csv`). All paths can be changed in the YAML files.
+zircon data under `data/` (not tracked): OneDZ (Li et al., 2026; the zip of CSV files
+from Zenodo, 10.5281/zenodo.19690702, in `data/OneDZ/`) and the databases of
+Puetz et al. (2024; workbooks DB8 to DB10 in `data/detrital_zircon/`). They are
+condensed once into one table of samples:
+`python tools/build_detrital_zircon_samples.py data/detrital_zircon data/detrital_zircon/puetz2024_samples.csv`, then
+`python tools/build_detrital_zircon_samples_onedz.py data/OneDZ/Li_OneDZ_ESSD2026_onedz_datasets_csv.zip data/detrital_zircon/detrital_zircon_samples.csv add=data/detrital_zircon/puetz2024_samples.csv`.
+All paths can be changed in the YAML files.
 
 ## Requirements
 

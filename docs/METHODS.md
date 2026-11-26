@@ -365,9 +365,17 @@ near a trench (score 1 up to 400 km, 0 from 1200 km); intermediate T/P rocks
 boundary converging faster than 0.5 cm/yr (1 up to 500 km, 0 from 1500 km).
 The age tolerance is ± 10 Myr.
 
-**Detrital zircon (rank 5).** Source: the global detrital zircon databases of
-Puetz et al. (2024), accepted non-metamorphic cores, condensed to one row per
-sample by `tools/build_detrital_zircon_samples.py`. A sediment deposited next
+**Detrital zircon (rank 5).** Source: OneDZ, the global detrital zircon
+U-Pb database of Li et al. (2026; 2.55 million analyses), condensed to one row
+per sample by `tools/build_detrital_zircon_samples_onedz.py`, together with the
+samples of the databases of Puetz et al. (2024; accepted non-metamorphic cores,
+`tools/build_detrital_zircon_samples.py`) that OneDZ does not hold, a sample
+being held when an OneDZ sample lies within 5 km and its depositional age
+within 10 Myr. From OneDZ a grain counts when it is a detrital core of a
+sedimentary or metasedimentary rock, at most 20% discordant and at most 10%
+reversely discordant; where the compilation gives the depositional age only by
+the names of stratigraphic units, the interval of the International
+Chronostratigraphic Chart (v2023/09) is used. A sediment deposited next
 to an active arc contains many zircons that are little older than the
 sediment itself; one deposited far from any arc does not. For every sample the
 lag of a grain is its crystallisation age minus the estimated stratigraphic
@@ -376,7 +384,8 @@ age of the sample. Following Cawood et al. (2012) as applied by Jian et al.
 above 150 Myr, convergent where it is not extensional and more than 30% of its
 grains have a lag below 100 Myr, and collisional otherwise. The criterion uses
 the convergent samples with at least 60 grains, the number from which the
-category is stable, and leaves out modern sediments, which sample a whole
+category is stable, and a depositional interval of at most 100 Myr, and leaves
+out modern sediments, which sample a whole
 drainage basin. Each sample is reconstructed at the evaluated times within
 its stratigraphic age range (± 5 Myr) and judged at the time that fits best.
 It scores 1 up to 1000 km from the nearest subduction zone, which includes
@@ -402,7 +411,7 @@ rocks lies far from any trench (flat-slab and post-collisional magmatism). The
 mean raw score of a distance test over 0-20 Ma, where plate boundaries are
 known best, is therefore taken as the reference level r (0.83 for arc
 magmatism, 0.75 for igneous zircon, 1.0 for metamorphism and ophiolites; for
-detrital zircon 0.93, measured over 0-100 Ma), and
+detrital zircon 0.97, measured over 0-100 Ma), and
 the score of a time step is min(1, raw / r). The raw score is kept in
 `metrics.csv`. The latitude belts of the lithologies are treated in the same
 way, with the reference level 0.99 measured for 0-34 Ma.
@@ -617,6 +626,8 @@ Thrastarson, S. et al. (2024). REVEAL: a global full-waveform inversion model. *
 van der Meer, D.G., Spakman, W., van Hinsbergen, D.J.J., Amaru, M.L. & Torsvik, T.H. (2010). Towards absolute plate motions constrained by lower-mantle slab remnants. *Nature Geoscience* 3, 36-40.
 
 Whittaker, J.M. et al. (2015). Long-term interaction between mid-ocean ridges and mantle plumes. *Nature Geoscience* 8, 479-483.
+
+Li, K., Hu, X., Chai, R., Yang, J., Xue, W., Pan, Y., et al. (2026). OneDZ: a global detrital zircon database and implications for constructing giant geoscience database. *Earth System Science Data* 18, 3671-3696. https://doi.org/10.5194/essd-18-3671-2026
 
 Li, Z.X. et al. (2008). Assembly, configuration, and break-up history of Rodinia: A synthesis. *Precambrian Research* 160, 179-210.
 
