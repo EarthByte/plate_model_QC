@@ -42,7 +42,10 @@ tag = sys.argv[1] if len(sys.argv) > 1 else "full_v0.9.8"
 # the version of the manuscript, in every file name it writes (paper_v2.docx, ...): notes/paper/VERSION, raised by hand
 # for each version that goes to the co-authors or the journal
 VERSION = (Path(__file__).resolve().parent / "VERSION").read_text().strip()
-PAPER, SUPP = f"paper_v{VERSION}", f"supplement_v{VERSION}"
+STEM = "Liu_etal_G3_plate_reconstructions"          # file names: <STEM>_v<n>.docx (paper), <STEM>_SI_v<n>.docx (Supporting Information)
+PAPER, SUPP = f"{STEM}_v{VERSION}", f"{STEM}_SI_v{VERSION}"
+# the detrital zircon samples: OneDZ with Puetz et al. from plateqc 0.10.0 on, Puetz et al. alone before
+ONEDZ = tuple(int(x) for x in re.findall(r"\d+", tag.split("_v")[-1])[:3]) >= (0, 10, 0) if "_v" in tag else True
 report = Path(sys.argv[2] if len(sys.argv) > 2 else f"results/reports/plate_model_assessment_{tag}")
 out = Path(sys.argv[3] if len(sys.argv) > 3 else "manuscript")
 here = Path(__file__).resolve().parent
@@ -157,7 +160,8 @@ WHAT = {
     "net_rotation": ("internal", "net lithospheric rotation below 0.25°/Myr"),
     "trench_migration": ("internal", "trench-normal migration speeds below 3-10 cm/yr"),
     "arc_zircon": ("observational", "igneous zircons (Wu et al., 2023) lie within reach of a trench, tested like arc magmatism"),
-    "detrital_zircon": ("observational", "detrital zircon age spectra of convergent-margin type lie near a trench (K. Li et al., 2026; Puetz et al., 2024; Cawood et al., 2012)"),
+    "detrital_zircon": ("observational", ("detrital zircon age spectra of convergent-margin type lie near a trench (K. Li et al., 2026; Puetz et al., 2024; Cawood et al., 2012)" if ONEDZ else
+                        "detrital zircon age spectra of convergent-margin type lie near a trench (Puetz et al., 2024; Cawood et al., 2012)")),
     "metamorphism": ("observational", "low and intermediate thermobaric ratios lie near trenches and convergent boundaries"),
     "ophiolites": ("observational", "supra-subduction ophiolites (Furnes et al., 2014) lie near a trench at their formation age"),
 }
@@ -183,7 +187,8 @@ DATA = [("Paleomagnetic poles", "Global Paleomagnetic Database (gpmdb.net), Q >=
         ("Arc-type igneous rocks", "whole-rock geochemistry distributed with Cao et al. (2024)", 8669, "0-2010"),
         ("Igneous zircon U-Pb ages", "Wu et al. (2023)", 15240, "0-1799"),
         ("Metamorphic zircon U-Pb ages", "Wu et al. (2023)", 5338, "0-1799"),
-        ("Detrital zircon samples", "OneDZ (K. Li et al., 2026) and Puetz et al. (2024), convergent category", 4028, "1-3415"),
+        ("Detrital zircon samples", "OneDZ (K. Li et al., 2026) and Puetz et al. (2024), convergent category", 4028, "1-3415") if ONEDZ else
+        ("Detrital zircon samples", "Puetz et al. (2024)", 1696, "1-3415"),
         ("Metamorphic thermobaric ratios", "distributed with Cao et al. (2024)", 275, "5-2009"),
         ("Ophiolites", "Furnes et al. (2014)", 77, "4-550"),
         ("Seafloor isochron points", "Seton et al. (2020), release of Zahirovic et al. (2022)", 63545, "5-200"),
@@ -458,7 +463,7 @@ else:                                                # the Word files are made w
     print("node not found: no Word files; make them with  node notes/reports/build_docx.js", out, f"{out}/{PAPER}.docx {PAPER}_blocks.json  (and supplement)")
 if out.exists():
     for f in out.iterdir():           # files kept beside the paper that the build does not write (cover letter, reviewers)
-        if f.is_file() and not f.name.startswith(".") and not f.stem.startswith(("paper", "supplement", "figure_check")) \
+        if f.is_file() and not f.name.startswith(".") and not f.stem.startswith(("paper", "supplement", "figure_check", STEM)) \
                 and not (stage / f.name).exists():                # PDFs of the paper are made anew from its .docx
             shutil.copy2(f, stage / f.name)
     old = out.parent / "to_delete" / f"{out.name}_{pd.Timestamp.now():%Y%m%d_%H%M%S}"
