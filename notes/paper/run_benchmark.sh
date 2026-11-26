@@ -10,7 +10,7 @@
 # The paper itself is then assembled by notes/paper/build_paper.py from its text. A run that exists is skipped.
 # Models read from the plate model manager of GPlately need its server or its local cache; Corcho2026, Tomopac2,
 # Li2023 and Wu2024 need their published files in data/plate_models/ (see each configuration).
-T="${1:-full_v0.9.8}"
+T="${1:-full_v0.10.0}"
 N="${2:-8}"
 FULL="Cao2024 Muller2025 Zahirovic2022 Corcho2026 Tomopac2 Li2023 Domeier2014"
 CONT="ScoteseWright2018 Scotese2016 TorsvikCocks2017 Wu2024"
