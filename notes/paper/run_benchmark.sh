@@ -28,3 +28,4 @@ python notes/reports/build_assessment_report.py results "$T" "$T" "results/repor
 python notes/paper/map_figures.py "$T"
 python notes/paper/block_speeds.py "$T"
 python notes/paper/cryogenian.py "$T"
+python notes/paper/paleolatitude_spread.py

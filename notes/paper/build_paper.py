@@ -248,8 +248,17 @@ edi_frame = pd.DataFrame([{"Window centre (Ma)": int(t.time), "Poles": int(t.n_p
                            "Mean pole off the spin axis (°)": f"{t.offset_deg:.0f}" + (" *" if t.significant else ""),
                            "Median misfit (°)": f"{t.misfit_median_deg:.0f}", "Median misfit, common rotation removed (°)": f"{t.misfit_median_frame_corrected_deg:.0f}"}
                           for t in frame.itertuples()])
+# paleolatitude of the continents, model against model (notes/paper/paleolatitude_spread.py)
+ls = pd.read_csv("results/reports/paleolatitude_spread/summary.csv")
+ls = ls[(ls.model != "Cao2024") & ~((ls.frame == "as distributed") & ls.model.isin(["ScoteseWright2018", "Scotese2016"]))]
+FR = {"paleomag": "paleomagnetic", "as distributed": "mantle (as distributed)"}
+ls = ls[ls.ages > 1]
+NAMES = SHORT | {"ScoteseWright2018": "Scotese & Wright 2018", "TorsvikCocks2017": "Torsvik & Cocks 2017", "Wu2024": "Wu 2024"}
+latspread = pd.DataFrame([{"Model": NAMES[r.model], "Frame": FR[r.frame], "Interval": r.interval, "Ages": int(r.ages),
+                           "Median difference (°)": f"{r.median:.1f}", "90th percentile (°)": f"{r.p90:.1f}"}
+                          for r in ls.itertuples()])
 TABLES.update({"criteria": crit_tab, "data": data_tab, "intervals": interval_tab, "edi": edi_tab, "edi_rock": edi_rock,
-               "edi_q": edi_q, "edi_frame": edi_frame})
+               "edi_q": edi_q, "edi_frame": edi_frame, "latspread": latspread})
 
 # ---------------------------------------------------------------- figures drawn here
 # (1) the record of plate boundaries through time
