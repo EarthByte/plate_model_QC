@@ -248,15 +248,31 @@ edi_frame = pd.DataFrame([{"Window centre (Ma)": int(t.time), "Poles": int(t.n_p
                            "Mean pole off the spin axis (°)": f"{t.offset_deg:.0f}" + (" *" if t.significant else ""),
                            "Median misfit (°)": f"{t.misfit_median_deg:.0f}", "Median misfit, common rotation removed (°)": f"{t.misfit_median_frame_corrected_deg:.0f}"}
                           for t in frame.itertuples()])
-# paleolatitude of the continents, model against model (notes/paper/paleolatitude_spread.py)
-ls = pd.read_csv("results/reports/paleolatitude_spread/summary.csv")
-ls = ls[(ls.model != "Cao2024") & ~((ls.frame == "as distributed") & ls.model.isin(["ScoteseWright2018", "Scotese2016"]))]
-FR = {"paleomag": "paleomagnetic", "as distributed": "mantle (as distributed)"}
-ls = ls[ls.ages > 1]
+# paleolatitude of the continents, model against model (notes/paper/paleolatitude_spread.py): median difference from
+# the paleomagnetic frame of Cao et al. (2024) and from the mantle frame of Zahirovic et al. (2022), by interval
+LSD = Path("results/reports/paleolatitude_spread")
+la = pd.read_csv(LSD / "paleolatitude_spread.csv")
+lb = pd.read_csv(LSD / "paleolatitude_spread_vs_Zahirovic2022_as_distributed.csv")
 NAMES = SHORT | {"ScoteseWright2018": "Scotese & Wright 2018", "TorsvikCocks2017": "Torsvik & Cocks 2017", "Wu2024": "Wu 2024"}
-latspread = pd.DataFrame([{"Model": NAMES[r.model], "Frame": FR[r.frame], "Interval": r.interval, "Ages": int(r.ages),
-                           "Median difference (°)": f"{r.median:.1f}", "90th percentile (°)": f"{r.p90:.1f}"}
-                          for r in ls.itertuples()])
+LIV = [("90-0 Ma", 0, 90), ("250-100 Ma", 100, 250), ("410-260 Ma", 260, 410), ("540-420 Ma", 420, 540)]
+rows = []
+for name in ["Cao2024", "Muller2025", "Zahirovic2022", "Corcho2026", "Tomopac2", "ScoteseWright2018", "Scotese2016",
+             "TorsvikCocks2017", "Wu2024"]:
+    for frame in ("paleomag", "as distributed"):
+        if frame == "as distributed" and (name in ("ScoteseWright2018", "Scotese2016", "Cao2024", "Wu2024")):
+            continue                                          # one frame only: the PALEOMAP models in their hybrid frame
+        a = la[(la.model == name) & (la.frame == frame)]
+        b = lb[(lb.model == name) & (lb.frame == frame)]
+        if not len(a) and not len(b):
+            continue
+        row = {"Model": NAMES[name], "Frame": "hot spots to 95 Ma, then paleomagnetic" if name.startswith("Scotese")
+               else "paleomagnetic" if frame == "paleomag" else "mantle (as distributed)"}
+        for lab, lo, hi in LIV:
+            x = a[(a.age >= lo) & (a.age <= hi)]["median"]
+            y = b[(b.age >= lo) & (b.age <= hi)]["median"]
+            row[lab] = "" if not len(x) else f"{x.median():.1f} / {y.median():.1f}" if len(y) else f"{x.median():.1f} / -"
+        rows.append(row)
+latspread = pd.DataFrame(rows)
 TABLES.update({"criteria": crit_tab, "data": data_tab, "intervals": interval_tab, "edi": edi_tab, "edi_rock": edi_rock,
                "edi_q": edi_q, "edi_frame": edi_frame, "latspread": latspread})
 

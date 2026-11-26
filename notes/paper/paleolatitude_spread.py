@@ -61,17 +61,25 @@ def _lonlat(xyz):
     return np.degrees(np.arctan2(xyz[:, 1], xyz[:, 0])), np.degrees(np.arcsin(np.clip(xyz[:, 2], -1, 1)))
 
 
-ref = load(REF)
+# --ref=<model>:<frame> compares with another reference (e.g. --ref=Zahirovic2022:mantle); its results go to a file
+# named after it, and the points stay those of the present-day continents of Cao et al. (2024)
+opt = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith("--"))
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+ref_name, ref_frame = opt.get("ref", f"{REF}:paleomag").split(":")
+ref_frame = "as distributed" if ref_frame == "mantle" else ref_frame
+base = load(REF)
 lon, lat = fibonacci(20000)
 xyz = geo.lonlat_to_xyz(lon, lat)
-xyz = xyz[ref.in_continent(xyz, 0.0)]                       # the present-day continents of the reference
+xyz = xyz[base.in_continent(xyz, 0.0)]                      # the present-day continents of Cao et al. (2024)
 print(f"{len(xyz)} points on the present-day continents")
-ref_lat = latitudes(ref, xyz, "paleomag")
+ref = base if ref_name == REF else load(ref_name)
+ref_lat = latitudes(ref, xyz, ref_frame)
+suffix = "" if "ref" not in opt else f"_vs_{ref_name}_{ref_frame.replace(' ', '_')}"
 
-todo = sys.argv[1:] or MODELS
+todo = args or MODELS
 rows = []
 for name in todo:
-    m = ref if name == REF else load(name)
+    m = base if name == REF else (ref if name == ref_name else load(name))
     oldest = float(config.load_config(f"config/models/{name}.yaml")["model"].get("max_age", 540))
     frames = ["paleomag"]
     if m.frame == "mantle" or m.frame_intervals:
@@ -90,9 +98,9 @@ for name in todo:
         print(name, frame, "done", flush=True)
 
 out.mkdir(parents=True, exist_ok=True)
-f = out / "paleolatitude_spread.csv"
+f = out / f"paleolatitude_spread{suffix}.csv"
 new = pd.DataFrame(rows)
-if f.exists() and sys.argv[1:]:
+if f.exists() and args:
     old = pd.read_csv(f)
     new = pd.concat([old[~old.model.isin(todo)], new], ignore_index=True)
 new = new.sort_values(["model", "frame", "age"])
@@ -104,5 +112,5 @@ for (mname, frame), g in new.groupby(["model", "frame"]):
         if len(x):
             summ.append(dict(model=mname, frame=frame, interval=iv, ages=len(x), median=x["median"].median(),
                              p90=x["p90"].median(), max=x["max"].max()))
-pd.DataFrame(summ).round(1).to_csv(out / "summary.csv", index=False)
+pd.DataFrame(summ).round(1).to_csv(out / f"summary{suffix}.csv", index=False)
 print(pd.DataFrame(summ).round(1).to_string(index=False))
