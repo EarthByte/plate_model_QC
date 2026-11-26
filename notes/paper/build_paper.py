@@ -157,7 +157,7 @@ WHAT = {
     "net_rotation": ("internal", "net lithospheric rotation below 0.25°/Myr"),
     "trench_migration": ("internal", "trench-normal migration speeds below 3-10 cm/yr"),
     "arc_zircon": ("observational", "igneous zircons (Wu et al., 2023) lie within reach of a trench, tested like arc magmatism"),
-    "detrital_zircon": ("observational", "detrital zircon age spectra of convergent-margin type lie near a trench (Puetz et al., 2024; Cawood et al., 2012)"),
+    "detrital_zircon": ("observational", "detrital zircon age spectra of convergent-margin type lie near a trench (K. Li et al., 2026; Puetz et al., 2024; Cawood et al., 2012)"),
     "metamorphism": ("observational", "low and intermediate thermobaric ratios lie near trenches and convergent boundaries"),
     "ophiolites": ("observational", "supra-subduction ophiolites (Furnes et al., 2014) lie near a trench at their formation age"),
 }
@@ -183,7 +183,7 @@ DATA = [("Paleomagnetic poles", "Global Paleomagnetic Database (gpmdb.net), Q >=
         ("Arc-type igneous rocks", "whole-rock geochemistry distributed with Cao et al. (2024)", 8669, "0-2010"),
         ("Igneous zircon U-Pb ages", "Wu et al. (2023)", 15240, "0-1799"),
         ("Metamorphic zircon U-Pb ages", "Wu et al. (2023)", 5338, "0-1799"),
-        ("Detrital zircon samples", "Puetz et al. (2024)", 1696, "1-3415"),
+        ("Detrital zircon samples", "OneDZ (K. Li et al., 2026) and Puetz et al. (2024), convergent category", 4028, "1-3415"),
         ("Metamorphic thermobaric ratios", "distributed with Cao et al. (2024)", 275, "5-2009"),
         ("Ophiolites", "Furnes et al. (2014)", 77, "4-550"),
         ("Seafloor isochron points", "Seton et al. (2020), release of Zahirovic et al. (2022)", 63545, "5-200"),
