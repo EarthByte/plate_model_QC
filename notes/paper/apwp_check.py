@@ -4,8 +4,9 @@
 
 Vaes et al. (2023) computed a global apparent polar wander path for 320-0 Ma from site-level paleomagnetic data, in the
 coordinates of South Africa (plate 701). A model predicts the pole of South Africa at age t as the spin axis carried
-back to the present day with the rotation of the plate that holds South Africa in that model (the plate of a point at
-25 E, 28 S in its static polygons that has a rotation at t). The angle between that pole and the pole of Vaes et al. is the error of the frame of
+back to the present day with the rotation of plate 701 (South Africa) in that model; a model without plate 701 would use
+the plate under 25 E, 28 S in its static polygons. (Plate IDs of static polygons cannot be trusted for this: in Wu et
+al. (2024) a sliver of the Kalahari polygon carries 7160, which the rotation file gives to a plate of Anatolia.) The angle between that pole and the pole of Vaes et al. is the error of the frame of
 the model at t, and the largest error of paleolatitude it can cause. Each model is taken in the frame plateqc scores
 paleolatitude in, and models distributed in a mantle frame in that frame as well. Writes
 results/reports/paleolatitude_spread/apwp_check.csv (model, frame, age, angle, A95 of the Vaes pole) and prints the
@@ -36,11 +37,14 @@ for name in MODELS:
             t = float(round(r.age))
             if t > oldest:
                 continue
-            pid, _ = m.partition(np.array([SITE[0]]), np.array([SITE[1]]), age=np.array([t]))   # a plate with a rotation at t
-            if not np.isfinite(pid[0]):
-                continue
-            pid = int(pid[0])
+            pid = 701                                         # South Africa, the plate of the path, in every model
             R = m.pm_rotation(t, pid) if frame == "paleomag" else m.rotation(t, pid)
+            if R is None:                                     # a model without plate 701: the plate under South Africa
+                p, _ = m.partition(np.array([SITE[0]]), np.array([SITE[1]]), age=np.array([t]))
+                if not np.isfinite(p[0]):
+                    continue
+                pid = int(p[0])
+                R = m.pm_rotation(t, pid) if frame == "paleomag" else m.rotation(t, pid)
             if R is None:
                 continue
             pole = R.T @ np.array([0.0, 0.0, 1.0])            # the spin axis in present-day coordinates of the plate

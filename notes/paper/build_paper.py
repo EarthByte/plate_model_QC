@@ -265,7 +265,7 @@ for name in ["Cao2024", "Muller2025", "Zahirovic2022", "Corcho2026", "Tomopac2",
         b = lb[(lb.model == name) & (lb.frame == frame)]
         if not len(a) and not len(b):
             continue
-        row = {"Model": NAMES[name], "Frame": "hot spots to 95 Ma, then paleomagnetic" if name.startswith("Scotese") else "moving hot spots to 70 Ma (adjusted 30-60 Ma), then paleomagnetic" if name == "Wu2024"
+        row = {"Model": NAMES[name], "Frame": "hot spots to 95 Ma, then paleomagnetic" if name.startswith("Scotese") else "moving hot spots to 70 Ma (corrected 20-70 Ma), then paleomagnetic" if name == "Wu2024"
                else "paleomagnetic" if frame == "paleomag" else "mantle (as distributed)"}
         for lab, lo, hi in LIV:
             x = a[(a.age >= lo) & (a.age <= hi)]["median"]
@@ -278,7 +278,7 @@ ap = pd.read_csv(LSD / "apwp_check.csv")
 rows = []
 for (name, frame), g in ap.groupby(["model", "frame"], sort=False):
     y, o = g[g.age < 95], g[g.age >= 95]
-    rows.append({"Model": NAMES[name], "Frame": "hot spots to 95 Ma, then paleomagnetic" if name.startswith("Scotese") else "moving hot spots to 70 Ma (adjusted 30-60 Ma), then paleomagnetic" if name == "Wu2024"
+    rows.append({"Model": NAMES[name], "Frame": "hot spots to 95 Ma, then paleomagnetic" if name.startswith("Scotese") else "moving hot spots to 70 Ma (corrected 20-70 Ma), then paleomagnetic" if name == "Wu2024"
                  else "paleomagnetic" if frame == "paleomag" else "mantle (as distributed)",
                  "95-0 Ma: median angle (°)": f"{y.angle.median():.1f}", "95-0 Ma: within A95 (%)": f"{100 * (y.angle <= y.a95).mean():.0f}",
                  "320-95 Ma: median angle (°)": f"{o.angle.median():.1f}" if len(o) else "",
