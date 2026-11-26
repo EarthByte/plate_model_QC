@@ -87,8 +87,9 @@ add(tree(Q / "data/detrital_zircon"))
 for m in PMM:
     add(tree(TUT / "gplately_data" / m, SKIP_SUFFIX))
 add([TUT / "Notebooks/pmm_local.py"])
-for d in re.findall(r"path:\s*\.\./GPlately-pyGMT-tutorials/(\S+)", (Q / "config/default.yaml").read_text()):
-    add(tree(TUT / d))
+for d in sorted(set(re.findall(r"\.\./GPlately-pyGMT-tutorials/([^\s\"',]+)", (Q / "config/default.yaml").read_text()))):
+    if d.split("/")[0] not in ("Notebooks", "gplately_data"):      # every file or folder the datasets name (paths, grids)
+        add(tree(TUT / d))
 # outputs: the benchmark under TAG
 runs = [Q / "results" / m / TAG for m in FULL + CONT] + [Q / "results" / f"{m}_continents" / TAG for m in BARE]
 runs += sorted((Q / "results/compare").glob(f"*_{TAG}"))
