@@ -213,6 +213,14 @@ model as it is), `anomaly`.
 `compare_quality.csv`, the quality factor of every run on the common basis at
 every common time; and `figures/comparison`.
 
+## Another weighting of a run
+
+`python -m plateqc reweight <run folder>` writes `<run folder>_reweighted/`
+(or `--out`): `criteria.csv`, one row per scored criterion with `rank`, `data`,
+`weight_run` (as run) and `weight` (as reweighted); `quality.csv`, `time`,
+`Q_run` and `Q`; and `report.md` / `report.html`. A comparison made with
+`--rank` or `--weight` states the weighting in its report.
+
 ## Paleomagnetic frame
 
 **`paleomag_frame.csv`**, one row per window with a global mean pole: `time`

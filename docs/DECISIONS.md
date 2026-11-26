@@ -437,3 +437,13 @@ changed here first and in the code second.
     whole ages only (Muller2025 leaves 12.7 % of the globe in no plate at
     55.5 Ma).
 
+55. **The weights are the user's.** The default ranks and their
+    rank-order-centroid weights (decision 3) are one defensible weighting, not
+    the only one: a study of subduction may care more for the arc record than
+    for paleolatitude, a study of climate the reverse. Ranks and weights can
+    be set in the model file and on the command line (`--rank`, `--weight`),
+    and `reweight` and `compare` recompute the quality factor of finished runs
+    under another weighting from their stored scores, so that no run has to be
+    made again to see how a conclusion depends on the weights. Under the
+    default weights `reweight` reproduces the quality factor of a run exactly
+    (Li2023, full_v0.9.8: largest difference 0).

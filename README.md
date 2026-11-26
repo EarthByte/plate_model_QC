@@ -115,6 +115,7 @@ python -m plateqc check config/models/Cao2024.yaml
 python -m plateqc run   config/models/Cao2024.yaml --tmin 0 --tmax 100 --step 5 --tag pilot
 python -m plateqc run   config/models/Cao2024.yaml --nproc 8
 python -m plateqc compare results/Muller2025/0-1800Ma_step1 results/Cao2024/0-1800Ma_step1
+python -m plateqc reweight results/Cao2024/0-1800Ma_step1 --rank paleolatitude=1 --weight ophiolites=0
 python -m plateqc video results/Cao2024/0-1800Ma_step1 --step 5 --nproc 8
 ```
 
@@ -127,7 +128,7 @@ model loads without it). `run` evaluates the model and writes
 `--continents-only` evaluates a full-plate model without its plate boundaries,
 for comparison with models of continental motion. `compare`
 sets two or more finished runs side by side on the criteria and times they
-have in common and writes `results/compare/<runs>/`. `video` writes one video
+have in common and writes `results/compare/<runs>/`. `reweight` recomputes the quality factor of a finished run under another weighting of its criteria, from the scores the run has stored, and writes `<run folder>_reweighted/`. `video` writes one video
 per criterion for a finished run (global maps through time; needs PyGMT and
 ffmpeg). Every report opens with recommendations for improving the model. One reconstruction time takes about two seconds per core.
 
@@ -183,7 +184,13 @@ run with the same tag exists, the earlier one is moved to
 
 Everything is in `config/default.yaml`; a model file overrides any entry.
 Ranks set the weights (rank-order-centroid weights, tied ranks share a
-weight); an explicit `weight:` on a criterion overrides its rank. Setting
+weight); an explicit `weight:` on a criterion overrides its rank. The weights
+are a choice of the user: ranks and weights can be set in a model file, on the
+command line of `run`, `check` and `compare` (`--rank criterion=rank`,
+`--weight criterion=weight`, each repeatable; a weight of 0 leaves a criterion
+out of the quality factor), and for a finished run with `reweight`, which
+evaluates nothing again. Weights are relative: all weights in use are
+normalised to sum to 1. Setting
 `enabled: false` removes a criterion. Datasets are declared once under
 `datasets:` and referred to by name from the criteria.
 

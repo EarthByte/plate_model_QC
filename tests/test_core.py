@@ -429,6 +429,51 @@ def test_comparison_uses_what_the_runs_share():
     assert crit["weight"].iloc[0] > crit["weight"].iloc[1] and list(times) == [5.0, 10.0, 15.0]
 
 
+def test_weighting_is_a_choice_of_the_user():
+    """Ranks and weights given by the user change the weights; a weight of 0 leaves a criterion out; a
+    finished run is reweighted from its own scores without evaluating anything again."""
+    import json, tempfile, yaml
+    w = scoring.parse_weighting(["c=1"], ["a=0", "b=0.5"])
+    assert w == {"c": {"rank": 1.0}, "a": {"weight": 0.0}, "b": {"weight": 0.5}}
+    for bad in (["a"], ["a=-1"]):
+        try:
+            scoring.parse_weighting(None, bad)
+            raise AssertionError("accepted " + str(bad))
+        except ValueError:
+            pass
+    tab = pd.DataFrame({"criterion": ["a", "b", "c"], "rank": [1.0, 2.0, 3.0], "scored": True, "data": False})
+    roc = scoring.apply_weighting(tab).set_index("criterion")["weight"]
+    assert roc["a"] > roc["b"] > roc["c"] and abs(roc.sum() - 1) < 1e-12
+    up = scoring.apply_weighting(tab, {"c": {"rank": 1.0}}).set_index("criterion")["weight"]
+    assert abs(up["a"] - up["c"]) < 1e-12 and up["c"] > up["b"]
+    off = scoring.apply_weighting(tab, {"a": {"weight": 0.0}}).set_index("criterion")["weight"]
+    assert off["a"] == 0 and abs(off.sum() - 1) < 1e-12 and abs(off["b"] / off["c"] - roc["b"] / roc["c"]) < 1e-12
+    try:
+        scoring.apply_weighting(tab, {"zz": {"weight": 1.0}})
+        raise AssertionError("accepted an unknown criterion")
+    except ValueError:
+        pass
+    # a finished run of two criteria: a scores 1 throughout, b scores 0.5
+    times = np.arange(0.0, 21.0, 1.0)
+    with tempfile.TemporaryDirectory() as tmp:
+        run = Path(tmp) / "M" / "t"
+        run.mkdir(parents=True)
+        pd.DataFrame({"criterion": ["a", "b"], "rank": [1.0, 2.0], "weight": [0.75, 0.25], "scored": True,
+                      "data": False, "note": ""}).to_csv(run / "criteria.csv", index=False)
+        rows = [(t, c, m, v) for t in times for c, sc in (("a", 1.0), ("b", 0.5)) for m, v in (("score", sc), ("n", 1))]
+        pd.DataFrame(rows, columns=["time", "criterion", "metric", "value"]).to_csv(run / "metrics.csv", index=False)
+        pd.DataFrame({"time": times, "Q": 0.875}).to_csv(run / "quality.csv", index=False)
+        cfg = {"window_myr": 10, "scoring": {"evidence_half_count": 5}, "time": {"step": 1},
+               "criteria": {"a": {"rank": 1}, "b": {"rank": 2}}, "figures": {"format": ["png"]}}
+        (run / "run_config.yaml").write_text(yaml.safe_dump(cfg))
+        (run / "run_manifest.json").write_text(json.dumps({"model": "M", "plateqc": "test", "mean_Q": 0.875}))
+        out = compare.reweight(run, scoring.parse_weighting(None, ["a=0"]), log=lambda *x: None)
+        q = pd.read_csv(out / "quality.csv")
+        assert np.allclose(q["Q"], 0.5) and np.allclose(q["Q_run"], 0.875)
+        c = pd.read_csv(out / "criteria.csv").set_index("criterion")
+        assert c.loc["a", "weight"] == 0 and c.loc["b", "weight"] == 1
+
+
 class _TrenchSnap:
     """Stand-in for a snapshot with one trench along the meridian 40 E, overriding plate to the east."""
     def __init__(self, t):

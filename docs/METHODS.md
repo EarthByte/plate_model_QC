@@ -532,7 +532,31 @@ Criteria are ranked; rank 1 matters most. With K scored criteria in rank
 order, the k-th receives the rank-order-centroid weight
 w_k = (1/K) Σ_{j=k..K} 1/j, and criteria of equal rank share the mean of
 their weights. An explicit weight in the configuration replaces the rank
-weight.
+weight, and all weights in use are normalised to sum to 1.
+
+The weights are a choice of the user, made with ranks or explicit weights in
+the model file, on the command line (`--rank`, `--weight`), or afterwards for a
+finished run (`reweight`) or a comparison (`compare --rank/--weight`), which
+recompute Q from the stored scores without evaluating anything again. The
+default ranks follow the reliability and directness of each test. Rank 1
+(topology, continental overlap, boundary kinematics): a model that does not
+tile the globe, stacks continents or moves plates against the type of their
+boundaries is not self-consistent, and no comparison with data means much until
+it is. Rank 2 (crust on its plate, kinematic continuity, paleolatitude): rigid
+plates carry their crust and change velocity gradually, and paleolatitude is
+the most direct quantitative observation of where a plate was. Rank 3
+(declination, plate speed, boundary rates, driving forces, seafloor spreading,
+arc magmatism): tests with sound physical or observational grounds whose limits
+carry more latitude (speed limits, the force balance) or whose data are
+sparser (declinations agreeing on one plate, preserved conjugate isochrons),
+and the arc record, the most direct rock record of a subduction zone. Rank 4
+(climate-sensitive lithologies, net rotation, trench migration, hot-spot
+tracks): indirect or frame-dependent tests, in which latitude belts are broad,
+hot spots move and net rotation depends on the oceans a model invents. Rank 5
+(igneous zircons, metamorphism, detrital zircons, ophiolites): proxies whose
+tectonic setting is inferred rather than observed. With the 16 criteria of a
+full-plate model in a paleomagnetic frame, these ranks give rank 1 criteria
+0.16 each and rank 5 criteria 0.01 each (table in `criteria.csv` of every run).
 
 For a window of width W (10 Myr) centred on t, S_c(t) is the mean score of
 criterion c over the evaluated times in the window, weighted by the evidence

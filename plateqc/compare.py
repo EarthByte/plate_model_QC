@@ -69,25 +69,31 @@ def _colours(runs):
     return out
 
 
-def common_basis(runs):
+def _explicit_weights(run):
+    """Weights set explicitly (`weight:`) in the configuration a run was made with."""
+    crit = (run.get("cfg") or {}).get("criteria") or {}
+    return {c: float(v["weight"]) for c, v in crit.items() if isinstance(v, dict) and v.get("weight") is not None}
+
+
+def common_basis(runs, weighting=None):
     """Criteria scored in every run, with ranks and weights for this set, and the times shared by all.
 
-    A criterion counts as scored in a run if it carries weight there. Ranks are
-    taken from the first run; the weights are the rank-order-centroid weights of
-    the common set."""
+    A criterion counts as scored in a run if it carries weight there. Ranks, and any weight set
+    explicitly, are taken from the first run; the weights are the rank-order-centroid weights of the
+    common set, with `weighting` (scoring.parse_weighting) applied on top."""
     scored = [set(r["criteria"].loc[r["criteria"]["weight"] > 0, "criterion"]) for r in runs]
     common = set.intersection(*scored)
     first = runs[0]["criteria"]
     crit = first[first["criterion"].isin(common)][["criterion", "rank", "data"]].copy()
-    crit["scored"], crit["explicit"] = True, np.nan
-    crit = scoring.rank_weights(crit.sort_values(["rank", "criterion"]).reset_index(drop=True))
+    crit["scored"] = True
+    crit = scoring.apply_weighting(crit, weighting, _explicit_weights(runs[0]))
     times = set(np.round(runs[0]["quality"]["time"].values, 6))
     for r in runs[1:]:
         times &= set(np.round(r["quality"]["time"].values, 6))
-    return crit.drop(columns="explicit"), np.array(sorted(times)), scored
+    return crit, np.array(sorted(times)), scored
 
 
-def compare(folders, out=None, log=print):
+def compare(folders, out=None, log=print, weighting=None):
     """Compare finished runs and write the comparison into `out`; returns the folder.
 
     Written: `compare_criteria.csv` (mean windowed score of every common
@@ -97,7 +103,7 @@ def compare(folders, out=None, log=print):
         raise ValueError("a comparison needs at least two runs")
     runs = [load_run(f) for f in folders]
     labels = _labels(runs)
-    crit, times, scored = common_basis(runs)
+    crit, times, scored = common_basis(runs, weighting)
     if not len(crit) or len(times) < 2:
         raise ValueError("the runs share no scored criterion or fewer than two evaluated times")
     cfg = runs[0]["cfg"]
@@ -147,6 +153,10 @@ def compare(folders, out=None, log=print):
                f"Ma, {step:g} Myr apart). The weights of the criteria follow from their ranks within this "
                f"common set, and the quality factor of every run is recomputed on that basis, so the numbers "
                f"below differ from those in the reports of the single runs.")]
+    if weighting:
+        B.append(("p", "Weighting chosen for this comparison: " + "; ".join(
+            f"{figures.LABELS.get(c, c)} " + ", ".join(f"{k} {v:g}" for k, v in w.items())
+            for c, w in weighting.items()) + "."))
     for note in notes:
         B.append(("p", note))
     rows = []
@@ -191,6 +201,51 @@ def compare(folders, out=None, log=print):
     report.render_html(B, stage, "Comparison: " + ", ".join(labels))
     report.publish(stage, out, log)
     log(f"comparison written to {out}")
+    return out
+
+
+def reweight(folder, weighting=None, out=None, log=print):
+    """The quality factor of a finished run under another weighting of its criteria; returns the folder.
+
+    Nothing is evaluated again: the scores of every criterion at every time come from the run's
+    metrics.csv, and the moving-window quality factor is recomputed with the weights that follow from
+    `weighting` (scoring.parse_weighting) on top of the run's own ranks and explicit weights. Written:
+    `criteria.csv` (rank and weight as run and as reweighted), `quality.csv` (Q as run and as
+    reweighted through time) and `report.md` / `report.html`. The default folder is
+    <run folder>_reweighted beside the run."""
+    run = load_run(folder)
+    tab = run["criteria"]
+    base = tab[tab["weight"] > 0][["criterion", "rank", "data", "weight"]].rename(columns={"weight": "weight_run"})
+    crit = scoring.apply_weighting(base[["criterion", "rank", "data"]].assign(scored=True), weighting,
+                                   _explicit_weights(run))
+    crit = crit.merge(base[["criterion", "weight_run"]], on="criterion")
+    cfg = dict(run["cfg"], _project_root=str(PROJECT_ROOT))
+    times = np.asarray(run["quality"]["time"].values, dtype=float)
+    s = run["series"][run["series"]["criterion"].isin(crit["criterion"])]
+    q = scoring.windowed_quality(s, crit, cfg, times)
+    qt = pd.DataFrame({"time": times, "Q_run": run["quality"]["Q"].values, "Q": q["Q"].values})
+    out = Path(out).expanduser().resolve() if out else run["folder"].parent / f"{run['tag']}_reweighted"
+    stage = out.parent / f".staging_{out.name}"
+    if stage.exists():
+        report._retire(stage, out.parent)
+    stage.mkdir(parents=True)
+    crit[["criterion", "rank", "data", "weight_run", "weight"]].round(4).to_csv(stage / "criteria.csv", index=False)
+    qt.round(5).to_csv(stage / "quality.csv", index=False)
+    t = crit[["criterion", "rank", "weight_run", "weight"]].copy()
+    t["criterion"] = [figures.LABELS.get(c, c) for c in t["criterion"]]
+    t["rank"] = t["rank"].map("{:g}".format)
+    for c in ("weight_run", "weight"):
+        t[c] = t[c].map("{:.3f}".format)
+    B = [("h1", f"{run['manifest']['model']}: the quality factor under another weighting"),
+         ("p", f"plateqc {__version__}, from the run {run['folder'].parent.name}/{run['tag']} (plateqc "
+               f"{run['manifest']['plateqc']}). Nothing was evaluated again. Mean quality factor as run "
+               f"{np.nanmean(qt['Q_run']):.4f}, as reweighted {np.nanmean(qt['Q']):.4f}."),
+         ("table", t.rename(columns={"criterion": "Criterion", "rank": "Rank", "weight_run": "Weight as run",
+                                     "weight": "Weight now"}))]
+    report.render_markdown(B, stage)
+    report.render_html(B, stage, f"Reweighted: {run['manifest']['model']}")
+    report.publish(stage, out, log)
+    log(f"mean Q {np.nanmean(qt['Q_run']):.4f} as run, {np.nanmean(qt['Q']):.4f} reweighted; written to {out}")
     return out
 
 

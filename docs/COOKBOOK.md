@@ -223,7 +223,7 @@ earlier results to `results/to_delete/`; nothing is deleted.
   criterion has almost no weight. Do not read a single ophiolite or a single
   metamorphic rock as a verdict on the model.
 
-## 10. Changing thresholds, ranks and data
+## 10. Changing thresholds, weights and data
 
 Every rank and threshold is in `config/default.yaml`, and
 `docs/METHODS.md` and `docs/VALIDATION.md` give the reason for each value. If
@@ -231,6 +231,27 @@ your question needs different settings, put them in the model file, which
 overrides the defaults, and leave `default.yaml` alone, so that the change
 travels with the run. Do not loosen a threshold to make a model pass: a
 threshold is changed when the measurement behind it changes.
+
+The weights of the criteria are yours to choose. The default ranks put
+internal consistency first, the position of the plates (paleolatitude, crust
+moving with its plate, smooth motion) second, physical plausibility and the
+records that tie boundaries to rocks third, frame-dependent and indirect tests
+fourth and the proxies of tectonic setting last (`docs/METHODS.md`, Quality
+factor). A study that cares about one aspect more than another sets its own:
+
+```
+python -m plateqc run config/models/MyModel.yaml --rank paleolatitude=1 --weight ophiolites=0
+python -m plateqc reweight results/MyModel/<tag> --rank arc_magmatism=1
+python -m plateqc compare results/A/<tag> results/B/<tag> --weight topology=0.05
+```
+
+`--rank` moves a criterion within the rank-order-centroid weights; `--weight`
+replaces the weight that follows from its rank (weights are relative and are
+normalised to sum to 1; 0 leaves the criterion out of Q); both can be
+repeated. `reweight` and `compare` change no score, only how the scores are
+combined, so another weighting of a finished run takes seconds. Quote the
+weighting with any quality factor you report under it, and check whether your
+conclusion holds under the default weights too.
 
 To add your own observations, declare the file under `datasets:` (a GPML
 point file, a GPML polygon file with ages, or any CSV table with longitude,

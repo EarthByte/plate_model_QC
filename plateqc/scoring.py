@@ -104,6 +104,45 @@ def rank_weights(tab):
     return tab
 
 
+def parse_weighting(ranks=None, weights=None):
+    """User weighting from command-line pairs: `ranks` and `weights` are lists of "criterion=value".
+
+    Returns {criterion: {"rank": r}} and {criterion: {"weight": w}} merged into one dict. A rank sets the
+    criterion's place in the rank-order-centroid weights; a weight replaces the weight that follows from
+    the rank (before all weights are normalised to sum to 1); a weight of 0 keeps the criterion out of
+    the quality factor."""
+    out = {}
+    for key, items, cast in (("rank", ranks, float), ("weight", weights, float)):
+        for item in items or []:
+            name, sep, value = str(item).partition("=")
+            if not sep or not name.strip():
+                raise ValueError(f"expected criterion=value, got '{item}'")
+            v = cast(value)
+            if v < 0 or (key == "rank" and v == 0):
+                raise ValueError(f"{key} of {name} must be {'positive' if key == 'rank' else 'zero or positive'}: {value}")
+            out.setdefault(name.strip(), {})[key] = v
+    return out
+
+
+def apply_weighting(crit, weighting=None, explicit=None):
+    """Weights of a criteria table (columns criterion, rank, scored) with user choices applied.
+
+    `explicit` gives weights already set in a run's configuration ({criterion: weight}); `weighting`
+    (from parse_weighting) changes ranks and weights on top of them. Unknown criteria raise ValueError."""
+    tab = crit.copy()
+    tab["explicit"] = [(explicit or {}).get(c) for c in tab["criterion"]]
+    for name, w in (weighting or {}).items():
+        if name not in set(tab["criterion"]):
+            raise ValueError(f"criterion '{name}' is not scored here; scored: {', '.join(tab['criterion'])}")
+        if "rank" in w:
+            tab.loc[tab["criterion"] == name, "rank"] = float(w["rank"])
+        if "weight" in w:
+            tab.loc[tab["criterion"] == name, "explicit"] = float(w["weight"])
+    tab["explicit"] = pd.to_numeric(tab["explicit"], errors="coerce")
+    tab = rank_weights(tab.sort_values(["rank", "criterion"]).reset_index(drop=True))
+    return tab.drop(columns="explicit")
+
+
 def windowed_quality(series, crit, cfg, times):
     """Moving-window scores, evidence factors and the quality factor on `times`."""
     W = float(cfg["window_myr"])
