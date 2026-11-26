@@ -117,8 +117,22 @@ WHAT = {
     "ophiolites": ("observational", "supra-subduction ophiolites (Furnes et al., 2014) lie near a trench at their formation age"),
 }
 FRAME_ONLY = {"driving_forces", "hotspot_tracks", "net_rotation", "trench_migration"}
+W_PALEO = pd.read_csv(root / "Cao2024" / tag / "criteria.csv").set_index("criterion")["weight"]           # full plates, paleomagnetic frame
+W_CONT = pd.read_csv(root / "Cao2024_continents" / tag / "criteria.csv").set_index("criterion")["weight"]  # continental motion only
+n_paleo, n_cont = int((W_PALEO > 0).sum()), int((W_CONT > 0).sum())
+
+
+def _w(series, c):
+    """A weight for the table, or a dash where the criterion is not scored in that set."""
+    v = float(series.get(c, 0.0))
+    return f"{v:.3f}" if v > 0 else "-"
+
+
 crit_tab = pd.DataFrame([{"Criterion": figures.LABELS.get(r.criterion, r.criterion), "Rank": int(r.rank),
-                          f"Weight (all {len(crit)} scored)": f"{r.weight:.3f}", "Kind": WHAT[r.criterion][0] + (", mantle frames only" if r.criterion in FRAME_ONLY else ""),
+                          f"Weight, mantle frame ({len(crit)})": f"{r.weight:.3f}",
+                          f"Weight, paleomagnetic frame ({n_paleo})": _w(W_PALEO, r.criterion),
+                          f"Weight, continents only ({n_cont})": _w(W_CONT, r.criterion),
+                          "Kind": WHAT[r.criterion][0] + (", mantle frames only" if r.criterion in FRAME_ONLY else ""),
                           "What is tested (score 1 to 0 between the values given)": WHAT[r.criterion][1]} for r in crit.itertuples()])
 DATA = [("Paleomagnetic poles", "Global Paleomagnetic Database (gpmdb.net), Q >= 3, A95 <= 16°", 9971, "0-3470"),
         ("Arc-type igneous rocks", "whole-rock geochemistry distributed with Cao et al. (2024)", 8669, "0-2010"),
