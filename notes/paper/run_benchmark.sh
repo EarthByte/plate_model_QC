@@ -29,3 +29,5 @@ python notes/paper/map_figures.py "$T"
 python notes/paper/block_speeds.py "$T"
 python notes/paper/cryogenian.py "$T"
 python notes/paper/paleolatitude_spread.py
+python notes/paper/paleolatitude_spread.py --ref=Zahirovic2022:mantle
+python notes/paper/apwp_check.py

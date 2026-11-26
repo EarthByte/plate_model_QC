@@ -265,7 +265,7 @@ for name in ["Cao2024", "Muller2025", "Zahirovic2022", "Corcho2026", "Tomopac2",
         b = lb[(lb.model == name) & (lb.frame == frame)]
         if not len(a) and not len(b):
             continue
-        row = {"Model": NAMES[name], "Frame": "hot spots to 95 Ma, then paleomagnetic" if name.startswith("Scotese")
+        row = {"Model": NAMES[name], "Frame": "hot spots to 95 Ma, then paleomagnetic" if name.startswith("Scotese") else "moving hot spots to 70 Ma (adjusted 30-60 Ma), then paleomagnetic" if name == "Wu2024"
                else "paleomagnetic" if frame == "paleomag" else "mantle (as distributed)"}
         for lab, lo, hi in LIV:
             x = a[(a.age >= lo) & (a.age <= hi)]["median"]
@@ -273,8 +273,19 @@ for name in ["Cao2024", "Muller2025", "Zahirovic2022", "Corcho2026", "Tomopac2",
             row[lab] = "" if not len(x) else f"{x.median():.1f} / {y.median():.1f}" if len(y) else f"{x.median():.1f} / -"
         rows.append(row)
 latspread = pd.DataFrame(rows)
+# the frame of each model against the global apparent polar wander path of Vaes et al. (2023) (notes/paper/apwp_check.py)
+ap = pd.read_csv(LSD / "apwp_check.csv")
+rows = []
+for (name, frame), g in ap.groupby(["model", "frame"], sort=False):
+    y, o = g[g.age < 95], g[g.age >= 95]
+    rows.append({"Model": NAMES[name], "Frame": "hot spots to 95 Ma, then paleomagnetic" if name.startswith("Scotese") else "moving hot spots to 70 Ma (adjusted 30-60 Ma), then paleomagnetic" if name == "Wu2024"
+                 else "paleomagnetic" if frame == "paleomag" else "mantle (as distributed)",
+                 "95-0 Ma: median angle (°)": f"{y.angle.median():.1f}", "95-0 Ma: within A95 (%)": f"{100 * (y.angle <= y.a95).mean():.0f}",
+                 "320-95 Ma: median angle (°)": f"{o.angle.median():.1f}" if len(o) else "",
+                 "320-95 Ma: within A95 (%)": f"{100 * (o.angle <= o.a95).mean():.0f}" if len(o) else ""})
+apwp_tab = pd.DataFrame(rows)
 TABLES.update({"criteria": crit_tab, "data": data_tab, "intervals": interval_tab, "edi": edi_tab, "edi_rock": edi_rock,
-               "edi_q": edi_q, "edi_frame": edi_frame, "latspread": latspread})
+               "edi_q": edi_q, "edi_frame": edi_frame, "latspread": latspread, "apwp": apwp_tab})
 
 # ---------------------------------------------------------------- figures drawn here
 # (1) the record of plate boundaries through time
