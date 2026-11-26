@@ -146,6 +146,7 @@ def compare(folders, out=None, log=print, weighting=None):
         cfg["figures"]["format"] = ["png"] + list(cfg["figures"]["format"])
     figures.style(cfg)
     fig, problems = comparison_figure(qt, table, labels, cfg, stage / "figures", log, colours=_colours(runs))
+    figures.write_checks(stage / "figures")
 
     B = [("h1", "Comparison of plate model assessments: " + ", ".join(labels)),
          ("p", f"plateqc {__version__}. The runs are compared on the {len(crit)} criteria scored in all of "
@@ -258,7 +259,7 @@ def comparison_figure(qt, table, labels, cfg, outdir, log=print, colours=None):
     n = len(table)
     fig, axes = plt.subplots(2, 1, figsize=(w, 0.34 * w + 0.045 * w * n + 0.1 * w),
                              gridspec_kw=dict(height_ratios=[0.34, 0.045 * n], hspace=0.32, left=0.24,
-                                              right=0.985, top=0.985,
+                                              right=0.97, top=0.985,
                                               bottom=0.075 / (0.34 + 0.045 * n + 0.1)))
     ax = axes[0]
     for k, lab in enumerate(labels):

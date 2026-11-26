@@ -28,7 +28,7 @@ import yaml
 for n in FULL + ROT:                        # the colour set in the model file wins
     COL[n] = (yaml.safe_load((R[n]["d"] / "run_config.yaml").read_text()).get("model") or {}).get("colour") or COL[n]
 RC = {n: load(n + "_continents") for n in FULL if glob.glob(str(root / (n + "_continents") / runtag))}   # the full-plate models also run without their plate boundaries
-cfg = {"figures": {"format": ["png"], "dpi": 300, "width_mm": 180, "min_font_pt": 7, "font_pt": 8}}
+cfg = {"figures": {"format": ["png"], "dpi": 300, "width_mm": 180, "min_font_pt": 8, "font_pt": 8}}
 figures.style(cfg)
 stage = out.parent / (".staging_" + out.name)
 if stage.exists(): report._retire(stage, out.parent)
@@ -53,21 +53,24 @@ for j, n in enumerate(names):
     q, c = R[n]["q"], R[n]["c"].set_index("criterion")
     for i, cr in enumerate(crits):
         if f"s_{cr}" in q and cr in c.index and c.loc[cr, "weight"] > 0: M[i, j] = np.nanmean(q[f"s_{cr}"])
-fig, ax = plt.subplots(figsize=(w, 0.7 * w), gridspec_kw=dict(left=0.2, right=0.9, top=0.78, bottom=0.03))
+fig, ax = plt.subplots(figsize=(w, 0.76 * w), gridspec_kw=dict(left=0.24, right=0.9, top=0.765, bottom=0.03))
 im = ax.imshow(M, cmap="RdYlBu", vmin=0.4, vmax=1.0, aspect="auto")
 ax.set_xticks(range(len(names))); ax.set_xticklabels(names, rotation=90, ha="center"); ax.xaxis.tick_top()
 ax.set_yticks(range(len(crits))); ax.set_yticklabels([f"{figures.LABELS.get(c, c)} ({r:g})" for c, r in zip(crits, R["Muller2025"]["c"]["rank"])])
 for i in range(len(crits)):
     for j in range(len(names)):
-        if np.isfinite(M[i, j]): ax.text(j, i, f"{M[i, j]:.2f}", ha="center", va="center", fontsize=7, color="k")
-cax = fig.add_axes([0.915, 0.03, 0.014, 0.75]); fig.colorbar(im, cax=cax).set_label("Mean score")
+        if np.isfinite(M[i, j]): ax.text(j, i, f"{M[i, j]:.2f}", ha="center", va="center", fontsize=8, color="w" if (M[i, j] > 0.93 or M[i, j] < 0.5) else "k")
+cax = fig.add_axes([0.915, 0.03, 0.014, 0.735]); fig.colorbar(im, cax=cax).set_label("Mean score")
 f2 = save(fig, "criterion_scores_by_model")
 figs = {}
+copied = []                  # check rows of the figures copied in from the runs and comparisons
 for key, folder in (("phan", "1_continents_0-540Ma"), ("neo", "4_continents_541-1800Ma"), ("full", "5_fullplate_0-410Ma"), ("lp", "6_fullplate_250-410Ma"),
                     ("prot", "9_fullplate_541-1800Ma"), ("meso", "10_fullplate_0-250Ma"), ("line", "Muller2025_vs_Cao2024")):
     src = root / "compare" / f"{folder}_{suffix}" / "figures" / "comparison.png"; figs[key] = stage / "figures" / f"comparison_{key}.png"; shutil.copy(src, figs[key])
+    copied.append(dict(figures.read_check(src) or {"problems": "no check row in the source folder"}, figure=figs[key].stem))
 for key, model, name in (("lat", "Li2023", "criterion_paleolatitude"), ("arc", "Domeier2014", "criterion_arc_magmatism"), ("maps", "Cao2024", "worst_times_maps")):
     figs[key] = stage / "figures" / f"{model}_{name}.png"; shutil.copy(R[model]["d"] / "figures" / f"{name}.png", figs[key])
+    copied.append(dict(figures.read_check(R[model]["d"] / "figures" / f"{name}.png") or {"problems": "no check row in the source folder"}, figure=figs[key].stem))
 def ctab(folder):
     t = pd.read_csv(root / "compare" / f"{folder}_{suffix}" / "compare_criteria.csv"); q = pd.read_csv(root / "compare" / f"{folder}_{suffix}" / "compare_quality.csv")
     t["criterion"] = [figures.LABELS.get(c, c) for c in t["criterion"]]; t = t.drop(columns=["rank"]).rename(columns={"criterion": "Criterion", "weight": "Weight"})
@@ -132,12 +135,12 @@ def weightings(folder):
     return t.reset_index(drop=True)
 EXTRA = {"eras": era_table("Q"), "intdata": intdata, "loss": losstab, "pairs": pairs, "w1": weightings("1_continents_0-540Ma"), "w6": weightings("6_fullplate_250-410Ma")}
 # Figure: internal and observational quality by era
-fig, axes = plt.subplots(1, 2, figsize=(w, 0.5 * w), gridspec_kw=dict(wspace=0.24, left=0.075, right=0.985, top=0.83, bottom=0.25))
+fig, axes = plt.subplots(1, 2, figsize=(w, 0.5 * w), gridspec_kw=dict(wspace=0.24, left=0.075, right=0.985, top=0.83, bottom=0.27))
 for k, (ax, col, lab) in enumerate(zip(axes, ("Q_internal", "Q_data"), ("Internal criteria", "Observational criteria"))):
     for n in names:
         y = [era_mean(R[n]["q"], col, lo, hi) for lo, hi, _ in ERAS]
         ax.plot(range(len(ERAS)), y, "-o", color=COL[n], lw=1.0, ms=3, label=n)
-    ax.set_xticks(range(len(ERAS))); ax.set_xticklabels([e[2] for e in ERAS], rotation=30, ha="right"); ax.set_xlabel("Interval (Ma)"); ax.set_ylabel(f"Mean quality, {lab.lower()}")
+    ax.set_xticks(range(len(ERAS))); ax.set_xticklabels([e[2] for e in ERAS], rotation=45, ha="right", rotation_mode="anchor"); ax.set_xlabel("Interval (Ma)"); ax.set_ylabel(f"Mean quality, {lab.lower()}")
     figures._letter(ax, k)
 fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", bbox_to_anchor=(0.53, 0.995), ncol=5, frameon=False, handlelength=1.3, columnspacing=1.0)
 figs["era"] = save(fig, "quality_by_era")
@@ -170,5 +173,6 @@ for sec in TEXT["sections"]:
         else:
             B.append(("p", item)); J.append(dict(type="ref" if sec["heading"] == "References" else "p", text=item))
 if checks: B.append(("p", "Figure lettering checks reported: " + "; ".join(checks) + "."))
+figures.write_checks(stage / "figures", copied)
 (stage / "report_blocks.json").write_text(json.dumps(J, indent=1, ensure_ascii=False))   # input of notes/reports/build_docx.js
 report.render_markdown(B, stage); report.render_html(B, stage, TEXT["title"]); report.publish(stage, out, print); print("written", out, "| lettering:", checks)

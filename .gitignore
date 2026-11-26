@@ -9,6 +9,7 @@ notes/*
 notes/paper/*
 !notes/paper/*.py
 !notes/paper/run_benchmark.sh
+!notes/paper/VERSION
 !notes/reports/
 notes/reports/*
 !notes/reports/build_assessment_report.py

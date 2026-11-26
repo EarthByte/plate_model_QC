@@ -5,8 +5,10 @@ Usage, from the plate_model_QC folder, after notes/reports/compare_groups.sh 1-1
 notes/reports/build_assessment_report.py (whose tables and figures are taken over):
     python notes/paper/build_paper.py [<run tag>] [<report folder>] [<output folder>]
 defaults: full_v0.9.8, results/reports/plate_model_assessment_full_v0.9.8, manuscript.
-Written to the output folder: paper.md, supplement.md, paper.docx and supplement.docx (by notes/reports/build_docx.js),
-the figures (Figure 1.. of the paper, Figure S1.. of the Supporting Information) and the tables as CSV.
+Written to the output folder: paper_v<n>.md, supplement_v<n>.md, paper_v<n>.docx and supplement_v<n>.docx (by
+notes/reports/build_docx.js; n is the version in notes/paper/VERSION), the figures (Figure 1.. of the paper, Figure S1.. of
+the Supporting Information), the tables as CSV and figure_check_v<n>.csv: every figure taken into the paper checked for
+lettering of at least 8 pt at final size, a width of at most 180 mm and 300 dpi.
 
 The text files are Markdown with a few marks:
   % key: value                  title page entries (title, authors, affiliations, corresponding, running)
@@ -37,6 +39,10 @@ import ediacaran_vgp as edi  # noqa: E402
 from plateqc import figures  # noqa: E402
 
 tag = sys.argv[1] if len(sys.argv) > 1 else "full_v0.9.8"
+# the version of the manuscript, in every file name it writes (paper_v2.docx, ...): notes/paper/VERSION, raised by hand
+# for each version that goes to the co-authors or the journal
+VERSION = (Path(__file__).resolve().parent / "VERSION").read_text().strip()
+PAPER, SUPP = f"paper_v{VERSION}", f"supplement_v{VERSION}"
 report = Path(sys.argv[2] if len(sys.argv) > 2 else f"results/reports/plate_model_assessment_{tag}")
 out = Path(sys.argv[3] if len(sys.argv) > 3 else "manuscript")
 here = Path(__file__).resolve().parent
@@ -64,12 +70,51 @@ figures.style(cfg)
 plt.rcParams.update({"font.size": 8, "axes.labelsize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8, "legend.fontsize": 8})
 W = 180 / 25.4
 checks = []
+OWN = {}                     # check of the figures drawn here: their path -> (width mm, height mm, smallest lettering pt, problems)
 
 
 def save(fig, name):
+    size = (fig.get_figwidth() * 25.4, fig.get_figheight() * 25.4, figures.smallest_font(fig))
     p, problems = figures._save(fig, stage / "figures", name, cfg, print)
     checks.extend(f"{name}: {x}" for x in problems)
+    OWN[str(p)] = size + (problems,)
     return p
+
+
+MIN_PT, MAX_MM, MIN_DPI = 8.0, 180.0, 300.0   # lettering at least 8 pt at final size, at most full page width, 300 dpi
+AUDIT = []
+
+
+def audit(n, prefix, src):
+    """Check one figure taken into the paper: final width, resolution, smallest lettering and the lettering problems
+    found when it was drawn (figures._save; figures_check.csv beside the figure)."""
+    from PIL import Image
+    src = Path(src)
+    if str(src) in OWN:
+        w, h, small, problems = OWN[str(src)]
+        dpi = cfg["figures"]["dpi"]
+    else:
+        c = figures.read_check(src)
+        if c is None or not pd.notna(c.get("width_mm")):
+            AUDIT.append(dict(figure=f"{prefix}{n}", source=str(src), width_mm=None, dpi=None, smallest_font_pt=None,
+                              problems="not checked: draw it again with plateqc 0.10.0 or later and the scripts of the paper"))
+            checks.append(f"Figure {prefix}{n}: not checked ({src})")
+            return
+        w, h, dpi = float(c["width_mm"]), float(c["height_mm"]), float(c["dpi"])
+        small = float(c["smallest_font_pt"]) if pd.notna(c.get("smallest_font_pt")) else None
+        problems = [x for x in str(c.get("problems") if pd.notna(c.get("problems")) else "").split("; ") if x]
+    px = Image.open(src).size[0]
+    eff_dpi = px / (w / 25.4)
+    bad = list(problems)
+    if small is not None and small < MIN_PT - 1e-6:
+        bad.append(f"smallest lettering {small:.1f} pt (< {MIN_PT:g} pt)")
+    if w > MAX_MM + 0.5:
+        bad.append(f"{w:.0f} mm wide (> {MAX_MM:g} mm)")
+    if eff_dpi < MIN_DPI - 1:
+        bad.append(f"{eff_dpi:.0f} dpi (< {MIN_DPI:g})")
+    AUDIT.append(dict(figure=f"{prefix}{n}", source=str(src), width_mm=round(w, 1), dpi=round(eff_dpi),
+                      smallest_font_pt=None if small is None else round(small, 1), problems="; ".join(bad)))
+    checks.extend(f"Figure {prefix}{n}: {x}" for x in bad)
 
 
 def quality(m):
@@ -378,6 +423,7 @@ def render(meta, blks, numbers, prefix, name):
         elif t == "fig":
             n = numbers["fig"][b["key"]]
             src = FIGS[b["key"]]
+            audit(n, prefix, src)
             dst = f"figures/Figure_{n}.png"
             shutil.copy(src, stage / dst)
             cap = resolve(b["caption"])
@@ -396,8 +442,9 @@ def render(meta, blks, numbers, prefix, name):
     (stage / f"{name}.md").write_text("\n".join(md), encoding="utf-8")
 
 
-render(pmeta, pblocks, {"fig": fignum, "tab": {}}, "", "paper")
-render(smeta, sblocks, {"fig": sfig, "tab": stab}, "S", "supplement")
+render(pmeta, pblocks, {"fig": fignum, "tab": {}}, "", PAPER)
+render(smeta, sblocks, {"fig": sfig, "tab": stab}, "S", SUPP)
+pd.DataFrame(AUDIT).to_csv(stage / f"figure_check_v{VERSION}.csv", index=False)
 words = sum(len(re.sub(r"\{[^}]*\}", "x", b["text"]).split()) for b in pblocks if b["type"] == "p")
 caps = sum(len(b["caption"].split()) for b in pblocks if b["type"] == "fig")
 abstract = next((b for i, b in enumerate(pblocks) if b["type"] == "p" and pblocks[i - 1].get("text") == "Abstract"), None)
@@ -405,13 +452,13 @@ pls = next((b for i, b in enumerate(pblocks) if b["type"] == "p" and pblocks[i -
 kps = [b["text"] for b in pblocks if b["type"] == "kp"]
 js = Path(__file__).resolve().parents[1] / "reports" / "build_docx.js"
 if shutil.which("node"):
-    for name in ("paper", "supplement"):
+    for name in (PAPER, SUPP):
         subprocess.run(["node", str(js), str(stage), str(stage / f"{name}.docx"), f"{name}_blocks.json"], check=True)
 else:                                                # the Word files are made where node and its package docx are
-    print("node not found: no Word files; make them with  node notes/reports/build_docx.js", out, f"{out}/paper.docx paper_blocks.json  (and supplement)")
+    print("node not found: no Word files; make them with  node notes/reports/build_docx.js", out, f"{out}/{PAPER}.docx {PAPER}_blocks.json  (and supplement)")
 if out.exists():
     for f in out.iterdir():           # files kept beside the paper that the build does not write (cover letter, reviewers)
-        if f.is_file() and not f.name.startswith(".") and f.stem not in ("paper", "supplement") \
+        if f.is_file() and not f.name.startswith(".") and not f.stem.startswith(("paper", "supplement", "figure_check")) \
                 and not (stage / f.name).exists():                # PDFs of the paper are made anew from its .docx
             shutil.copy2(f, stage / f.name)
     old = out.parent / "to_delete" / f"{out.name}_{pd.Timestamp.now():%Y%m%d_%H%M%S}"
@@ -424,4 +471,6 @@ print(f"written {out}: {len(fignum)} figures, {len(sfig)} figures and {len(stab)
 print(f"words: text {words}, figure captions {caps}; publication units about {(words + caps) / 500 + len(fignum):.1f} (AGU: 25 for a research article)")
 print(f"abstract {len(abstract['text'].split()) if abstract else '?'} words (< 250), plain language summary {len(pls['text'].split()) if pls else '?'} words (<= 200), "
       f"key points: {[len(k) for k in kps]} characters (<= 140 each)")
+print(f"version {VERSION}: {out}/{PAPER}.docx, {SUPP}.docx (PDFs are made from them); figure check {out}/figure_check_v{VERSION}.csv: "
+      f"{sum(1 for a in AUDIT if not a['problems'])} of {len(AUDIT)} figures pass (lettering >= {MIN_PT:g} pt, width <= {MAX_MM:g} mm, >= {MIN_DPI:g} dpi)")
 print("unresolved references:", sorted(set(missing)) or "none", "| lettering:", checks or "no problems")

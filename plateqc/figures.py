@@ -116,19 +116,62 @@ def check_text(fig, min_pt):
     return problems
 
 
+def smallest_font(fig):
+    """Size in points of the smallest piece of text drawn in a figure (None if it has none)."""
+    fig.canvas.draw()
+    sizes = [t.get_fontsize() for t in fig.findobj(matplotlib.text.Text) if t.get_visible() and t.get_text().strip()]
+    return min(sizes) if sizes else None
+
+
+_CHECKS = []                 # the check of every figure saved in this process, for write_checks
+
+
 def _save(fig, outdir, name, cfg, log):
     """Check the lettering, save the figure in every configured format and close it; returns (first
-    path, lettering problems)."""
+    path, lettering problems). The check (size at final width, resolution, smallest lettering, problems) is
+    kept for write_checks, which puts it into figures_check.csv beside the figures."""
     problems = check_text(fig, cfg["figures"]["min_font_pt"])
+    small = smallest_font(fig)
     paths = []
     for ext in cfg["figures"]["format"]:
         p = Path(outdir) / f"{name}.{ext}"
         fig.savefig(p, bbox_inches=None)
         paths.append(p)
+    _CHECKS.append({"folder": str(Path(outdir).resolve()), "figure": name,
+                    "width_mm": round(fig.get_figwidth() * 25.4, 1), "height_mm": round(fig.get_figheight() * 25.4, 1),
+                    "dpi": float(cfg["figures"]["dpi"]), "min_font_pt": float(cfg["figures"]["min_font_pt"]),
+                    "smallest_font_pt": None if small is None else round(float(small), 2), "problems": "; ".join(problems)})
     plt.close(fig)
     for msg in problems:
         log(f"  FIGURE CHECK {name}: {msg}")
     return paths[0], problems
+
+
+def write_checks(outdir, extra=()):
+    """Write figures_check.csv in `outdir`: one row per figure saved there in this process (and `extra`, rows of
+    figures copied in from elsewhere), merged with the rows already in the file for other figures."""
+    folder = Path(outdir).resolve()
+    rows = [dict(r) for r in _CHECKS if r["folder"] == str(folder)] + [dict(r) for r in extra]
+    for r in rows:
+        r.pop("folder", None)
+    path = folder / "figures_check.csv"
+    old = pd.read_csv(path) if path.exists() else pd.DataFrame(columns=["figure"])
+    new = pd.DataFrame(rows)
+    if len(new):
+        old = old[~old["figure"].isin(new["figure"])]
+    pd.concat([old, new], ignore_index=True).to_csv(path, index=False)
+    return path
+
+
+def read_check(png):
+    """The row of figures_check.csv for one figure file, or None."""
+    png = Path(png)
+    path = png.parent / "figures_check.csv"
+    if not path.exists():
+        return None
+    t = pd.read_csv(path)
+    t = t[t["figure"] == png.stem]
+    return None if t.empty else t.iloc[-1].to_dict()
 
 
 def _letter(ax, k, extra="", x=0.008, **kw):
@@ -187,7 +230,7 @@ def quality_timeline(res, cfg, outdir, log=print):
                  labels=[LABELS.get(n, n) for n in scored], lw=0)
     ax.set_ylabel("Quality lost (1 - Q)")
     ax.set_ylim(0, max(0.05, float(np.nanmax(stack.sum(axis=0))) * 1.45))
-    ax.legend(loc="upper center", ncol=4, frameon=False, handlelength=1.0, columnspacing=1.0)
+    ax.legend(loc="upper left", bbox_to_anchor=(0.035, 1.0), ncol=4, frameon=False, handlelength=1.0, columnspacing=1.0)
     _letter(ax, 2)
     _time_axis(ax, times)
     return _save(fig, outdir, "quality_timeline", cfg, log)
@@ -732,4 +775,5 @@ def make_all(res, cfg, outdir, log=print):
                 out[f"criterion_{criterion}"], checks[f"criterion_{criterion}"] = path, problems
         except Exception as exc:
             log(f"  WARNING figure criterion_{criterion} failed: {type(exc).__name__}: {exc}")
+    write_checks(outdir)
     return out, checks

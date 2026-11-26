@@ -10,6 +10,7 @@ velocities in cm/yr, angles and coordinates in degrees.
 |---|---|
 | `report.html` | the QC report, self-contained (figures embedded) |
 | `report.md` | the same report in Markdown, with the figures linked |
+| `figures/figures_check.csv` | one row per figure: width and height at final size (mm), resolution, smallest lettering (pt), lettering problems (overlaps, clipping, text below `figures.min_font_pt`) |
 | `figures/quality_timeline` | quality factor, criterion scores, quality lost per criterion |
 | `figures/criteria_scores` | score and data count of each criterion through time |
 | `figures/paleolatitude` | modelled against observed paleolatitude; misfit by time and plate |

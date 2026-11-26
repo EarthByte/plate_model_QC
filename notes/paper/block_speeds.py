@@ -105,6 +105,7 @@ for a, letter in zip(ax, "ab"):
 ax[0].legend(loc="upper center", ncol=2, frameon=False)
 fig.tight_layout(h_pad=0.6)
 p, problems = figures._save(fig, out, "block_speeds_through_time", cfg_fig, print)
+figures.write_checks(out)
 for x in problems:
     print("CHECK:", x)
 print("written", p, "and the csv;", d.model.nunique(), "models,", len(d), "block-stages")

@@ -295,4 +295,5 @@ if "worst" in which:
                columnspacing=1.0, labelspacing=0.3)
     save(fig, "weakest_time_by_era")
 
+figures.write_checks(out)
 print("lettering:", "; ".join(checks) if checks else "no problems")

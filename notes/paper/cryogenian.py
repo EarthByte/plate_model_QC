@@ -64,4 +64,5 @@ axs[0, 0].text(sum(STURTIAN) / 2, 0.97, "Sturtian", transform=axs[0, 0].get_xaxi
 hs, ls_ = axs[0, 0].get_legend_handles_labels()
 fig.legend(hs, ls_, loc="lower center", ncol=2, frameon=False, bbox_to_anchor=(0.5, 0.0))
 p, problems = figures._save(fig, out, "cryogenian_two_models", cfg, print)
+figures.write_checks(out)
 print("written", p, "| lettering:", "; ".join(problems) or "no problems")

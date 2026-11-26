@@ -440,7 +440,7 @@ figures:
   format: [png, pdf]
   dpi: 300
   width_mm: 180               # full page width
-  min_font_pt: 7              # smallest lettering allowed at final size
+  min_font_pt: 8              # smallest lettering allowed at final size (paper figures of AGU journals)
   font_pt: 8
   worst_time_maps: 6          # paleo-maps of the worst reconstruction times
   paleolatitude_plates: 14    # plates shown in the paleolatitude misfit panel
