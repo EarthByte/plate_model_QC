@@ -93,7 +93,8 @@ for d in sorted(set(re.findall(r"\.\./GPlately-pyGMT-tutorials/([^\s\"',]+)", (Q
 # outputs: the benchmark under TAG
 runs = [Q / "results" / m / TAG for m in FULL + CONT] + [Q / "results" / f"{m}_continents" / TAG for m in BARE]
 runs += sorted((Q / "results/compare").glob(f"*_{TAG}"))
-runs += [Q / "results/reports" / f"plate_model_assessment_{TAG}", Q / "results/reports" / f"paper_maps_{TAG}"]
+runs += [Q / "results/reports" / f"plate_model_assessment_{TAG}", Q / "results/reports" / f"paper_maps_{TAG}",
+         Q / "results/reports/paleolatitude_spread"]       # paleolatitude_spread.py and apwp_check.py
 for r in runs:
     add(tree(r, {".pyc"}))
 
@@ -116,13 +117,15 @@ plate_model_QC/manuscript/           the manuscript ({STEM}_v{VERSION}.docx / .p
                                      (size, resolution and smallest lettering of every figure against AGU's guidelines).
 plate_model_QC/notes/paper/          the sources of the paper (paper.md, supplement.md) and the scripts that make its
                                      figures, tables and Word files (build_paper.py, map_figures.py, block_speeds.py,
-                                     cryogenian.py) and run the whole benchmark (run_benchmark.sh).
+                                     cryogenian.py, paleolatitude_spread.py, apwp_check.py) and run the whole benchmark
+                                     (run_benchmark.sh).
 plate_model_QC/results/              the benchmark: one run per model at 1 Myr steps (<model>/{TAG}/: report.md and
                                      report.html, quality.csv, criteria.csv, issues, figures), the five full-plate models
                                      once more without their plate boundaries (<model>_continents/), the comparison
                                      groups (compare/*_{TAG}), the assessment report of all models
-                                     (reports/plate_model_assessment_{TAG}) and the map figures of the paper
-                                     (reports/paper_maps_{TAG}).
+                                     (reports/plate_model_assessment_{TAG}), the map figures of the paper
+                                     (reports/paper_maps_{TAG}) and the comparison of paleolatitudes and reference frames
+                                     (reports/paleolatitude_spread).
 plate_model_QC/                      plateqc itself (plateqc/, config/, docs/, tests/, tools/; README.md is the guide)
                                      and the input data it reads (data/).
 GPlately-pyGMT-tutorials/            the published plate models as GPlately's plate model manager serves them
