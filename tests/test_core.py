@@ -881,7 +881,13 @@ def test_videos_have_one_frame_size():
     from plateqc import video
     w, h = video.canvas()
     assert w % 2 == 0 and h % 2 == 0 and w >= 20.0 / 2.54 * 110 and (w, h) == video.canvas(20.0, 110)
-    if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
+    def runs(tool):                                       # on the PATH and able to start (an install can lack a library)
+        try:
+            return shutil.which(tool) is not None and subprocess.run([tool, "-version"], capture_output=True).returncode == 0
+        except OSError:
+            return False
+
+    if not (runs("ffmpeg") and runs("ffprobe")):
         return
     images = []
     for px in ((w - 16, h - 8), (w - 12, h - 8), (w - 16, h - 12)):
