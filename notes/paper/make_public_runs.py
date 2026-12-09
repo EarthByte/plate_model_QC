@@ -38,6 +38,10 @@ runs = sorted(glob.glob(f"results/*/{tag}"))
 groups = sorted(glob.glob(f"results/compare/*_{tag}"))
 if not runs:
     sys.exit(f"no run under the tag {tag}")
+released = re.search(r'__version__\s*=\s*"([^"]+)"', open("plateqc/__init__.py", encoding="utf8").read()).group(1)
+made = tag.split("_v")[-1]
+same = "" if made == released else (f" The runs record plateqc {made}, the number version {released} had while they were made;"
+                                    f" the scoring of {released} is unchanged.")
 os.makedirs(os.path.dirname(out), exist_ok=True)
 tmp = out + ".tmp"
 n = 0
@@ -67,11 +71,11 @@ with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
             if os.path.exists(p):
                 z.writestr(f"plateqc_benchmark_{tag}/comparisons/{name}/{f}", clean(open(p, encoding="utf8").read()))
                 n += 1
-    z.writestr(f"plateqc_benchmark_{tag}/README.txt", f"""Evaluated runs and comparisons of the benchmark of published plate models, plateqc {tag.split('_v')[-1]}
+    z.writestr(f"plateqc_benchmark_{tag}/README.txt", f"""Evaluated runs and comparisons of the benchmark of published plate models, plateqc {released}
 
-Made with plate_model_QC (https://github.com/EarthByte/plate_model_QC), tag {tag}: every model evaluated at 1 Myr
+Made with plate_model_QC (https://github.com/EarthByte/plate_model_QC), run tag {tag}: every model evaluated at 1 Myr
 steps over its time range (bash notes/paper/run_benchmark.sh {tag}), and the comparison groups of
-notes/reports/compare_groups.sh.
+notes/reports/compare_groups.sh.{same}
 
 runs/<model>/           one folder per evaluated model ({len(models)}): {', '.join(models)}
                         (<model>_continents: a full-plate model evaluated without its plate boundaries)

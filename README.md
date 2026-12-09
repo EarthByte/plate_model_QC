@@ -214,7 +214,8 @@ the `plate_model_QC` folder by
 bash notes/paper/run_benchmark.sh full_v0.10.0 8
 ```
 
-which evaluates every model at 1 Myr steps over its time range (and five full-plate models once more without their
+(the runs of the paper carry the tag `full_v0.10.0`, the number version 1.0.0 had while they were made; its scoring
+is unchanged), which evaluates every model at 1 Myr steps over its time range (and five full-plate models once more without their
 plate boundaries), makes the ten comparison groups (`notes/reports/compare_groups.sh`), the assessment report
 (`notes/reports/build_assessment_report.py`), the map figures (`notes/paper/map_figures.py`) and the figure of the
 speeds of continental blocks (`notes/paper/block_speeds.py`). `notes/paper/build_paper.py` draws the remaining

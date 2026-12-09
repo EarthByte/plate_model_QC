@@ -15,7 +15,7 @@ authors:
     given-names: "R. Dietmar"
     affiliation: "EarthByte Group, School of Geosciences, The University of Sydney"
     orcid: "https://orcid.org/0000-0002-3334-5764"
-version: "0.10.0"
+version: "1.0.0"
 date-released: 2026-12-10
 license: MIT
 repository-code: "https://github.com/EarthByte/plate_model_QC"
