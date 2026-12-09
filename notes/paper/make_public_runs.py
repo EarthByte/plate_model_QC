@@ -9,7 +9,7 @@ record of the run (run_config.yaml, run_manifest.json, with folder names of the 
 results/compare/<group>_<tag>/: compare_criteria.csv, compare_quality.csv, report.md. The tables of single observations
 (data_*.csv.gz) are left out: they repeat entries of the published compilations, which keep their own licences, and a run
 of the software on those compilations writes them again. One zip is written (default
-results/reports/plateqc_benchmark_<tag>.zip), with a README.txt. without=: models evaluated under the tag that are not part
+results/reports/plateqc_benchmark_full_v<released version>.zip), with a README.txt. without=: models evaluated under the tag that are not part
 of the benchmark.
 """
 import glob
@@ -21,7 +21,10 @@ import zipfile
 opts = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
 args = [a for a in sys.argv[1:] if "=" not in a]
 tag = args[0]
-out = args[1] if len(args) > 1 else f"results/reports/plateqc_benchmark_{tag}.zip"
+released = re.search(r'__version__\s*=\s*"([^"]+)"', open("plateqc/__init__.py", encoding="utf8").read()).group(1)
+made = tag.split("_v")[-1]
+NAME = f"plateqc_benchmark_full_v{released}"                 # the archive and its top folder carry the released version
+out = args[1] if len(args) > 1 else f"results/reports/{NAME}.zip"
 WITHOUT = set(x for x in opts.get("without", "").split(",") if x)
 RUN = ["criteria.csv", "quality.csv", "metrics.csv", "episodes.csv", "diagnostic_episodes.csv", "recommendations.csv",
        "slab_pull.csv", "against_slab_pull.csv", "paleomag_frame.csv", "paleomag_hemisphere.csv", "paleomag_plates.csv",
@@ -38,8 +41,6 @@ runs = sorted(glob.glob(f"results/*/{tag}"))
 groups = sorted(glob.glob(f"results/compare/*_{tag}"))
 if not runs:
     sys.exit(f"no run under the tag {tag}")
-released = re.search(r'__version__\s*=\s*"([^"]+)"', open("plateqc/__init__.py", encoding="utf8").read()).group(1)
-made = tag.split("_v")[-1]
 same = "" if made == released else (f" The runs record plateqc {made}, the number version {released} had while they were made;"
                                     f" the scoring of {released} is unchanged.")
 os.makedirs(os.path.dirname(out), exist_ok=True)
@@ -56,7 +57,7 @@ with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
             p = os.path.join(r, f)
             if not os.path.exists(p):
                 continue
-            arc = f"plateqc_benchmark_{tag}/runs/{model}/{f}"
+            arc = f"{NAME}/runs/{model}/{f}"
             if f in ("run_manifest.json", "run_config.yaml", "report.md"):
                 z.writestr(arc, clean(open(p, encoding="utf8").read()))
             else:
@@ -64,14 +65,14 @@ with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
             n += 1
     names = []
     for g in groups:
-        name = os.path.basename(g)
+        name = os.path.basename(g)[:-len("_" + tag)]           # the group's name without the run tag
         names.append(name)
         for f in CMP:
             p = os.path.join(g, f)
             if os.path.exists(p):
-                z.writestr(f"plateqc_benchmark_{tag}/comparisons/{name}/{f}", clean(open(p, encoding="utf8").read()))
+                z.writestr(f"{NAME}/comparisons/{name}/{f}", clean(open(p, encoding="utf8").read()))
                 n += 1
-    z.writestr(f"plateqc_benchmark_{tag}/README.txt", f"""Evaluated runs and comparisons of the benchmark of published plate models, plateqc {released}
+    z.writestr(f"{NAME}/README.txt", f"""Evaluated runs and comparisons of the benchmark of published plate models, plateqc {released}
 
 Made with plate_model_QC (https://github.com/EarthByte/plate_model_QC), run tag {tag}: every model evaluated at 1 Myr
 steps over its time range (bash notes/paper/run_benchmark.sh {tag}), and the comparison groups of
