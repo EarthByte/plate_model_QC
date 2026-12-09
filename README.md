@@ -221,6 +221,11 @@ speeds of continental blocks (`notes/paper/block_speeds.py`). `notes/paper/build
 figures, writes the tables of the Supporting Information and assembles the paper from its text, which is published
 with the paper; `notes/reports/build_docx.js` (Node.js with the package `docx`) writes the Word files.
 
+## Citing
+
+Cite the release you used; `CITATION.cff` gives the reference (on GitHub: "Cite this repository"), and every release is
+archived on Zenodo with its own DOI.
+
 ## Licence
 
 MIT; see `LICENSE`. The observational datasets and plate models that the

@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "plate_model_QC (plateqc): quality control of GPlates plate models, with or without plate boundaries"
+abstract: >-
+  plateqc scores a global plate tectonic model against ranked, time-dependent criteria: internal topological and
+  kinematic consistency, tectonic speed limits, paleolatitudes from paleomagnetic data, the geological record of
+  plate boundaries (arc magmatism, zircons, metamorphic gradients, climate-sensitive lithologies, ophiolites) and,
+  in a mantle reference frame, hot-spot tracks and plate driving forces. The scores are combined into a quality
+  factor through time, and a report lists the largest shortcomings of the model by time, plate and region. The
+  repository holds the software, its configuration for published plate models, and the scripts that run and compare
+  a benchmark of published models.
+type: software
+authors:
+  - family-names: "Müller"
+    given-names: "R. Dietmar"
+    affiliation: "EarthByte Group, School of Geosciences, The University of Sydney"
+    orcid: "https://orcid.org/0000-0002-3334-5764"
+version: "0.10.0"
+date-released: 2026-12-10
+license: MIT
+repository-code: "https://github.com/EarthByte/plate_model_QC"
+keywords:
+  - plate tectonics
+  - plate reconstructions
+  - GPlates
+  - pyGPlates
+  - quality control
+  - paleomagnetism
