@@ -222,6 +222,9 @@ speeds of continental blocks (`notes/paper/block_speeds.py`). `notes/paper/build
 figures, writes the tables of the Supporting Information and assembles the paper from its text, which is published
 with the paper; `notes/reports/build_docx.js` (Node.js with the package `docx`) writes the Word files.
 
+The evaluated runs and comparisons of the paper (scores, metrics, reports and run records; written by
+`notes/paper/make_public_runs.py`) are archived at https://doi.org/10.5281/zenodo.25025697
+
 ## Citing
 
 Cite the release you used; `CITATION.cff` gives the reference (on GitHub: "Cite this repository"), and every release is
