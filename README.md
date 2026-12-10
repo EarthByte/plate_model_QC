@@ -225,7 +225,7 @@ with the paper; `notes/reports/build_docx.js` (Node.js with the package `docx`) 
 ## Citing
 
 Cite the release you used; `CITATION.cff` gives the reference (on GitHub: "Cite this repository"), and every release is
-archived on Zenodo with its own DOI.
+archived on Zenodo with its own DOI. Version 1.0.0: https://doi.org/10.5281/zenodo.25024972
 
 ## Licence
 

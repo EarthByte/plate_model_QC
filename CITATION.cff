@@ -16,7 +16,8 @@ authors:
     affiliation: "EarthByte Group, School of Geosciences, The University of Sydney"
     orcid: "https://orcid.org/0000-0002-3334-5764"
 version: "1.0.0"
-date-released: 2026-12-10
+doi: 10.5281/zenodo.25024972
+date-released: 2026-12-09
 license: MIT
 repository-code: "https://github.com/EarthByte/plate_model_QC"
 keywords:
